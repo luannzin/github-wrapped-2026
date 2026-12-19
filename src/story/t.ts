@@ -373,7 +373,7 @@ export default {
         pt: "{count} commits, todos em {month}.",
       },
       turtle: {
-        en: "There in {seen} of {of} months. Never in a hurry.",
+        en: "Showed up in {seen} of {of} months. Never in a hurry.",
         pt: "Teve commit em {seen} dos {of} meses. Sem pressa.",
       },
       turtleAlways: {

@@ -795,12 +795,16 @@ export function createStage(
         : { x: x + along * w, y, w: (w / of) * 0.84, h };
     });
   };
+  let busy = false;
   const follow = (event: PointerEvent) => {
     if (!event.isPrimary) return; // a second finger would pull it out of the first
+    // one that went down on a button is the button's until it leaves
+    if (event.type === "pointerdown")
+      busy = (event.target as Element).closest("button") !== null;
     if (event.pointerType === "mouse" || event.buttons)
       finger = {
         ...at(event.clientX, event.clientY),
-        down: event.buttons > 0,
+        down: event.buttons > 0 && !busy,
       };
   };
   const lift = (event: PointerEvent) => {
@@ -1865,6 +1869,7 @@ export function createStage(
         turn(way) {
           sound.wave();
           sound.note(way > 0 ? 5 : 3, 0.2, way * 0.5);
+          navigator.vibrate?.(8);
         },
       });
       deck = cards;
@@ -1983,7 +1988,7 @@ export function createStage(
 
     /** Through the cards that came in the pack. */
     flip(way: number) {
-      deck?.turn(way);
+      return deck?.turn(way);
     },
 
     /** The whole year on one card, inside `element`: it slams in, the days fly

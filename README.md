@@ -21,8 +21,9 @@ One fact per screen, a question before each answer, and a picture to share on ev
 9. **Your latest night.** The squares are a clock, and one of them is the moon.
 10. **Your word of the year.** The one you can't stop writing in commit messages, stamped until it fills the screen.
 11. **Feat. of the year.** Who signed your commits with you.
-12. **Your animal.** One of eight, picked by the habit that stands out most.
-13. **The card.** Everything above on one holographic card, with your animal living on it. Lean it, throw it, poke the animal.
+12. **The pack.** It tears open and deals a trading card per project, each with the animal that project was this year.
+13. **Your animal.** One of eight, picked by the habit that stands out most.
+14. **The card.** Everything above on one holographic card, with your animal living on it. Lean it, throw it, poke the animal.
 
 A story with nothing true to say is skipped, so two people rarely see the same one. A tap or the space bar makes a scene hurry, and the arrow at the top goes back.
 

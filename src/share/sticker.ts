@@ -107,7 +107,7 @@ export function front(sticker: Sticker) {
     pen.roundRect(x, 850, side, side, 9);
     pen.fill();
     pen.fillStyle = ink;
-    write(pen, set(pen, letter, BOLD, 24, 1), x + side / 2, 900);
+    write(pen, set(pen, letter, BOLD, 28, 1), x + side / 2, 900);
   });
 
   const line = 964;

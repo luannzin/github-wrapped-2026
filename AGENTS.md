@@ -37,11 +37,13 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/app/api/year/[handle]/route.ts`: the `Year`, in one query. `src/app/api/commits/[handle]/route.ts`: the `Commits`, asked for while the first screens play, and where the biggest day went, which is a question of its own because a sample of commits gets it wrong. No email and no private name leaves either
 - `src/app/page.tsx`, `src/app/[handle]/page.tsx`: both render `Story`; the address is the handle
 - `src/lib/pet.ts`: which animal a year is and the number that decided it, pure
+- `src/lib/pack.ts`: which animal each project was, dealt so that none repeats while another is true, pure
 - `src/story/story.tsx`: the door, the fixed screens and what comes after what. `words.tsx` is the one big voice
 - `src/story/facts.tsx`: the chapters in between, one object each: its question, its scene, its answer and its `card`. A new story starts here
 - `src/story/stage.ts`: the squares and the scenes they play. `physics.ts` (Rapier) moves the loose ones, `shapes.ts` (pure) says where the held ones go, `sound.ts` makes every sound
 - `src/story/faces.ts`: the eyes, for whatever the squares build. A scene says who has them with `faces.wear`, and `begin()` closes them
 - `src/story/sheet.ts`: the card of the last screen, a 3D thing with springs of its own that the days sit on. The stage tells it when, and gives it the finger
+- `src/story/deck.ts`: the trading cards of the pack, a hand of 3D things made with what `sheet.ts` exports. `src/share/sticker.ts` prints each one
 - `src/story/colors.ts`: the grounds and what the squares wear on each. `glyphs.ts`: the letters they spell. `pets.ts`: the animals they build
 - `src/story/t.ts`: every string of the story, `en` and `pt`. `src/share/t.ts`: what the person says when they post it, so all of it is "me"
 - `src/share/share.tsx`: the share button and its panel. `picture.ts`: the 9:16 poster of a `Card`, with the squares drawn by the stage's own `picture`. `figures.ts` (pure): what they build there when it isn't what they are on the screen

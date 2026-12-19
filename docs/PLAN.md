@@ -36,9 +36,10 @@ Each one answers a question the person already has in their head when they get t
 | 9 | The latest night | "Was I really up at that hour?" | The squares are a clock that runs through the night, and one is the moon, reading it | Local hour of each public commit |
 | 10 | The word of the year | "What do I keep saying?" | The squares stamp the word, letter by letter, then whole, again and again, until it fills the screen | Public commit messages |
 | 11 | Feat. of the year | "Who was with me?" | Two days grow big, open their eyes and dance; the second one shows its face last | `Co-authored-by` |
-| 12 | Your animal | "So what does all this make me?" | The squares build it from the feet up. It blinks, follows the finger and jumps when poked | The habit that stands out most: hours, weekends, one project or many, steady or in leaps |
-| 13 | The card | "How do I show this to people?" | A holographic card slams in, they fly back into the graph printed on it, its lines are stamped one by one and the animal lands in its window. Then it is theirs: it leans, spins when thrown, and the animal jumps when poked | All of it |
-| 14 | Your double | "Is there somebody like me?" | Somebody whose year has the same shape: country and language, never a name | Our own table of years |
+| 12 | The pack | "What was each project like this year?" | The days are a sealed pack, and somebody inside wants out. It tears, and five trading cards fan out, an animal on each. Drag, tap or use the arrows to go through them | Commits per repository and month, first commit, language |
+| 13 | Your animal | "So what does all this make me?" | The squares build it from the feet up. It blinks, follows the finger and jumps when poked | The habit that stands out most: hours, weekends, one project or many, steady or in leaps |
+| 14 | The card | "How do I show this to people?" | A holographic card slams in, they fly back into the graph printed on it, its lines are stamped one by one and the animal lands in its window. Then it is theirs: it leans, spins when thrown, and the animal jumps when poked | All of it |
+| 15 | Your double | "Is there somebody like me?" | Somebody whose year has the same shape: country and language, never a name | Our own table of years |
 
 A story with nothing true to say is skipped: no languages, no guess; no co-author, no feat. So two people rarely see the same sequence.
 
@@ -49,6 +50,8 @@ A story with nothing true to say is skipped: no languages, no guess; no co-autho
 **A sample says how often, not how many.** When only part of somebody's commits was read, "in 1 of every 6 commits I read" is true and "in 133 commits" isn't.
 
 **The animal** is one of eight, and it is a fact, not a horoscope: the line under it carries the number that picked it. Each habit is measured against what is already a lot of it, and the furthest past wins. It wears a scarf in the colour of the person's number 1 language.
+
+**The pack** is there because of what people post. Of the 635 million shares Spotify Wrapped had in its first day this year, [more than 130 million were its trading cards](https://www.yahoo.com/entertainment/music/articles/spotify-2026-wrapped-hits-record-230640357.html), the most of any screen. A card works because it is something to collect and compare, and because it says who you are with a straight face. Ours are dealt, not drawn at random: each project gets the animal its own months earned (a ghost stopped, a bear slept through the start of the year, a mouse is the smallest), and no animal repeats while another one is true. The project with the most commits gets the gold one.
 
 ## 3. Look, sound and touch
 

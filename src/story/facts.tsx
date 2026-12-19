@@ -112,10 +112,10 @@ const QUIPS = {
 
 /** The trading card of each animal. */
 const CARDS: Record<Habit["name"], string> = {
-  ghost: "#6e7781",
+  ghost: "#57606a",
   chick: DELETED,
   bear: "#1b7c83",
-  mouse: "#bc4c00",
+  mouse: "#b04600",
   owl: LINK,
   rooster: WARNING,
   cat: MERGED,
@@ -769,7 +769,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
             data-lane
             aria-hidden
             // as big as it goes: over the air the page leaves around its squares
-            className="absolute inset-x-0 -top-2 mx-auto aspect-5/7 h-[calc(100%+1rem)] max-w-full cursor-grab select-none active:cursor-grabbing sm:-top-3 sm:h-[calc(100%+1.5rem)] short:-top-1 short:h-[calc(100%+0.5rem)]"
+            className="absolute inset-x-0 -top-2 mx-auto aspect-5/7 h-[calc(100%+1rem)] max-w-full select-none motion-safe:cursor-grab motion-safe:active:cursor-grabbing sm:-top-3 sm:h-[calc(100%+1.5rem)] short:-top-1 short:h-[calc(100%+0.5rem)]"
           />
           {landed &&
             [-1, 1].map((way) => (
@@ -791,6 +791,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
                 </svg>
               </button>
             ))}
+          <output className="sr-only" />
           {/* it is all printed on the cards: this is for who can't see them, or
               has none */}
           <ul
@@ -813,7 +814,11 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
         page.dataset.played = "";
         page.onclick = ({ target }) => {
           const button = (target as Element).closest<HTMLElement>("[data-way]");
-          if (button) stage.flip(Number(button.dataset.way));
+          const at = button && stage.flip(Number(button.dataset.way));
+          const status = page.querySelector("output");
+          if (typeof at !== "number" || !status) return;
+          const { name, animal, line } = stickers[at];
+          status.textContent = `${name}: ${animal}. ${line}`;
         };
         stage.unpack(lane, stickers, done);
       },

@@ -34,10 +34,10 @@ function claimsOf(racer: Racer, hours: number[] | null, year: number): Claim[] {
   const away = Math.max(
     ...months
       .slice(first, last)
-      .map(Boolean)
+      .map((busy) => (busy ? "x" : "."))
       .join("")
-      .split("true")
-      .map((quiet) => quiet.length / "false".length),
+      .split("x")
+      .map((quiet) => quiet.length),
   );
   const between = (from: number, to: number) => {
     const sum = (part: number[] = []) => part.reduce((a, b) => a + b, 0);
