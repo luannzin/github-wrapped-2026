@@ -38,8 +38,8 @@ export default {
       pt: "Não achei\nessa pessoa",
     },
     text: {
-      en: "Nobody on GitHub goes by @{handle}, and organizations don’t count. Check the spelling.",
-      pt: "Ninguém no GitHub usa @{handle}, e organização não vale. Confere se tá escrito certo.",
+      en: "Nobody on GitHub goes by @{handle}. Organizations don’t count.",
+      pt: "Ninguém no GitHub usa @{handle}. Se for organização, não vale.",
     },
     go: { en: "Type it again", pt: "Digitar de novo" },
   },
@@ -80,7 +80,7 @@ export default {
       pt: "Segura o botão que eu conto dia por dia.",
     },
     early: {
-      en: "You let go early. Hold until I tell you to.",
+      en: "You let go early. Keep holding until I say so.",
       pt: "Soltou antes do fim. Segura até eu mandar soltar.",
     },
     go: { en: "Hold to count", pt: "Segurar pra contar" },
@@ -128,12 +128,12 @@ export default {
     ask: { en: "Which day\nis yours?", pt: "Qual é\no teu dia?" },
     // and the day that got least
     some: {
-      en: "{count} contributions. {worst} got {low}.",
-      pt: "{count} contribuições. Já {worst}, só {low}.",
+      en: "{count} contributions. {worst} got by on {low}.",
+      pt: "{count} contribuições. {worst} se virou com {low}.",
     },
     nothing: {
       en: "{count} contributions. {worst} got none.",
-      pt: "{count} contribuições. Já {worst}, nenhuma.",
+      pt: "{count} contribuições. {worst} ficou sem nenhuma.",
     },
     always: {
       en: "{count} contributions. And no rest: you showed up on {worked} of {of} weekends.",
@@ -249,11 +249,11 @@ export default {
     small: { en: "in the morning,\non {day}", pt: "da madrugada\nde {day}" },
     morning: { en: "in the morning,\non {day}", pt: "da manhã de\n{day}" },
     said: {
-      en: "And there you were, committing “{message}” on {repo}.",
+      en: "And there you were, committing “{message}” to {repo}.",
       pt: "E tu lá, commitando “{message}” no {repo}.",
     },
     where: {
-      en: "And there you were, committing on {repo}.",
+      en: "And there you were, committing to {repo}.",
       pt: "E tu lá, commitando no {repo}.",
     },
   },
@@ -315,7 +315,7 @@ export default {
       en: "Made sure you’d know.",
       pt: "Fez questão de botar o nome.",
     },
-    person: { en: "Send them this.", pt: "Manda isso pra essa pessoa." },
+    person: { en: "You owe them a coffee.", pt: "Tu tá devendo um café." },
   },
   // a trading card for each project, with the animal it was
   pack: {
@@ -325,8 +325,8 @@ export default {
       pt: "{count} projetos,\n{count} bichos",
     },
     text: {
-      en: "Your busiest project got the gold one.",
-      pt: "A dourada foi pro projeto com mais commits.",
+      en: "The gold one is your favorite. The commits say so.",
+      pt: "A dourada é do teu xodó. Os commits te entregam.",
     },
     next: { en: "Next card", pt: "Próxima figurinha" },
     previous: { en: "Previous card", pt: "Figurinha anterior" },
@@ -471,7 +471,7 @@ export default {
   guess: {
     title: { en: "Guess your\nnumber 1", pt: "Chuta tua\nnúmero 1" },
     text: {
-      en: "Which language got most of your commits?",
+      en: "Which language got the most commits?",
       pt: "Em qual linguagem tu mais commitou?",
     },
     race: { en: "Is it\n{guess}?", pt: "Será que\né {guess}?" },

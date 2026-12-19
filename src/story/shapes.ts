@@ -1,7 +1,7 @@
 // Where each little square goes. Pure geometry in stage units: every shape
 // fills a box measured from the page, so CSS owns the layout.
 
-import { DIGITS, LETTERS } from "./glyphs";
+import { DIGITS, LETTERS, SMALL } from "./glyphs";
 
 export type Box = { x: number; y: number; w: number; h: number }; // x, y: centre
 export type Slot = { x: number; y: number; z: number; s: number };
@@ -88,9 +88,10 @@ export function flat(digits: string, count: number, box: Box) {
 /** A word said again and again until it fills its box, in lines, as many times as
  *  there are squares for. Each time takes as many of them, in reading order. */
 export function word(letters: string, count: number, box: Box) {
-  const ways = [7, 8, 9, 10].flatMap((tall) => {
-    const once = write(letters, LETTERS, tall);
-    return [1, 2, 3, 4].flatMap((lines) =>
+  const long = letters.length > 5;
+  const ways = (long ? [5] : [7, 8, 9, 10]).flatMap((tall) => {
+    const once = write(letters, long ? SMALL : LETTERS, tall);
+    return [1, 2, 3, 4, 5, 6].flatMap((lines) =>
       [1, 2, 3].map((across) => {
         const times = lines * across;
         const writing: Writing = {

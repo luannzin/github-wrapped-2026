@@ -65,6 +65,8 @@ export type Fact = {
   /** What the page shows among the squares. `data-lane` marks the boxes the
    *  squares fill, `data-counter` what `count` writes on. */
   page?: (landed: boolean) => ReactNode;
+  /** What takes long to make, made while they read the screen before it. */
+  prepare?: (stage: Stage) => void;
   play: (
     stage: Stage,
     on: {
@@ -349,12 +351,11 @@ export function factsOf(
     const told = words.weekday;
     const title = weekdayName(best);
     const low = Math.min(...totals);
-    const worst = weekdayName(totals.indexOf(low));
     const values = {
       count: write(totals[best]),
       worked: String(weekends.worked),
       of: String(weekends.of),
-      worst: locale === "en" ? capital(worst) : worst,
+      worst: capital(weekdayName(totals.indexOf(low))),
       low: write(low),
     };
     return {
@@ -514,7 +515,7 @@ export function factsOf(
       page: (landed) => (
         <div
           aria-hidden
-          className="relative m-auto flex size-full max-w-3xl flex-col justify-center gap-3 text-start [@container_(max-height:20rem)]:gap-1"
+          className="relative m-auto flex size-full max-w-5xl flex-col justify-center gap-3 text-start [@container_(max-height:20rem)]:gap-1"
         >
           <div
             data-counter
@@ -526,10 +527,11 @@ export function factsOf(
           {racers.map((racer) => (
             <div
               key={racer.repo}
-              className="group flex min-h-0 max-h-32 flex-1 flex-col items-start gap-1"
+              // where there is width the name goes beside the bar, which gets thicker
+              className="group flex @3xl:max-h-24 min-h-0 max-h-32 flex-1 @3xl:flex-row flex-col items-start @3xl:gap-4 gap-1"
             >
               <span
-                className={`wrap-anywhere max-w-full px-2.5 py-0.5 text-sm leading-tight ${badge} ${
+                className={`wrap-anywhere @3xl:w-52 max-w-full @3xl:shrink-0 px-2.5 py-0.5 @3xl:text-base text-sm leading-tight ${badge} ${
                   landed
                     ? racer === winner
                       ? lit
@@ -544,7 +546,10 @@ export function factsOf(
                   </span>
                 )}
               </span>
-              <div data-lane className="min-h-0 w-full flex-1" />
+              <div
+                data-lane
+                className="@3xl:h-full min-h-0 @3xl:w-auto w-full flex-1"
+              />
             </div>
           ))}
         </div>
@@ -698,11 +703,13 @@ export function factsOf(
             [year.login, 1],
             [name, size],
           ].map(([who, share]) => {
-            const side = `min(82%, 60cqb) * ${share}`;
+            // the lanes are as wide as they are big: no room is left over
+            const side = `min(94%, 60cqb * ${share})`;
             return (
               <div
                 key={who}
-                className="flex min-w-0 flex-1 flex-col items-center justify-end"
+                className="flex min-w-0 flex-col items-center justify-end"
+                style={{ flex: share }}
               >
                 {/* over the head, where the pile doesn't reach: they hop */}
                 <span
@@ -825,9 +832,12 @@ export function factsOf(
           <ul
             className={`absolute inset-0 m-auto flex h-fit max-w-lg flex-col gap-3 text-start group-data-played:sr-only ${landed ? "" : "invisible"}`}
           >
-            {stickers.map(({ name, animal, line }) => (
+            {stickers.map(({ name, animal, line, shiny }) => (
               <li key={name} className="font-medium text-sm leading-snug">
-                <strong className="block font-black text-lg leading-tight">
+                <strong
+                  className="block font-black text-lg leading-tight"
+                  style={{ color: shiny ? STAR : undefined }}
+                >
                   {name}: {animal}
                 </strong>
                 {line}
@@ -954,6 +964,7 @@ export function factsOf(
       },
       post: mine.card.post({ total, pet }),
     };
+    const printed = () => print({ ...card, handle: year.login });
     return {
       id: "card",
       ground: LAWN,
@@ -961,10 +972,7 @@ export function factsOf(
       answer: { title: labels.title },
       card,
       page: (landed) => (
-        <div
-          data-landed={landed}
-          className="finale group relative flex size-full"
-        >
+        <div className="finale group relative flex size-full">
           <div
             data-lane
             aria-hidden
@@ -992,20 +1000,16 @@ export function factsOf(
           </dl>
         </div>
       ),
+      prepare: (stage) => stage.prepare(printed, cells),
       play: (stage, { lanes, done }) => {
         const [lane] = lanes;
         lane.parentElement?.toggleAttribute("data-played", true);
-        stage.finale(
-          lane,
-          print({ ...card, handle: year.login }),
-          cells,
-          () => {
-            const { left, top, width } = lane.getBoundingClientRect();
-            // none as dark as the title under it
-            confetti(left + width / 2, top + 80, [PAPER, SPONSOR, STAR, LINK]);
-            done();
-          },
-        );
+        stage.finale(lane, printed, cells, () => {
+          const { left, top, width } = lane.getBoundingClientRect();
+          // none as dark as the title under it
+          confetti(left + width / 2, top + 80, [PAPER, SPONSOR, STAR, LINK]);
+          done();
+        });
       },
     };
   }

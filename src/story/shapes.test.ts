@@ -68,8 +68,7 @@ test("every word fits its box, whole, be the box tall or wide", () => {
 
 test("a word is said again and again, each time with as many squares", () => {
   const phone: Box = { x: 0, y: 0, w: 342, h: 500 };
-  // the squares don't reach for three long ones
-  for (const [text, least] of Object.entries({ UI: 3, FIX: 3, ENHANCE: 2 })) {
+  for (const [text, least] of Object.entries({ UI: 3, FIX: 3, ENHANCE: 3 })) {
     const { slots, times } = word(text, 353, phone);
     expect(times).toBeGreaterThanOrEqual(least);
     // the second time starts beside the first one, or a line down

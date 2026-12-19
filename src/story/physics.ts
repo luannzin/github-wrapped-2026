@@ -15,6 +15,7 @@ type Poses = {
 type Hit = (square: number, force: number) => void;
 
 const GRAVITY = -44;
+const JOLT = 2.2; // the change of speed, in one step, that is heard
 
 export function createPhysics(poses: Poses) {
   const { position, velocity, rotation, spin, size } = poses;
@@ -167,7 +168,13 @@ export function createPhysics(poses: Poses) {
       events.drainContactForceEvents((event) => {
         const square =
           squareOf.get(event.collider1()) ?? squareOf.get(event.collider2());
-        if (square !== undefined) hit(square, event.maxForceMagnitude());
+        if (square === undefined) return;
+        // What only leans on it pushes as hard, on every step, for as long as it
+        // is there. A knock is what changes how it was moving.
+        const { x, y, z } = bodies[square].linvel();
+        const [vx, vy, vz] = velocity.subarray(square * 3, square * 3 + 3);
+        if (Math.hypot(x - vx, y - vy, z - vz) > JOLT)
+          hit(square, event.maxForceMagnitude());
       });
       for (let i = 0; i < count; i++) {
         if (!free[i] || bodies[i].isSleeping()) continue;

@@ -72,6 +72,8 @@ export function HoldButton({
   const calm = useReducedMotion();
   // it swells under the finger
   const scale = useTransform(level, (full) => (calm ? 1 : 1 + full * 0.09));
+  // never quite empty: what there is at the bottom says it can be filled
+  const filled = useTransform(level, (full) => 0.13 + full * 0.87);
 
   return (
     <motion.button
@@ -81,7 +83,7 @@ export function HoldButton({
       onContextMenu={(event) => event.preventDefault()}
       {...rest}
     >
-      <Liquid level={level}>
+      <Liquid level={filled}>
         <span
           className={`grid h-20 short:h-16 place-items-center px-7 font-bold text-xl ${shaking ? "tremble" : ""}`}
         >

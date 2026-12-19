@@ -24,7 +24,7 @@ import { MuteToggle } from "@/beui/mute-toggle";
 import { NumberTicker } from "@/beui/number-ticker";
 import { type Locale, translations } from "@/i18n/generated";
 import type { Commits } from "@/lib/commits";
-import { dateOf, daysSoFar, HANDLE, type Year } from "@/lib/year";
+import { dateOf, daysSoFar, HANDLE, totalOf, type Year } from "@/lib/year";
 import type { Finish } from "@/share/finish";
 import type { Card } from "@/share/picture";
 import type { Reel, Screen } from "@/share/reel";
@@ -102,7 +102,7 @@ export function Story({ locale }: { locale: Locale }) {
   const level = useMotionValue(0); // of the liquid in the hold button
   const [reel, setReel] = useState<Reel | null>(null); // the film of it all
   const reeling = useRef<AbortController | null>(null);
-  const [finish, setFinish] = useState<Finish>("matte"); // of every poster
+  const [finish, setFinish] = useState<Finish | null>(null); // of every poster, once chosen
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const slot = useRef<HTMLDivElement>(null);
@@ -247,7 +247,8 @@ export function Story({ locale }: { locale: Locale }) {
       return setScene(answer === 404 ? "missing" : "busy");
     }
     // a day that began after the page opened has no square to tell it
-    const found = { ...answer, days: answer.days.slice(0, count) };
+    const days = answer.days.slice(0, count);
+    const found = { ...answer, days, total: totalOf(days) };
     setYear(found);
     const screen = window.location.hash.slice(1);
     const show = () => {
@@ -304,6 +305,7 @@ export function Story({ locale }: { locale: Locale }) {
   }
 
   function knock(event: MouseEvent) {
+    if (!year?.total) return burst(); // nobody holds a button to count to zero
     const { x, y } = spotOf(event);
     stage.current?.collapse(x, y);
     level.jump(0);
@@ -388,8 +390,11 @@ export function Story({ locale }: { locale: Locale }) {
       setScene("fact");
     });
     const done = () => {
-      stage.current?.pace(1);
       setLanded(true);
+      if (!stage.current) return;
+      stage.current.pace(1);
+      const after = chapters[at + 1];
+      if (typeof after === "object") after.prepare?.(stage.current);
     };
     if (!stage.current) return done();
     const counter = slot.current?.querySelector<HTMLElement>("[data-counter]");
@@ -641,7 +646,8 @@ export function Story({ locale }: { locale: Locale }) {
     after: post.after,
     stage,
     locale,
-    finish,
+    // the card that sums it all up is a foil one, and so is the gallery it opens
+    finish: finish ?? (posting && squares === "here" ? "foil" : "matte"),
     // a material needs WebGL, as the squares do
     onFinish: squares === "here" ? setFinish : undefined,
   };
@@ -1047,7 +1053,9 @@ export function Story({ locale }: { locale: Locale }) {
 
             {scene !== "door" && (
               <footer
-                className={`relative z-20 order-2 flex min-h-16 items-start justify-center gap-2 sm:gap-3 short:col-start-1 short:row-start-2 ${posting ? "max-sm:flex-col max-sm:items-center short:flex-col short:items-center" : ""}`}
+                // two buttons, one over the other, have their room before they come:
+                // the card in front of them never shrinks
+                className={`relative z-20 order-2 flex min-h-16 items-start justify-center gap-2 sm:gap-3 short:col-start-1 short:row-start-2 ${posting ? "max-sm:min-h-32 max-sm:flex-col max-sm:items-center max-sm:justify-start short:min-h-32 short:flex-col short:items-center short:justify-start" : ""}`}
               >
                 {sharing &&
                   (year && posting && squares === "here" ? (
@@ -1065,7 +1073,7 @@ export function Story({ locale }: { locale: Locale }) {
                     key={`${scene}${told}`}
                     type="button"
                     // biome-ignore lint/a11y/noAutofocus: the last button is gone, and a keyboard would start over from the top
-                    autoFocus
+                    autoFocus={!posting} // there, the one to share takes it
                     className={`${button} land ${posting ? outlined : filled}`}
                     onClick={step.run}
                   >

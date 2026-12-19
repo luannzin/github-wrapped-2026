@@ -290,19 +290,24 @@ export function createStage(
     physics.release(i);
   }
 
-  const fall = () => physics.step(1 / 60, loose, () => {});
-  let falling = 0; // steps that a blind stage still owes
+  let falling = 0; // steps still owed of a fall that nobody sees
 
-  /** For those who asked for less motion: the fall is over before it is seen. */
+  /** For those who asked for less motion: what is loose is only seen once it lies
+   *  still. All at once it would hold back the screen they have just asked for. */
   function settle() {
     for (let i = 0; i < count; i++) {
       if (!loose[i]) continue;
       size[i] = sizeTo[i];
       physics.resizeSquare(i);
     }
-    // two seconds are enough for who is only going to be a picture
-    falling = blind ? 120 : 240;
-    if (!blind) while (falling--) fall();
+    falling = 75;
+  }
+
+  /** As much of that fall as fits in some milliseconds. */
+  function rush(milliseconds: number) {
+    const until = performance.now() + milliseconds;
+    for (; falling > 0 && performance.now() < until; falling--)
+      physics.step(1 / 30, loose, () => {});
   }
 
   /** In the hand. Less motion is also this one. */
@@ -452,7 +457,47 @@ export function createStage(
     return heft * (0.5 + 0.95 * Math.sqrt((counts[i] ?? 0) / most));
   }
 
+  let made: ReturnType<typeof make> | null = null; // the last card, before its scene
+
+  function make(print: Print, cells: Cell[]) {
+    const card = createSheet(scene, squares, print, cells, calm, {
+      slam() {
+        sound.boom(0.9);
+        trauma = 0.8;
+        buzz(30);
+        for (let i = 0; i < count; i++)
+          if (loose[i]) physics.kick(i, 0, 4 + Math.random() * 10, 0);
+      },
+      stamp(line) {
+        sound.boom(0.3, 1.9 - line * 0.05);
+        sound.note(line + 2, 0.24, line % 2 ? 0.4 : -0.4);
+        trauma = Math.max(trauma, 0.3);
+        buzz(8);
+      },
+      land(hard) {
+        sound.boom(hard, 1.9 - hard);
+        trauma = Math.max(trauma, hard * 0.8);
+      },
+      jump() {
+        sound.note(7, 0.26);
+        later(0.09, () => sound.note(9, 0.26));
+      },
+      tilt: (step) => sound.note(step, 0.1),
+    });
+    renderer.compile(card.group, camera, scene);
+    return { card, print };
+  }
+
+  /** Its pictures go to the graphics card one by one, or all would hang in the
+   *  air. The ones that are already there cost nothing. */
+  const load = (card: Sheet) =>
+    card.maps.forEach((map, i) => {
+      later(0.1 + i * 0.1, () => map && renderer.initTexture(map));
+    });
+
   function begin() {
+    made?.card.destroy();
+    made = null;
     tasks = [];
     waiting = false;
     charge = null;
@@ -625,7 +670,7 @@ export function createStage(
       const y = rotation[r + 1];
       const z = rotation[r + 2];
       const w = rotation[r + 3];
-      let s = size[i];
+      let s = falling > 0 && loose[i] ? 0 : size[i];
       if (waiting)
         s *=
           1 + 0.5 * Math.max(0, Math.sin(time * 5 - columnOf(i) * 0.28)) ** 6;
@@ -682,12 +727,14 @@ export function createStage(
     });
     script?.(dt);
     physics.touch(finger && !charge && !sheet ? finger : null);
-    physics.step(dt, loose, (i, force) => {
-      const strength = Math.min(1, force / 3200);
-      sound.knock(size[i], strength, side(i));
-      if (size[i] > 1.5 && strength > 0.8)
-        trauma = Math.min(0.8, trauma + 0.12);
-    });
+    if (falling > 0) rush(8);
+    else
+      physics.step(dt, loose, (i, force) => {
+        const strength = Math.min(1, force / 3200);
+        sound.knock(size[i], strength, side(i));
+        if (size[i] > 1.5 && strength > 0.8)
+          trauma = Math.min(0.8, trauma + 0.12);
+      });
     springs(dt);
   }
 
@@ -908,7 +955,8 @@ export function createStage(
     },
 
     /** What was standing lets go, from the point that was hit outwards. With a
-     *  small `scale` the pile it makes is a low one. */
+     *  small `scale` the pile it makes is a low one, and none of them flies over
+     *  the question that is already up there. */
     collapse(x: number, y: number, ground = PAPER, scale = 1) {
       begin();
       dress(ground);
@@ -937,7 +985,7 @@ export function createStage(
           release(
             i,
             (dx / far) * force * 0.5 + (spot - position[i * 3]) * 1.2,
-            (dy / far) * force * 0.5 + 4 + Math.random() * 16,
+            (dy / far) * force * 0.5 + (4 + Math.random() * 16) * scale ** 2,
             Math.random() * 9,
           );
         });
@@ -1152,8 +1200,10 @@ export function createStage(
           .forEach((i, drop) => {
             later(at + drop * 0.018, () => {
               tumble(i, 16);
-              sizeTo[i] = weight(i);
-              release(i, (Math.random() - 0.5) * 9, 3 + Math.random() * 6, 6);
+              sizeTo[i] = weight(i) * 0.8;
+              // each to its own spot, or they pile up on the letters under them
+              const spot = (Math.random() - 0.5) * (width - 1.5);
+              release(i, spot - position[i * 3], 3 + Math.random() * 6, 6);
             });
           });
         at += 0.26 + place * 0.07; // the last ones take longer to give in
@@ -1448,8 +1498,9 @@ export function createStage(
           sound.note([0, 4, 2, 5][hops % 4], 0.14, hops % 2 ? 0.4 : -0.4);
           this.hop();
         }
-        // solid all the way up, once the others are down: nobody sits on them
-        if (now < awake - 0.4) return;
+        // solid all the way up, once the others are down: nobody sits on them. With
+        // less motion these come down later, and would climb the walls beside it
+        if (calm || now < awake - 0.4) return;
         const [a, b] = pair.map((i) => i * 3);
         physics.obstacle({
           x: (position[a] + position[b]) / 2,
@@ -1576,7 +1627,8 @@ export function createStage(
         const wait = size[i] > 2 ? 0.3 : 0; // too big to fall: it shrinks first
         later(wait, () => {
           tumble(i, 8);
-          release(i, (Math.random() - 0.5) * 6, Math.random() * 6);
+          const spot = (Math.random() - 0.5) * (width - 1.5);
+          release(i, spot - position[i * 3], Math.random() * 6);
         });
       }
       // a low pile, so the tower stands out and the number stays dry
@@ -1613,12 +1665,11 @@ export function createStage(
       const began = time;
       const { y, h } = boxOf(home);
       const heightOf = (i: number) => (position[i * 3 + 1] - y) / h + 0.5;
-      let falling = 0;
-      script = (dt) => {
-        const built = Math.min(1, (time - began) / end);
-        if (time - began > end && !stands) falling += dt;
-        const lean =
-          Math.sin((time - began) * 2.3) * 0.4 * built ** 2 - falling ** 2 * 9;
+      script = () => {
+        const age = time - began;
+        const built = Math.min(1, age / end);
+        const over = stands ? 0 : Math.max(0, age - end);
+        const lean = Math.sin(age * 2.3) * 0.4 * built ** 2 - over ** 2 * 9;
         for (const i of streak) {
           const slot = slots[i];
           if (loose[i] || !slot) continue;
@@ -1636,7 +1687,7 @@ export function createStage(
           for (const i of streak) {
             sizeTo[i] = weight(i) * 0.75;
             tumble(i, 14);
-            release(i, heightOf(i) ** 2 * -15, 1);
+            release(i, heightOf(i) ** 2 * -1.1 * width, 1); // all along the floor
           }
         });
         // nobody says it fell before it hits the floor
@@ -1648,7 +1699,6 @@ export function createStage(
           onDone();
         });
         later(end + 1.7, () => {
-          if (calm) settle(); // they lie low before its last day stands there
           fell = true;
           slots = shape();
           paint(alone, PAPER);
@@ -1991,43 +2041,35 @@ export function createStage(
       deck?.turn(way);
     },
 
+    /** Makes the card of the last scene a little after they begin to read the one
+     *  before it, so that the tap that asks for it isn't late. */
+    prepare(printed: () => Print, cells: Cell[]) {
+      if (calm) return; // there it would be seen at once
+      later(0.2, () => {
+        const print = printed();
+        later(0.1, () => {
+          made = make(print, cells);
+          load(made.card);
+        });
+      });
+    },
+
     /** The whole year on one card, inside `element`: it slams in, the days fly
      *  back into the graph on it, its stickers are stuck one by one and the
      *  animal of the last scene lands on it, with the place it lives in coming up
      *  around it. Then it is the visitor's, to lean and to spin. */
-    finale(element: Element, print: Print, cells: Cell[], onDone: () => void) {
+    finale(
+      element: Element,
+      printed: () => Print,
+      cells: Cell[],
+      onDone: () => void,
+    ) {
       const [leaving] = creature;
+      const { card, print } = made ?? make(printed(), cells);
+      made = null;
       begin();
-      const card = createSheet(scene, squares, print, cells, calm, {
-        slam() {
-          sound.boom(0.9);
-          trauma = 0.8;
-          buzz(30);
-          for (let i = 0; i < count; i++)
-            if (loose[i]) physics.kick(i, 0, 4 + Math.random() * 10, 0);
-        },
-        stamp(line) {
-          sound.boom(0.3, 1.9 - line * 0.05);
-          sound.note(line + 2, 0.24, line % 2 ? 0.4 : -0.4);
-          trauma = Math.max(trauma, 0.3);
-          buzz(8);
-        },
-        land(hard) {
-          sound.boom(hard, 1.9 - hard);
-          trauma = Math.max(trauma, hard * 0.8);
-        },
-        jump() {
-          sound.note(7, 0.26);
-          later(0.09, () => sound.note(9, 0.26));
-        },
-        tilt: (step) => sound.note(step, 0.1),
-      });
       sheet = card;
-      // made ready while the pile falls, or it would hang in the air
-      renderer.compile(card.group, camera, scene);
-      card.maps.forEach((map, i) => {
-        later(0.1 + i * 0.1, () => map && renderer.initTexture(map));
-      });
+      load(card);
       if (leaving && !calm) {
         // it was made of days, and those have somewhere to be: what jumps off
         // the screen is the animal alone
@@ -2052,14 +2094,16 @@ export function createStage(
       const called = new Float32Array(count).fill(Number.POSITIVE_INFINITY);
       const facing = new Float32Array(count * 4); // how each sits on the card
       for (const i of days)
-        later(1.15 + (i / count) * 1.3 + Math.random() * 0.1, () => {
+        later(1.05 + (i / count) * 1.3 + Math.random() * 0.1, () => {
           paint(i, print.shades[levels[i]]);
           hold(i, 130, 0.8, i % 16 ? -1 : Math.floor((i / count) * 14));
           facing.set(goalTurn.subarray(i * 4, i * 4 + 4), i * 4);
           called[i] = time;
         });
-      const first = 2.95;
-      const beat = 0.17;
+      // the first sticker while the days are still coming: nobody watches a strip
+      // fill on an empty card
+      const first = 1.7;
+      const beat = 0.2;
       const last = first + print.stickers.length * beat + 0.1;
       if (!calm) {
         script = () => {
@@ -2136,11 +2180,7 @@ export function createStage(
     async rest() {
       while (falling > 0) {
         await new Promise(requestAnimationFrame);
-        const until = performance.now() + 3;
-        while (falling > 0 && performance.now() < until) {
-          fall();
-          falling--;
-        }
+        rush(3);
       }
     },
 
@@ -2329,7 +2369,8 @@ export function createStage(
 
     destroy() {
       renderer.setAnimationLoop(null);
-      for (const cards of [...dropped, sheet, deck]) cards?.destroy();
+      for (const cards of [...dropped, sheet, deck, made?.card])
+        cards?.destroy();
       faces.destroy();
       observer.disconnect();
       listening.abort();
