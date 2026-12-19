@@ -128,13 +128,10 @@ const LIT = /* glsl */ `
     return under * (1.0 - there) + piece * smoothstep(0.5, 1.0, there) * there;
   }
 
-  /** The ground can't come any closer than 4.7 to 1 to what is on it. */
-  vec3 hushed(vec3 c) {
+  /** The same colour, as light as it can be between these two. */
+  vec3 held(vec3 c, float least, float most) {
     float light = max(bright(c), 0.0001);
-    float much = uInk > 0.4
-      ? min(1.0, ((uInk + 0.05) / 4.7 - 0.05) / light)
-      : max(1.0, ((uInk + 0.05) * 4.8 - 0.05) / light);
-    return min(vec3(1.0), c * pow(much, 1.0 / 2.2));
+    return min(vec3(1.0), c * pow(clamp(light, least, most) / light, 1.0 / 2.2));
   }
 
   void main() {
@@ -144,31 +141,49 @@ const LIT = /* glsl */ `
     vec3 own = squares.rgb / max(squares.a, 0.001);
     vec3 c = coat(paper, squares, own, at);
     if (uKind < 3) {
-      vec2 quiet = smoothstep(0.0, 0.7, texture2D(uQuiet, vUv).rg);
-      float on = smoothstep(0.5, 0.9, squares.a);
-      // the window of the card is bright, and the animal in it isn't written
-      quiet.g *= 1.0 - smoothstep(0.1, 0.3, distance(paper, uGround));
-      c = mix(c, mix(hushed(c), mix(c, own, 0.9), on), mix(max(quiet.r, quiet.g), quiet.r, on));
+      vec2 quiet = texture2D(uQuiet, vUv).rg;
+      // how far from the ink the ground has to be: what is big reads at 3 to 1
+      float far = mix(3.0, 4.75, quiet.r);
+      vec3 ground = uInk > 0.4
+        ? held(c, 0.0, (uInk + 0.05) / far - 0.05)
+        : held(c, (uInk + 0.05) * far - 0.05, 1.0);
+      // what is printed on it has no ink of the poster
+      ground = mix(ground, c, smoothstep(0.4, 0.6, distance(paper, uGround)));
+      float light = bright(own);
+      vec3 face = mix(c, held(c, light * 0.85, light * 1.3 + 0.02), quiet.g);
+      c = mix(ground, face, smoothstep(0.5, 0.9, squares.a));
     }
     gl_FragColor = vec4(c, 1.0);
   }
 `;
 
-/** Where there are words, and where there are squares, from far away: around
- *  them the light goes down little by little. */
-const [COLS, ROWS] = [18, 32];
+/** Which rows of the poster are written, on the ground and on the squares. The
+ *  light goes down on all of a text at once, from side to side, and comes back
+ *  little by little far from it: around a line it would be a smudge. */
+const ROWS = 96;
+const REACH = 24; // rows
 const QUIET = /* glsl */ `
   uniform sampler2D uSquares;
   uniform sampler2D uWords;
   varying vec2 vUv;
   void main() {
-    vec2 sum = vec2(0.0);
-    for (int x = 0; x < 8; x++)
-      for (int y = 0; y < 8; y++) {
-        vec2 at = vUv + (vec2(x, y) - 3.5) / vec2(${COLS}.0, ${ROWS}.0) / 3.0;
-        sum += vec2(texture2D(uWords, at).a, step(0.9, texture2D(uSquares, at).a));
+    vec2 near = vec2(1.0);
+    vec2 over = vec2(0.0);
+    vec2 under = vec2(0.0);
+    for (int y = -${REACH}; y <= ${REACH}; y++) {
+      vec2 said = vec2(0.0);
+      for (int x = 0; x < 24; x++) {
+        vec2 at = vec2((float(x) + 0.5) / 24.0, vUv.y + float(y) / ${ROWS}.0);
+        float on = step(0.9, texture2D(uSquares, at).a);
+        said = max(said, step(0.2, texture2D(uWords, at).a) * vec2(1.0 - on, on));
       }
-    gl_FragColor = vec4(min(sum / 64.0 * vec2(24.0, 8.0), 1.0), 0.0, 1.0);
+      near = min(near, mix(vec2(1.0), vec2(abs(float(y)) / ${REACH}.0), said));
+      if (y <= 0) under = max(under, said);
+      if (y >= 0) over = max(over, said);
+    }
+    // between two lines it is as on them
+    vec2 quiet = max(over * under, 1.0 - smoothstep(0.12, 0.8, near));
+    gl_FragColor = vec4(quiet, 0.0, 1.0);
   }
 `;
 
@@ -216,7 +231,7 @@ export function lightOf(hex: string) {
 
 /** Puts a poster under the light, all of it but what is written. */
 export function createCoat(renderer: THREE.WebGLRenderer) {
-  const near = new THREE.WebGLRenderTarget(COLS, ROWS, { depthBuffer: false });
+  const near = new THREE.WebGLRenderTarget(1, ROWS, { depthBuffer: false });
   /** For everything that answers to the same light. */
   const shared = {
     uKind: { value: 0 },
