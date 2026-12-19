@@ -27,7 +27,7 @@ import type { Commits } from "@/lib/commits";
 import { dateOf, daysSoFar, HANDLE, type Year } from "@/lib/year";
 import { Share } from "@/share/share";
 import { GRASS, INK, inkOn, LAWN, NIGHT, PAPER } from "./colors";
-import { type Fact, factsOf, percent } from "./facts";
+import { breakName, type Fact, factsOf, percent } from "./facts";
 import { createSound, type Sound } from "./sound";
 import type { Stage } from "./stage";
 import { LEAVE, type Voice, Words } from "./words";
@@ -235,8 +235,9 @@ export function Story({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (!running) return;
     const press = (event: KeyboardEvent) => {
-      if ([" ", "Enter", "ArrowRight"].includes(event.key) && !onButton(event))
-        stage.current?.pace(4);
+      if (![" ", "Enter"].includes(event.key) || onButton(event)) return;
+      event.preventDefault(); // with the page zoomed in, a space also scrolls it
+      stage.current?.pace(4);
     };
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
@@ -432,7 +433,7 @@ export function Story({ locale }: { locale: Locale }) {
       case "counting":
         return {
           title: linked
-            ? words.counting.theirs({ handle })
+            ? words.counting.theirs({ handle: breakName(handle) })
             : words.counting.title,
           text: late ? words.counting.slow : undefined,
         };
@@ -448,7 +449,7 @@ export function Story({ locale }: { locale: Locale }) {
         const days = String(year?.days.length);
         return {
           title: linked
-            ? words.graph.theirs({ handle: year?.login ?? handle })
+            ? words.graph.theirs({ handle: breakName(year?.login ?? handle) })
             : words.graph.title,
           text: year?.total
             ? words.graph.text({ green, days })
@@ -800,7 +801,7 @@ export function Story({ locale }: { locale: Locale }) {
                   ))}
                 {scene === "winner" && (
                   <p
-                    // written on the white squares, when there are any
+                    // written on the squares, which wear the ink, when there are any
                     className={`land relative z-20 m-auto max-w-64 text-balance font-bold text-xl leading-tight ${squares === "none" ? "" : "text-(--ground)"}`}
                     style={{ "--late": "750ms" } as CSSProperties}
                   >

@@ -23,7 +23,7 @@ export default {
     title: { en: "Gathering\nyour year", pt: "Juntando\nteu ano" },
     // the link was opened with a handle in it: this can be a friend's year
     theirs: {
-      en: "Gathering\n@{handle}’s year",
+      en: "Gathering the year\nof @{handle}",
       pt: "Juntando o ano\nde @{handle}",
     },
     slow: {
@@ -53,10 +53,8 @@ export default {
   },
   graph: {
     title: { en: "This is\nyour 2026", pt: "Esse é\no teu 2026" },
-    theirs: {
-      en: "This is\n@{handle}’s 2026",
-      pt: "Esse é o 2026\nde @{handle}",
-    },
+    // the handle has a line of its own: the longest line sets the size of them all
+    theirs: { en: "2026, by\n@{handle}", pt: "O 2026 de\n@{handle}" },
     text: {
       en: "Green on {green} of {days} days.",
       pt: "Verde em {green} dos {days} dias.",

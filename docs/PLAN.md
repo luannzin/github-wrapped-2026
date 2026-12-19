@@ -42,7 +42,7 @@ Each one answers a question the person already has in their head when they get t
 
 A story with nothing true to say is skipped: no languages, no guess; no co-author, no feat. So two people rarely see the same sequence.
 
-**Nobody waits for the show.** A tap, the space bar, Enter or the right arrow plays a scene four times as fast, and the arrow at the top goes back to any screen already seen.
+**Nobody waits for the show.** A tap, the space bar or Enter plays a scene four times as fast, and the arrow at the top goes back to any screen already seen.
 
 **A link shows somebody else's year.** Opened with a handle in it, the story says whose year it is, and its last button is "Do mine", with an empty field behind it.
 

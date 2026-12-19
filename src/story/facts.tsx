@@ -70,8 +70,9 @@ export type Fact = {
 /** Splits a line at its last space, to be said in two. */
 const inTwo = (text: string) => text.replace(/ (\S+)$/, "\n$1");
 
-/** Breaks a long repository name at the hyphen nearest to its middle. */
-function breakName(name: string) {
+/** Breaks the long name of a repository or a person at the hyphen nearest to its
+ *  middle. */
+export function breakName(name: string) {
   const spots = [...name.matchAll(/[-_.]/g)].map(({ index }) => index + 1);
   if (name.length < 14 || !spots.length) return name;
   const far = (spot: number) => Math.abs(spot - name.length / 2);
