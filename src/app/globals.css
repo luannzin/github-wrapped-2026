@@ -237,6 +237,7 @@
    say it and leave, and the card grows into their room. Out of the layers,
    because it changes the utilities of the section. */
 section:has(+ * > .finale[data-played]) {
+  pointer-events: none; /* a drag is the card's, also where it passes the words */
   @media (min-aspect-ratio: 5 / 4) and (min-height: 521px) {
     --side: calc((100vw - (100dvh - 11rem) * 9 / 16) / 2);
     position: absolute;
@@ -255,7 +256,9 @@ section:has(+ * > .finale[data-played]) {
   }
   @media (max-aspect-ratio: 5 / 4) {
     &:has(+ * > [data-landed="true"]) {
-      animation: bow-out 700ms 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation:
+        bow-out 300ms 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+        make-room 1ms 2.4s forwards;
       @media (prefers-reduced-motion: reduce) {
         animation-duration: 0s;
         animation-delay: 0s;
@@ -272,8 +275,13 @@ section:has(+ * > .finale[data-played]) {
 }
 @keyframes bow-out {
   to {
-    margin-bottom: calc(-8rem - 3vh);
     opacity: 0;
     translate: 0 -2rem;
+  }
+}
+/* At once: the card has springs of its own to grow with. */
+@keyframes make-room {
+  to {
+    margin-bottom: calc(-8rem - 3vh);
   }
 }

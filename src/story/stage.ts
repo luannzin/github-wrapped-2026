@@ -682,6 +682,7 @@ export function createStage(
     });
   };
   const follow = (event: PointerEvent) => {
+    if (!event.isPrimary) return; // a second finger would pull it out of the first
     if (event.pointerType === "mouse" || event.buttons)
       finger = {
         ...at(event.clientX, event.clientY),
@@ -689,6 +690,7 @@ export function createStage(
       };
   };
   const lift = (event: PointerEvent) => {
+    if (!event.isPrimary) return;
     if (event.pointerType !== "mouse" || event.type === "pointerleave")
       finger = null;
     else if (finger) finger.down = false;
@@ -1624,7 +1626,7 @@ export function createStage(
       card.maps.forEach((map, i) => {
         later(0.1 + i * 0.1, () => map && renderer.initTexture(map));
       });
-      if (leaving) {
+      if (leaving && !calm) {
         // it was made of days, and those have somewhere to be: what jumps off
         // the screen is the animal alone
         const cell = size[0] / 0.98;

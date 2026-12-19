@@ -40,9 +40,10 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/story/story.tsx`: the door, the fixed screens and what comes after what. `words.tsx` is the one big voice
 - `src/story/facts.tsx`: the chapters in between, one object each: its question, its scene, its answer and its `card`. A new story starts here
 - `src/story/stage.ts`: the squares and the scenes they play. `physics.ts` (Rapier) moves the loose ones, `shapes.ts` (pure) says where the held ones go, `sound.ts` makes every sound
+- `src/story/sheet.ts`: the card of the last screen, a 3D thing with springs of its own that the days sit on. The stage tells it when, and gives it the finger
 - `src/story/colors.ts`: the grounds and what the squares wear on each. `glyphs.ts`: the letters they spell. `pets.ts`: the animals they build
 - `src/story/t.ts`: every string of the story, `en` and `pt`. `src/share/t.ts`: what the person says when they post it, so all of it is "me"
-- `src/share/share.tsx`: the share button and its panel. `picture.ts`: the 9:16 poster of a `Card`, with the squares drawn by the stage's own `picture`
+- `src/share/share.tsx`: the share button and its panel. `picture.ts`: the 9:16 poster of a `Card`, with the squares drawn by the stage's own `picture`. `figures.ts` (pure): what they build there when it isn't what they are on the screen
 - `src/share/link-card.tsx`: the 1200x630 image of a pasted link, served by `src/app/api/card/[handle]/route.ts` and, for the front door, `src/app/opengraph-image.tsx`. `src/share/fonts/` has the typeface in fixed weights, because that renderer can't read the variable one
 - `src/beui/`: components that started in beUI, adapted. Its `LICENSE` stays with them
 
@@ -58,8 +59,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Everything on screen is true. A joke carries a real number; a screen with nothing true to say is skipped. When only part of the commits was read, say how often (`onceIn`), not how many
 - Nothing private leaves the server: languages count public repositories only
 - The link's image reads the year from `/api/year/{handle}`, never from GitHub, so a pasted link costs no points
-- A picture is ready before the button is pressed, and `stage.picture` leaves the scene exactly as it was. While it draws, `home` is a box and not an `Element`: a scene that stands on other elements asks `lanesOf`
-- Every screen with a fact has a `Card`, and the share button is on all of them
+- A picture is ready before the button is pressed, and `stage.picture` leaves the scene exactly as it was. While it draws, `home` is a box and not an `Element`: a scene that stands on other elements asks `lanesOf`. Given a `figure`, it draws that, whatever the scene is doing
+- Every screen with a fact has a `Card`, and the share button is on all of them. A `Card` has the scene's colours unless it brings its own
+- The last card and its poster are both printed by `print` in `picture.ts`: what they see is what they post
 
 ## Work Guidance
 

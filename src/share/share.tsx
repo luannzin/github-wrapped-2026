@@ -284,7 +284,7 @@ function Panel({
                       layoutCrossfade={false}
                       src={shot.url}
                       alt={words.picture({
-                        title: card.title.replace("\n", " "),
+                        title: card.title.replaceAll("\n", " "),
                       })}
                       className="size-full rounded-xl"
                       transition={SPRING_LAYOUT}

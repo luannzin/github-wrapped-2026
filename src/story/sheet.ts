@@ -9,7 +9,7 @@ import { type Box, graph, type Slot } from "./shapes";
 // the poster's pixels, from the middle, y up.
 
 const THICK = 30;
-const ROUND = 56;
+const ROUND = 72; // what its window has, and the frame around that
 const FACE = THICK / 2 + 1; // where its front is
 const TURN = Math.PI * 2;
 /** How far it leans under a finger, in radians, from the middle to an edge. */
@@ -37,7 +37,7 @@ const FOIL = /* glsl */ `
     float angle = cos(6.2832 * (own + dot(uLean, vec2(1.9, 1.4)) + at.y * 0.0004));
     float spark = pow(max(0.0, angle), 18.0) * step(max(inner.x, inner.y), 0.42);
     // what is written stays easy to read: only the window shines as it likes
-    float shine = mix(0.1, 0.34, step(0.58, vMapUv.y));
+    float shine = mix(0.1, 0.34, smoothstep(0.55, 0.61, vMapUv.y));
     totalEmissiveRadiance += rainbow * shine * (0.06 + sheen + spark * 0.6);
   }
 `;

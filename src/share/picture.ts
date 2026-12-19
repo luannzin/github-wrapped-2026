@@ -250,12 +250,12 @@ const blank = (): [HTMLCanvasElement, Pen] => {
 // ---- the card that sums the year up
 
 const FRAME = 44; // around the window
-const WINDOW: Spot = { x: FRAME, y: FRAME, w: WIDTH - FRAME * 2, h: 740 };
+const WINDOW: Spot = { x: FRAME, y: FRAME, w: WIDTH - FRAME * 2, h: 712 };
 const STRIP: Spot = { x: FRAME, y: 1668, w: WIDTH - FRAME * 2, h: 160 };
 /** The same place, for a shape: from its middle, with y up. */
 const FOOTER = { ...STRIP, x: WIDTH / 2, y: -STRIP.y - STRIP.h / 2 };
-const TABLE = 1010;
-const LINE = 116; // a line of the table: a value over what it is
+const TABLE = 982;
+const LINE = 124; // a line of the table: a value over what it is
 /** Between the feet of the animal, and the size of one of its squares. */
 const STAND = { x: WIDTH / 2, y: WINDOW.y + WINDOW.h, cell: 42 };
 

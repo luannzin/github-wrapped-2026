@@ -37,7 +37,7 @@ Each one answers a question the person already has in their head when they get t
 | 10 | The word of the year | "What do I keep saying?" | The squares stamp the word, letter by letter, then whole, again and again, until it fills the screen | Public commit messages |
 | 11 | Feat. of the year | "Who was with me?" | Two days grow big, open their eyes and dance; the second one shows its face last | `Co-authored-by` |
 | 12 | Your animal | "So what does all this make me?" | The squares build it from the feet up. It blinks, follows the finger and jumps when poked | The habit that stands out most: hours, weekends, one project or many, steady or in leaps |
-| 13 | The card | "How do I show this to people?" | They go back to being the graph, over everything the story told | All of it |
+| 13 | The card | "How do I show this to people?" | A holographic card slams in, they fly back into the graph printed on it, its lines are stamped one by one and the animal lands in its window. Then it is theirs: it leans, spins when thrown, and the animal jumps when poked | All of it |
 | 14 | Your double | "Is there somebody like me?" | Somebody whose year has the same shape: country and language, never a name | Our own table of years |
 
 A story with nothing true to say is skipped: no languages, no guess; no co-author, no feat. So two people rarely see the same sequence.
@@ -144,7 +144,7 @@ An opted-out year keeps its row and loses its data.
 
 | Where | What goes | |
 | --- | --- | --- |
-| Pasted link (WhatsApp, X, LinkedIn, Discord) | `/{handle}` with that person's graph, name and total | Built |
+| Pasted link (WhatsApp, X, LinkedIn, Discord) | `/{handle}` with that person's graph, name and total, and the square that is them, in a scarf of their number 1 language's colour | Built |
 | Stories, Reels, TikTok | 9:16 picture of any screen, drawn by the stage itself | Built |
 | The same, moving | A video of the scene with its sound | Not built, see below |
 | Profile README | A small card linking to the story | Not built |
@@ -152,6 +152,8 @@ An opted-out year keeps its row and loses its data.
 Every picture carries the address, and the address is the whole instruction: swap the handle, get a year. Its handle is drawn selected, as if about to be typed over.
 
 **The story speaks to the person, the picture speaks for them.** "Your 2026" on screen is "my 2026" on the poster and in the text that goes with it, always with the number in it.
+
+**A poster isn't a screenshot.** A scene ends where its motion left it, and a still picture has to say it all at once. So where a scene says less when it stops, the squares build something else on the poster: the biggest day looking down at a normal one, a tower caught as it falls, weekdays asleep around the one that is awake, a speech bubble, a birthday cake with the code's age on it. The last card is the exception: what is printed on it is the poster, so what they hold is what they post.
 
 **The button carries the picture.** A poster of the screen is drawn when the squares settle and peeks out of the button, so the tap shares something already there: Safari refuses a share that starts after a wait. Instagram and TikTok write over the top 250 pixels, the bottom 340 and the right 120, so no word goes there.
 

@@ -721,7 +721,11 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
           data-landed={landed}
           className="finale group relative flex size-full"
         >
-          <div data-lane aria-hidden className="absolute inset-0" />
+          <div
+            data-lane
+            aria-hidden
+            className="absolute inset-0 m-auto aspect-9/16 h-full max-w-full select-none group-data-played:cursor-grab group-data-played:active:cursor-grabbing"
+          />
           {/* the squares have it all printed on the card: this is for who can't
               see them, or has none */}
           <dl
