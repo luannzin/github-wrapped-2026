@@ -421,10 +421,9 @@ const nobody = (count: number): Crowd => ({
 });
 
 export function createFilm(canvas: OffscreenCanvas, count: number) {
-  // the days, the eyes, the animal and where it lives, one after the other
-  const EYES = 14;
+  // the days, the animal and where it lives, one after the other
   const ANIMAL = 256;
-  const [beast, place] = [count + EYES, count + EYES + ANIMAL];
+  const place = count + ANIMAL;
   const most = place + MOST;
   const studio = createStudio(canvas, most);
   const { renderer, scene, camera, squares, floor } = studio;
@@ -586,7 +585,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
   }
 
   function castOf({ floor, ...shot }: Shot): (typeof casts)[number] {
-    const { days, eyes, animal, world } = shot;
+    const { days, animal, world } = shot;
     const crowd = nobody(most);
     const sit = (from: number, some: Crowd | null) => {
       if (!some) return;
@@ -596,8 +595,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
       crowd.color.set(some.color, from * 3);
     };
     sit(0, days);
-    sit(count, eyes);
-    sit(beast, animal);
+    sit(count, animal);
     sit(place, world);
     return { crowd, floor, big: days.size.some((side) => side > BOULDER) };
   }
@@ -607,14 +605,22 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
   function flightTo(to: number, last: boolean): Flight {
     const move = last ? ENDING : MOVES[(to - 1) % MOVES.length];
     const [from, next] = [casts[to - 1].crowd, casts[to].crowd];
-    const evenly = (key: (i: number) => number) => {
-      const keys = Float32Array.from({ length: count }, (_, i) => key(i));
-      const [low, high] = [Math.min(...keys), Math.max(...keys)];
-      return keys.map((value) => (value - low) / (high - low || 1));
+    /** From 0 to 1, the first to the last one. Who isn't in that poster has no
+     *  place in it, so its turn is anybody's. */
+    const evenly = ({ at, size }: Crowd, key: Move["leaves"]) => {
+      const here = (i: number) => size[i * 3] > 0;
+      const keys = Float32Array.from({ length: count }, (_, i) =>
+        key(a.fromArray(at, i * 3), i),
+      );
+      const real = keys.filter((_, i) => here(i));
+      const [low, high] = [Math.min(...real), Math.max(...real)];
+      return keys.map((value, i) =>
+        here(i) ? (value - low) / (high - low || 1) : dice(i),
+      );
     };
     const [leaving, landing] = move.spread;
-    const leaves = evenly((i) => move.leaves(a.fromArray(from.at, i * 3), i));
-    const lands = evenly((i) => move.lands(b.fromArray(next.at, i * 3), i));
+    const leaves = evenly(from, move.leaves);
+    const lands = evenly(next, move.lands);
     // the biggest one is the beat itself
     const big = next.size.reduce(
       (best, size, i) => (i < count * 3 && size > next.size[best] ? i : best),
@@ -669,7 +675,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
       const [before, after] = [from.crowd.size[p], next.crowd.size[p]];
       let grow = 1; // of what it is
       let blend = 1; // from what it was to what it is
-      let [wide, tall] = [1, 1];
+      let tall = 1;
       let light = 0;
       spun.identity();
 
@@ -710,20 +716,10 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
           light = hit > 0 ? Math.exp(-hit * 0.3) * 0.6 : 0;
           at.y += hop(now);
         }
-      } else if (i < count + EYES) {
-        // ---- eyes: shut before anybody leaves, open when all have landed
-        const opens = now < -LEAD + 4 ? 0 : 1;
-        at.copy(opens ? b : a);
-        blend = opens;
-        const blinks = now % 41 > 37;
-        tall = opens
-          ? along(now, 9, 13) * (blinks ? 0.15 : 1)
-          : 1 - along(now, -LEAD, -LEAD + 3);
-        if (!tall || !(opens ? after : before)) wide = 0;
       } else if (i >= place) {
         // ---- where the animal lives comes up around it, and hops when it does
         at.copy(b);
-        const away = a.fromArray(next.crowd.at, beast * 3).distanceTo(b);
+        const away = a.fromArray(next.crowd.at, count * 3).distanceTo(b);
         const up = along(now, BAR + away * 1.2, BAR + away * 1.2 + 10) - 1;
         grow = 1 + 2.6 * up ** 3 + 1.6 * up ** 2; // a little too much first
         const hit = now < BAR * 1.5 ? 0 : ring(since - away * 0.6, 0.3, 0.6);
@@ -731,7 +727,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
       } else {
         // ---- the animal comes down on the second bar, and dances
         at.copy(b);
-        const ground = next.crowd.at[beast * 3 + 1];
+        const ground = next.crowd.at[count * 3 + 1];
         const fall = 1 - along(now, BAR - 9, BAR) ** 2;
         const beats = (now - BAR) / BEAT;
         const hop = beats > 1 ? arch(beats % 1) ** 0.8 : 0;
@@ -766,7 +762,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
         at.z += hit * after;
       }
 
-      for (const [s, side] of [wide, tall, wide].entries()) {
+      for (const [s, side] of [1, tall, 1].entries()) {
         const [x, y] = [from.crowd.size[p + s], next.crowd.size[p + s]];
         const full = Math.exp(
           lerp(Math.log(x || y || 1), Math.log(y || x || 1), blend),

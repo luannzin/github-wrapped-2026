@@ -151,7 +151,6 @@ export function makeReel(
       if (gone) return;
       flushSync(() => root.render(page?.()));
       play(quiet, [...slot.querySelectorAll("[data-lane]")]);
-      await hidden.rest();
       await typeset(card);
       await breath();
       if (gone) return;
@@ -163,8 +162,8 @@ export function makeReel(
 
   /** The poster in its layers, as the worker wants it. */
   async function sendPlate({ card }: Screen, stage: Stage) {
-    const { ground, squares, over, stickers = [] } = layers(card, stage);
-    const shot = stage.shot(squares.box, squares.brim, squares.poses);
+    const { ground, poses, over, stickers = [] } = layers(card, stage);
+    const shot = stage.shot(poses);
     const pages = [ground, ...over, ...stickers.map(({ page }) => page)];
     const drawn = await Promise.all(
       pages.map((page) => createImageBitmap(page)),

@@ -58,7 +58,7 @@ Open http://localhost:3000, or go straight to `http://localhost:3000/<handle>`.
 - [Next.js](https://nextjs.org) 16 and React 19. One route reads the year from GitHub's GraphQL API for a single point. Another reads the commits while the first screens play. The CDN keeps both for a day.
 - [three.js](https://threejs.org) draws every square in a single instanced mesh. [Rapier](https://rapier.rs) moves the loose ones, springs pull the others into place.
 - The same stage draws the pictures people post. A worker turns them into the video, frame by frame with WebCodecs and [Mediabunny](https://mediabunny.dev), so nothing is uploaded and no server renders anything. The finishes are one shader, for the poster in your hand, the picture and the video.
-- A pasted link gets its own image, with that person's year on it.
+- A pasted link gets its own image, with that person's year and their animal on it.
 - Web Audio makes every sound, the video's music too. There is nothing to download and no file to license.
 - The button that fills, the letters that cascade, the digits that roll and the code to scan started in [beUI](https://beui.dev), and live in [src/beui](src/beui) with its license.
 - [better-intl](https://github.com/luannzin/better-intl) for English and Portuguese.

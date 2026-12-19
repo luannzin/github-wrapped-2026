@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Pose } from "@/share/figures";
-import { HEIGHT, type Print, type Spot, WIDTH } from "@/share/picture";
+import { HEIGHT, type Print, WIDTH } from "@/share/picture";
 import type { Sticker } from "@/share/sticker";
 import {
   FLAME,
@@ -822,19 +822,6 @@ export function createStage(
       h: box.height / unit,
     };
   };
-  /** Where each group stands. A poster has no page to measure: there they share
-   *  its box, side by side, or one over the other with room for a name. */
-  const lanesOf = (elements: Element[], down = false): Box[] => {
-    if (home instanceof Element) return elements.map(boxOf);
-    const { x, y, w, h } = boxOf(home);
-    const of = elements.length;
-    return elements.map((_, i) => {
-      const along = (i + 0.5) / of - 0.5;
-      return down
-        ? { x, y: y - along * h, w, h: (h / of) * 0.56 }
-        : { x: x + along * w, y, w: (w / of) * 0.84, h };
-    });
-  };
   let busy = false;
   const follow = (event: PointerEvent) => {
     if (!event.isPrimary) return; // a second finger would pull it out of the first
@@ -1160,7 +1147,7 @@ export function createStage(
           .sort((a, b) => counts[b] - counts[a]),
       );
       const parts = groups.map((group) => group.length);
-      build(() => seat(groups, towers(parts, lanesOf(elements), 1)));
+      build(() => seat(groups, towers(parts, elements.map(boxOf), 1)));
       for (let i = 0; i < count; i++)
         later((i / count) * 0.7 + Math.random() * 0.1, () =>
           hold(i, 130, 0.7, i % 24 ? -1 : Math.floor((i / count) * 8)),
@@ -1248,7 +1235,7 @@ export function createStage(
       const totals = soFar.map((sums) => sums[sums.length - 1]);
       const parts = deal(totals, count);
       const groups = split(parts);
-      build(() => bars(parts, lanesOf(elements, true)).flat());
+      build(() => bars(parts, elements.map(boxOf)).flat());
       scatter(0.45); // a low pile: the bars start in front of it
       // who is in front at the end of each month; a tie is the winner's
       const winner = totals.indexOf(Math.max(...totals));
@@ -2146,64 +2133,41 @@ export function createStage(
     picture(
       poster: CanvasRenderingContext2D,
       ground: string,
-      ...where: [box: Spot, brim: number, figure?: (Pose | undefined)[]]
+      poses?: (Pose | undefined)[],
     ) {
-      this.pose(
-        () => {
-          studio.print(ground);
-          renderer.render(scene, camera);
-          poster.drawImage(canvas, 0, 0);
-          studio.print();
-        },
-        ...where,
-      );
+      this.pose(() => {
+        studio.print(ground);
+        renderer.render(scene, camera);
+        poster.drawImage(canvas, 0, 0);
+        studio.print();
+      }, poses);
     },
 
     /** The same, as where everything is and not as a picture: the film takes it
      *  from there. `floor` is where they stand. */
-    shot(box: Spot, brim: number, figure?: (Pose | undefined)[]) {
+    shot(poses?: (Pose | undefined)[]) {
+      const card = poses ? null : sheet;
       return this.pose(
         () => ({
           days: crowdOf(squares),
-          eyes: figure ? null : crowdOf(faces.eyes),
-          animal: sheet && !figure ? crowdOf(sheet.animal) : null,
-          world: sheet && !figure ? crowdOf(sheet.world) : null,
+          animal: card && crowdOf(card.animal),
+          world: card && crowdOf(card.world),
           floor: floor.position.y,
         }),
-        box,
-        brim,
-        figure,
+        poses,
       );
     },
 
-    /** What a blind stage let go comes to rest, a little on every frame of
-     *  whoever is being looked at. */
-    async rest() {
-      while (falling > 0) {
-        await new Promise(requestAnimationFrame);
-        rush(3);
-      }
-    },
-
     /** Puts the squares where a poster wants them, for as long as `take` takes,
-     *  with this camera and this light: the shape built again to fill `box`, or
-     *  the `figure` that says where each one goes, and the loose ones at the
-     *  foot, piled no higher than `brim`. All in the poster's pixels, the
-     *  figure's with y up. */
-    pose<T>(
-      take: () => T,
-      box: Spot,
-      brim: number,
-      figure?: (Pose | undefined)[],
-    ): T {
-      const [w, h] = [WIDTH, HEIGHT];
-      const { clientWidth, clientHeight } = canvas;
-      const view = canvas.getBoundingClientRect();
-      const screen = { unit, width, height, home };
-      const poses = [position, rotation, size, color, colorTo];
-      const kept = poses.map((values) => values.slice());
+     *  with this camera and this light: each where `poses` says, in the poster's
+     *  pixels with y up, or without them where it sits on the last card. The ones
+     *  with no place there aren't in it. */
+    pose<T>(take: () => T, poses?: (Pose | undefined)[]): T {
+      const screen = { unit, width, height, falling };
+      const lists = [position, rotation, size, color, colorTo];
+      const kept = lists.map((values) => values.slice());
       const frame = (shown: typeof screen, ratio: number) => {
-        ({ unit, width, height, home } = shown);
+        ({ unit, width, height, falling } = shown);
         distance = studio.fit(width, height);
         renderer.setPixelRatio(ratio);
         renderer.setSize(
@@ -2213,145 +2177,48 @@ export function createStage(
         );
       };
 
-      const scale = unitOf(w, h);
-      frame(
-        {
-          unit: scale,
-          width: w / scale,
-          height: h / scale,
-          // what the shape measures instead of the page
-          home: {
-            getBoundingClientRect: () =>
-              new DOMRect(
-                view.left + box.x + (clientWidth - w) / 2,
-                view.top + box.y + (clientHeight - h) / 2,
-                box.w,
-                box.h,
-              ),
-          } as Element,
-        },
-        1,
-      );
-
-      const nearer = (z: number) => 1 - z / distance;
+      const scale = unitOf(WIDTH, HEIGHT);
+      const page = { width: WIDTH / scale, height: HEIGHT / scale };
+      frame({ ...page, unit: scale, falling: 0 }, 1);
+      if (poses) floor.position.y -= height; // they stand on nothing
       /** A pose was measured on the picture: whatever its depth, behind the
        *  front of the tray, its face is seen there and as big as that. */
       const behind = ({ x, y, z, s }: Pose): Slot => {
         const front = (FRONT + z / scale) / (1 + z / scale / distance);
-        const near = nearer(front) / scale;
+        const near = (1 - front / distance) / scale;
         return {
-          x: (x - w / 2) * near,
-          y: (y + h / 2) * near,
+          x: (x - WIDTH / 2) * near,
+          y: (y + HEIGHT / 2) * near,
           z: front - (s / 2) * near,
           s: s * near,
         };
       };
-      // Some shapes stand on the page's lanes and not on `home`, so what comes
-      // out is fitted to the box as it will be seen
-      const fitted = (places: typeof slots) => {
-        const held = places.filter((slot, i) => slot && !loose[i]) as Slot[];
-        const edge = (side: "x" | "y", way: number) =>
-          way *
-          Math.max(
-            ...held.map(
-              (slot) => (way * slot[side] + slot.s / 2) / nearer(slot.z),
-            ),
-          );
-        const [left, right] = [edge("x", -1), edge("x", 1)];
-        const [bottom, top] = [edge("y", -1), edge("y", 1)];
-        const fit = Math.min(
-          box.w / unit / (right - left),
-          box.h / unit / (top - bottom),
-        );
-        const { x, y } = boxOf(home);
-        return places.map((slot, i): Slot | undefined => {
-          if (!slot || loose[i]) return undefined;
-          // It grows towards the back, with its front where it was: what stands
-          // on a face still does. The wall stops it, unless it is too big to
-          // fit between the two.
-          const s = slot.s * fit;
-          const z = Math.max(
-            Math.min(BACK, FRONT - s) + s / 2,
-            FRONT + (slot.z - FRONT) * fit,
-          );
-          const near = nearer(z);
-          const grow = (fit * near) / nearer(slot.z);
-          return {
-            x: slot.x * grow + (x - ((left + right) / 2) * fit) * near,
-            y: slot.y * grow + (y - ((bottom + top) / 2) * fit) * near,
-            z,
-            s,
-          };
-        });
-      };
-      const card = figure ? null : sheet;
+      const card = poses ? null : sheet;
       const unlie = card?.lie(width, distance);
       const cards = [...dropped, ...(deck ? [deck] : [])].flatMap(
         ({ groups }): THREE.Object3D[] => groups,
       );
       const shown = cards.map((group) => group.visible);
       for (const group of cards) group.visible = false;
-      const places = figure
-        ? figure.map((pose) => pose && behind(pose))
-        : card
-          ? slots.map((_, i) => card.seat(i))
-          : fitted(shape());
-
-      const bottom = -screen.height / 2;
-      const grown = Math.max(1, width / screen.width);
-      /** How high the corner of a loose square will be seen. */
-      const crest = (i: number) =>
-        ((position[i * 3 + 1] + size[i] * 0.7 - bottom) * grown - height / 2) /
-        nearer(position[i * 3 + 2] * grown);
-      const tops: number[] = [];
-      for (let i = 0; i < count; i++)
-        if (loose[i] && !places[i]) tops.push(crest(i));
-      // The pile sinks until most of it is under the brim. The few still over it
-      // aren't drawn: they were in the air, or on a shape that is elsewhere now
-      const line = height / 2 - brim / unit;
-      tops.sort((a, b) => a - b);
-      const high = tops[Math.floor(tops.length * 0.75)] ?? -Infinity;
-      const sunk = Math.max(0, high - line);
-      floor.position.y -= sunk;
 
       for (let i = 0; i < count; i++) {
-        const p = i * 3;
-        const slot = places[i];
-        if (slot) {
-          position.set([slot.x, slot.y, slot.z], p);
-          size[i] = slot.s;
-          // an animal caught blinking has its eyes open in the picture
-          const {
-            turn: lean = 0,
-            shade = figure ? undefined : creature[i]?.color,
-          } = figure?.[i] ?? {};
-          const r = i * 4;
-          rotation.set(
-            figure || card
-              ? [0, 0, Math.sin(lean / 2), Math.cos(lean / 2)]
-              : goalTurn.subarray(r, r + 4), // on the side it stands on: so do its eyes
-            r,
-          );
-          if (shade) paint(i, shade);
-        } else {
-          if (!loose[i] || crest(i) - sunk > line) size[i] = 0;
-          position[p] *= grown;
-          position[p + 1] =
-            (position[p + 1] - bottom) * grown - height / 2 - sunk;
-          position[p + 2] *= grown;
-          size[i] *= grown;
-        }
+        const pose = poses?.[i];
+        const slot = pose ? behind(pose) : card?.seat(i);
+        size[i] = slot?.s ?? 0;
+        if (!slot) continue;
+        position.set([slot.x, slot.y, slot.z], i * 3);
+        const half = (pose?.turn ?? 0) / 2;
+        rotation.set([0, 0, Math.sin(half), Math.cos(half)], i * 4);
+        if (pose?.shade) paint(i, pose.shade);
       }
       camera.position.set(0, 0, distance);
       camera.rotation.set(0, 0, 0);
       write(9); // long enough for every colour to arrive
-      // a figure has its own, drawn over it
-      faces.show(!figure);
-      faces.step(9, 1, null);
+      faces.show(false); // a poster draws the eyes itself
       const taken = take();
 
       // and the screen is as it was, before anybody sees it
-      poses.forEach((values, i) => {
+      lists.forEach((values, i) => {
         values.set(kept[i]);
       });
       unlie?.();
@@ -2359,9 +2226,7 @@ export function createStage(
         group.visible = shown[i];
       });
       frame(screen, pixels);
-      slots = shape(); // a shape may remember how big it came out
       faces.show(true);
-      faces.step(9, time, calm ? null : finger);
       write(0);
       look(0);
       renderer.render(scene, camera);

@@ -46,9 +46,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/story/sheet.ts`: the card of the last screen, a 3D thing with springs of its own that the days sit on. The stage tells it when, and gives it the finger
 - `src/story/deck.ts`: the trading cards of the pack, a hand of 3D things made with what `sheet.ts` exports. `src/share/sticker.ts` prints each one
 - `src/story/worlds.ts`: the place where each animal lives, in squares, for the window of the last card. Pure: `stirred` says where each one is at a moment
-- `src/story/colors.ts`: the grounds and what the squares wear on each. `glyphs.ts`: the letters they spell. `pets.ts`: the animals they build
+- `src/story/colors.ts`: the grounds and what the squares wear on each. `glyphs.ts`: the letters they spell, in two sizes. `pets.ts`: the animals they build
 - `src/story/t.ts`: every string of the story, `en` and `pt`. `src/share/t.ts`: what the person says when they post it, so all of it is "me"
-- `src/share/share.tsx`: the share button and its panel. `picture.ts`: the 9:16 poster of a `Card`, put together from `layers`: the paper, the squares drawn by the stage's own `picture`, and the words over them. `figures.ts` (pure): what they build there when it isn't what they are on the screen
+- `src/share/share.tsx`: the share button and its panel. `picture.ts`: the 9:16 poster of a `Card`, put together from `layers`: the paper, the squares drawn by the stage's own `picture`, and the words over them. `figures.ts` (pure): what they build there, and where each one goes
 - `src/share/year.tsx`: the share button of the last screen and its gallery, `fan.tsx`: the row of posters to flick through, `lit.tsx`: the poster in the hand with the light on it, and the finishes to pick from
 - `src/share/coat.ts`: the finishes as materials, one shader for everything that wears one; `press.ts` prints a poster in one on the page. `finish.ts` is what the rest of the page knows about them, and stays free of three.js
 - `src/share/reel.ts`: makes every picture and the film out of sight and tells how it goes. `film.worker.ts` draws and encodes, `film.ts` moves the squares from poster to poster, `tune.ts` (pure) is the music and the beat everything is cut to, `pack.ts` (pure) which pictures go in one share, and the zip
@@ -61,20 +61,22 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Never a cut: a scene starts from where the last one left the squares. It can be asked for at any moment, even with another one halfway, so every scene opens with `begin()`
 - A scene counts time with `later` and `time` only, never with a timer of the browser: a tap makes it run faster (`pace`)
 - CSS owns the layout. The stage measures the `home` element (or the lanes) and fits the shape inside it, again on every resize. Change the page before calling the stage (`flushSync`), or it measures the old one
-- With `calm` (less motion) `later` runs at once and a scene ends with every square in place; a scene that lets squares go ends with `settle()`
+- With `calm` (less motion) `later` runs at once and a scene ends with every square in place; a scene that lets squares go ends with `settle()`, and those are seen once they lie still
 - Without WebGL the stage is absent and the story must still reach its end: every `stage.current` call has a path without it
 - Text on any ground reads at 4.5:1: take the ink from `inkOn`. Written on the squares it is large and bold, so 3:1 is enough there, measured on the render and not on the palette
 - `/{handle}#{chapter}` opens the story on that screen: the panel's code sends the phone there. A chapter's `id` is its address
 - Everything on screen is true. A joke carries a real number; a screen with nothing true to say is skipped. When only part of the commits was read, say how often (`onceIn`), not how many
 - Nothing private leaves the server: languages count public repositories only
 - The link's image asks `/api/year/{handle}` and `/api/commits/{handle}`, never GitHub, so a link to a story somebody played costs no points. It waits 2.5 seconds for the commits. The animal on it is never another than the story's: without all of the commits it is the white square, kept for a minute
-- A picture is ready before the button is pressed, and `stage.picture` leaves the scene exactly as it was. While it draws, `home` is a box and not an `Element`: a scene that stands on other elements asks `lanesOf`. Given a `figure`, it draws that, whatever the scene is doing
-- Every screen with a fact has a `Card`, and the share button is on all of them. A `Card` has the scene's colours unless it brings its own
+- What is slow the first time happens before the tap that needs it: a chapter's `prepare` runs while the one before it is being read (the last card is made there), and the button to hold moves once while it waits, so that the browser has drawn it at another size
+- The total is the sum of the days on the screen. The one GitHub gives has tomorrow in it, where tomorrow already began
+- A picture is ready before the button is pressed, and `stage.picture` leaves the scene exactly as it was
+- Every screen with a fact has a `Card`, and the share button is on all of them. A `Card` has the scene's colours unless it brings its own, and a `figure`: what the squares build on the poster, whatever the scene is doing. The last card has none, because there each day has its place
 - The posters are one set and each carries its number in it: a new chapter's `id` goes into `SET` in `picture.ts`, in the order of the story
 - Nothing on a picture is cut with an ellipsis or hidden under something else. A long name changes the layout first (a sticker with a line of its own, the short ones sharing another), then breaks where one of its words ends, and only then shrinks. Try it with a repository of 90 letters and a handle of 39
 - A picture doesn't explain what it already shows: no caption that names the drawing
 - The three layers of a poster stay apart, with nothing of one drawn on another: they move on their own in the film, which knows nothing about where a word is and finds the lines by looking. A finish lights the paper and the squares, never the words or the stickers, and the light goes down on whole rows of a text: around a line of it, it is a smudge
-- On a poster with a `figure` the pile of the stage isn't seen. The days a figure has no place for go in its own `heap`, from side to side and never over the words
+- The pile of the stage isn't seen on a poster. The days a figure has no place for go in its own `heap`, from side to side and never over the words
 - A screen is in the film and in the gallery because it is in `screensOf` of `story.tsx`, which plays it on a stage nobody sees: a scene only touches its lanes and the `Stage` it is given, and with `calm` it makes no noise, no vibration and no confetti
 - What they see is what they post: the poster in the hand, the picture and the film all go through `coat.ts`. Text reads at 4.5:1 in every finish, measured on the render
 - A share starts from a file that is already there. Nothing is awaited between the tap and `navigator.share`

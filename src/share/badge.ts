@@ -156,15 +156,16 @@ function cut(pen: Pen, { id, color }: Badge, w: number, h: number) {
     case "night":
       body.roundRect(0, LEDGE, w, h - LEDGE, 30);
       pieces[0].more = () => {
+        // under the moon, past the words: a star beside a digit reads as a dot of it
         pen.fillStyle = MOON;
-        for (let i = 0; i < 9; i++)
+        for (let i = 0; i < 6; i++)
           pen.fill(
-            square(w - 36 - ((i * 53) % 120), 66 + ((i * 71) % 130), 8, i * 20),
+            square(w - 34 - ((i * 13) % 18), 104 + ((i * 71) % 110), 8, i * 20),
           );
       };
       face(w - 88, LEDGE - 22, 132, MOON, 9);
       pieces.push(...pieces.splice(0, 1)); // it rises from behind
-      return seat;
+      return { ...seat, room: right + 8 };
     case "feat":
       body.roundRect(0, LEDGE, w, h - LEDGE, 30);
       face(w - 154, LEDGE - 48, 108, PAPER);

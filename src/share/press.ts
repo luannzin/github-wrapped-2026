@@ -116,16 +116,15 @@ export const inHand = () => {
 /** The parts of a screen's poster, out of the stage. */
 export async function peel(card: Card, stage: Stage | null): Promise<Parts> {
   await typeset(card);
-  const { ground, squares, over, stickers } = layers(card, stage);
+  const { ground, poses, over, stickers } = layers(card, stage);
   const page = (draw: (pen: CanvasRenderingContext2D) => void) => {
     const [canvas, pen] = blank();
     draw(pen);
     return canvas;
   };
-  const { box, brim, poses } = squares;
   return [
     ground,
-    page((pen) => stage?.picture(pen, card.ground, box, brim, poses)),
+    page((pen) => stage?.picture(pen, card.ground, poses)),
     page((pen) => {
       for (const layer of over) pen.drawImage(layer, 0, 0);
     }),

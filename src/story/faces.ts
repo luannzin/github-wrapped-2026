@@ -46,9 +46,7 @@ export function createFaces(scene: THREE.Scene) {
   scene.add(eyes);
 
   return {
-    eyes,
-
-    /** A picture can be of something that has no face. */
+    /** Not on a poster, which draws its own. */
     show(shown: boolean) {
       eyes.visible = shown;
     },

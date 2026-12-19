@@ -41,7 +41,8 @@ export type Card = {
   handle: string;
   /** What the person says when they post it, without the link. */
   post: string;
-  /** What the squares build here, when it isn't what they are on the screen. */
+  /** What the squares build here. Only the card that sums the year up has none:
+   *  there each day has its place. */
   figure?: Figure;
   /** Written on the squares: a big line and a small one. */
   face?: [big: string, small: string];
@@ -165,7 +166,8 @@ export function set(
   }
 }
 
-/** A name in the lines that make it biggest in this room, whole words first. */
+/** A name in the lines that make it biggest in this room. A word is torn only
+ *  where whole ones would be too small to read. */
 export function fit(
   pen: Pen,
   text: string,
@@ -180,7 +182,7 @@ export function fit(
   }));
   let best = set(pen, text, LOUD, tops[0].size, 1, wide);
   for (const torn of [false, true]) {
-    if (best.size >= least) break;
+    if (best.size >= (torn ? least * 0.7 : least)) break;
     for (const { most, size } of tops) {
       const block = set(pen, text, LOUD, size, most, wide, torn);
       if (block.height <= high && block.size > best.size) best = block;
@@ -613,7 +615,6 @@ function summary(card: Summary, stage: Stage | null): Layers {
   }
   return {
     ground,
-    squares: { box: WINDOW, brim: HEIGHT },
     over: [words],
     stickers,
   };
@@ -624,8 +625,8 @@ function summary(card: Summary, stage: Stage | null): Layers {
 /** A poster in the order it is put together. */
 export type Layers = {
   ground: HTMLCanvasElement;
-  /** What the stage draws on it: `picture` takes the three. */
-  squares: { box: Spot; brim: number; poses?: (Pose | undefined)[] };
+  /** Where the stage draws each square on it. The last card knows that itself. */
+  poses?: (Pose | undefined)[];
   /** What is said, and what is written or drawn on the squares themselves. */
   over: HTMLCanvasElement[];
   /** Over all of that, on the card. */
@@ -677,15 +678,7 @@ export function layers(card: Card, stage: Stage | null): Layers {
     fan(ground.getContext("2d") as Pen, figure, built.box, !stage);
   const [faces, marker] = blank();
   caption(marker, card, built?.parts ?? []);
-  return {
-    ground,
-    squares: {
-      box: built?.box ?? WINDOW,
-      brim: HEIGHT * 2,
-      poses: built?.poses,
-    },
-    over: [words, faces],
-  };
+  return { ground, poses: built?.poses, over: [words, faces] };
 }
 
 /** The title of a poster with no squares, and in it what they would have said. */
@@ -732,9 +725,9 @@ function boxOf(figure: Figure, from: number): Spot {
 }
 
 function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
-  const { ground, squares, over, stickers } = layers(card, stage);
+  const { ground, poses, over, stickers } = layers(card, stage);
   const pen = ground.getContext("2d") as Pen;
-  stage?.picture(pen, card.ground, squares.box, squares.brim, squares.poses);
+  stage?.picture(pen, card.ground, poses);
   for (const layer of over) pen.drawImage(layer, 0, 0);
   stick(pen, stickers);
   return ground;

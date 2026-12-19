@@ -90,6 +90,7 @@ Measured with the GitHub API on 2026-12-19, on a handful of accounts, a few runs
 | Local time of each commit | `author { date }` keeps the offset (`-03:00`), so "3 am" is the person's own 3 am. A server's commit says UTC, and only counts for people who live near it. One made by a button on the website (`committedViaWeb`) has no hour: whoever merged pressed it, on the author's clock |
 | Who signed a commit | `authors` reads the `Co-authored-by` lines and finds the account behind each address |
 | Private work | The owner's own token gets the total a stranger sees on the profile (luannzin: 5,742 on both), and no private repository in any list |
+| GitHub's total against the days on the screen | Its total has tomorrow in it, where tomorrow already began. Ours is the sum of the days |
 | The profile's total against ours | The API counts fewer pull request reviews than the profile page, so a heavy reviewer reads up to 1.5% less here (gaearon: 959 against 972) |
 
 The calendar costs 1 point per handle and per day, and it alone tells stories 1 to 7, an animal and the card. The commits cost up to 10 more and are read while the person plays the first ones, so nobody waits for them: 1.8 to 4.8 s in all.
@@ -175,7 +176,7 @@ Every picture carries the address, and the address is the whole instruction: swa
 
 ### The end is a gallery
 
-"Can I post all of it? And only that one?" The last screen's button opens every poster of the year, to flick through: the card that sums it up, the film beside it, and then the screens in order, the ones nobody went to as well. Whatever is in front is what goes out, or what plays again. The other button takes all of it at once: ten pictures is the most Android lets through in one share, so there the card goes first and the quietest ones stay home. A computer gets a zip, with the film in it once it is there.
+"Can I post all of it? And only that one?" The last screen's button opens every poster of the year, to flick through: the card that sums it up, in foil like the one they were just holding, the film beside it, and then the screens in order, the ones nobody went to as well. Whatever is in front is what goes out, or what plays again. The other button takes all of it at once: ten pictures is the most Android lets through in one share, so there the card goes first and the quietest ones stay home. A computer gets a zip, with the film in it once it is there.
 
 **Four finishes.** The shine that followed the mouse over the poster was the thing people liked the most, so it became the paper: matte, holographic foil, chrome or gold on black. They are materials in a shader, the same one for the poster in their hand, the picture they post and the film. On the screen the light follows the mouse, or the phone as it leans where that asks for no permission. In the picture it is still, at its best angle. The words don't shine, and the light goes down on all of a text at once, from side to side: 4.5 to 1 in every finish, measured on the render. The stickers stay paper. A browser without WebGL has nothing to pick, and one whose workers can't draw has the last screen's posters in matte.
 
