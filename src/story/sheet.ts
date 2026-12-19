@@ -60,6 +60,13 @@ const FOIL = (
   }
 `;
 
+/** Head on, the lamp and the whole room would wash the words out. */
+const PRINTED = {
+  roughness: 0.5,
+  specularIntensity: 0.3,
+  envMapIntensity: 0.4,
+};
+
 /** A page as the face of a card, that shines by how much the card leans. */
 export function holographic(
   page: HTMLCanvasElement,
@@ -68,12 +75,9 @@ export function holographic(
 ) {
   const material = new THREE.MeshPhysicalMaterial({
     map: paper(page),
-    roughness: 0.5,
-    // head on, the lamp and the whole room would wash the words out
-    specularIntensity: 0.3,
     clearcoat: 0.35,
     clearcoatRoughness: 0.25,
-    envMapIntensity: 0.4,
+    ...PRINTED,
   });
   const foil = FOIL(page, shine);
   material.onBeforeCompile = (shader) => {
@@ -93,20 +97,10 @@ function paper(page: HTMLCanvasElement) {
 }
 
 /** Where a pixel of a page falls on the picture printed on it. */
-function printed<T extends THREE.BufferGeometry>(
-  geometry: T,
-  w: number,
-  h: number,
-  x = 0,
-  y = 0,
-): T {
+function printed(geometry: THREE.BufferGeometry, w: number, h: number) {
   const { position, uv } = geometry.attributes;
   for (let i = 0; i < position.count; i++)
-    uv.setXY(
-      i,
-      (position.getX(i) + x) / w + 0.5,
-      (position.getY(i) + y) / h + 0.5,
-    );
+    uv.setXY(i, position.getX(i) / w + 0.5, position.getY(i) / h + 0.5);
   return geometry;
 }
 
@@ -199,7 +193,7 @@ export type Finger = { x: number; y: number; down: boolean } | null;
 export function createSheet(
   scene: THREE.Scene,
   days: THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>,
-  { front, back, rows, lines, window, strip, stand }: Print,
+  { front, back, stickers, window, strip, stand }: Print,
   cells: Cell[],
   calm: boolean,
   /** What the stage does when something hits the card, and how hard. */
@@ -243,22 +237,23 @@ export function createSheet(
   tail.position.z = -FACE;
   tail.rotation.y = Math.PI;
 
-  // every line of the table waits in the air for its beat
-  const ink = new THREE.MeshStandardMaterial({
-    map: paper(rows),
-    transparent: true,
-    roughness: 0.5,
-    depthWrite: false,
-  });
-  const stamps = lines.map((line) => {
-    const { x, y, w, h } = middleOf(line);
+  // every sticker waits in the air for its beat, and goes over the ones before
+  const stamps = stickers.map(({ page, spot, turn }, i) => {
+    const { x, y, w, h } = middleOf(spot);
     const mesh = new THREE.Mesh(
-      printed(new THREE.PlaneGeometry(w, h), WIDTH, HEIGHT, x, y),
-      ink,
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshPhysicalMaterial({
+        map: paper(page),
+        transparent: true,
+        depthWrite: false,
+        ...PRINTED,
+      }),
     );
-    mesh.position.set(x, y, FACE + 1);
+    mesh.position.set(x, y, FACE + 1 + i);
+    mesh.rotation.z = -turn;
+    mesh.renderOrder = i + 1;
     mesh.visible = calm;
-    return { mesh, since: Number.POSITIVE_INFINITY, down: calm };
+    return { mesh, flat: FACE + 1 + i, since: Infinity, down: calm };
   });
   const paperwork = [slab, head, tail, ...stamps.map(({ mesh }) => mesh)];
   card.add(...paperwork);
@@ -452,7 +447,9 @@ export function createSheet(
 
   return {
     group: card,
-    maps: [head, tail].map((face) => face.material.map).concat(ink.map),
+    maps: [head, tail, ...stamps.map(({ mesh }) => mesh)].map(
+      ({ material }) => material.map,
+    ),
 
     /** A box of the stage for it to fill, as it will be seen. */
     rest(box: Box, eye: number) {
@@ -544,7 +541,7 @@ export function createSheet(
       stamps.forEach((stamp, line) => {
         if (stamp.down || stamp.since > time) return;
         const left = 1 - Math.min(1, (time - stamp.since) / STAMP) ** 2;
-        stamp.mesh.position.z = FACE + 1 + left * 620;
+        stamp.mesh.position.z = stamp.flat + left * 620;
         if (left) return;
         stamp.down = true;
         push(stamp.mesh.position.x, stamp.mesh.position.y, 1.5);
@@ -587,7 +584,11 @@ export function createSheet(
       scene.remove(card, animal);
       animal.dispose(); // its shape and its material are the days'
       for (const mesh of paperwork) mesh.geometry.dispose();
-      for (const material of [head.material, tail.material, ink]) {
+      for (const { material } of [
+        head,
+        tail,
+        ...stamps.map(({ mesh }) => mesh),
+      ]) {
         material.map?.dispose();
         material.dispose();
       }

@@ -3,16 +3,16 @@ export default {
     title: { en: "Your 2026 on GitHub", pt: "Teu 2026 no GitHub" },
     description: {
       en: "Type your GitHub handle and play your 2026: the total, the biggest day, the latest night and which animal you are. No sign-in.",
-      pt: "Digita teu handle do GitHub e vê teu 2026: o total, o maior dia, a hora mais tarde que tu commitou e que bicho tu é. Sem login.",
+      pt: "Digita teu @ do GitHub e vê teu 2026: o total, o maior dia, a hora mais tarde que tu commitou e que bicho tu é. Sem login.",
     },
   },
   door: {
     title: { en: "Your 2026\non GitHub", pt: "Teu 2026\nno GitHub" },
     text: {
       en: "One square a day, {days} so far. Type your handle to see yours, no sign-in.",
-      pt: "Um quadradinho por dia, {days} até hoje. Digita teu handle pra ver os teus, sem login.",
+      pt: "Um quadradinho por dia, {days} até hoje. Digita teu @ pra ver os teus, sem login.",
     },
-    label: { en: "Your GitHub handle", pt: "Teu handle do GitHub" },
+    label: { en: "Your GitHub handle", pt: "Teu @ do GitHub" },
     go: { en: "See my 2026", pt: "Ver meu 2026" },
     note: {
       en: "Public data only. Not affiliated with GitHub.",
@@ -129,11 +129,11 @@ export default {
     // and the day that got least
     some: {
       en: "{count} contributions. {worst} got {low}.",
-      pt: "{count} contribuições. Já {worst}, só {low}.",
+      pt: "{count} contribuições. Em último, {worst}: só {low}.",
     },
     nothing: {
       en: "{count} contributions. {worst} got none.",
-      pt: "{count} contribuições. Já {worst}, nenhuma.",
+      pt: "{count} contribuições. Em último, {worst}: nenhuma.",
     },
     always: {
       en: "{count} contributions. And no rest: you showed up on {worked} of {of} weekends.",
@@ -222,7 +222,7 @@ export default {
   projects: {
     ask: {
       en: "{count} projects,\none winner",
-      pt: "{count} projetos,\num ganha",
+      pt: "{count} projetos,\nsó um ganha",
     },
     passed: {
       en: "{commits} commits. {before} was winning until {month}.",
@@ -243,7 +243,7 @@ export default {
     },
   },
   night: {
-    ask: { en: "How late\ndid you go?", pt: "Até que horas\ntu já foi?" },
+    ask: { en: "How late\nwere you up?", pt: "Até que horas\ntu ficou?" },
     bed: { en: "Go to bed,\nplease", pt: "Vai dormir,\ncriatura" }, // past midnight
     evening: { en: "p.m. on\n{day}", pt: "da noite de\n{day}" },
     small: { en: "a.m. on\n{day}", pt: "da madrugada\nde {day}" },
@@ -325,8 +325,8 @@ export default {
       pt: "{count} projetos,\n{count} bichos",
     },
     text: {
-      en: "The gold one got more commits than any other.",
-      pt: "A dourada levou mais commits que qualquer outra.",
+      en: "The gold one is your project with the most commits.",
+      pt: "A dourada é o projeto com mais commits.",
     },
     next: { en: "Next card", pt: "Próxima figurinha" },
     previous: { en: "Previous card", pt: "Figurinha anterior" },
@@ -338,7 +338,7 @@ export default {
       },
       cat: {
         en: "Gone for {count} months. Came back like nothing happened.",
-        pt: "Sumiu por {count} meses e voltou como se nada.",
+        pt: "Sumiu por {count} meses e voltou na maior cara de pau.",
       },
       chick: {
         en: "Born in {month}, and already at {commits} commits.",
@@ -354,15 +354,15 @@ export default {
       },
       dog: {
         en: "Got {share} of the year’s commits. Very loyal.",
-        pt: "Ficou com {share} dos commits do ano. Muito fiel.",
+        pt: "Ficou com {share} dos commits do ano. Não desgruda.",
       },
       owl: {
         en: "{share} of its commits came after midnight.",
-        pt: "{share} dos commits depois da meia-noite.",
+        pt: "{share} dos commits foram depois da meia-noite.",
       },
       rooster: {
         en: "{share} of its commits came between 5 and 9 a.m.",
-        pt: "{share} dos commits entre 5 e 9 da manhã.",
+        pt: "{share} dos commits foram entre 5 e 9 da manhã.",
       },
       rabbit: {
         en: "{count} commits in {month} alone.",
@@ -508,7 +508,25 @@ export default {
   mine: { en: "Do mine", pt: "Fazer o meu" }, // they came to see a friend's
   bar: {
     back: { en: "Back one screen", pt: "Voltar uma tela" },
-    step: { en: "Screen {at} of {of}", pt: "Tela {at} de {of}" },
+    again: { en: "Play this screen again", pt: "Rodar essa tela de novo" },
+    steps: { en: "Go to a screen", pt: "Ir pra uma tela" },
+    step: { en: "{name}, {at} of {of}", pt: "{name}, {at} de {of}" },
+    // under the finger, while it goes over the little squares
+    name: {
+      number: { en: "The total", pt: "O total" },
+      biggest: { en: "Biggest day", pt: "Maior dia" },
+      streak: { en: "Streak", pt: "Dias seguidos" },
+      weekday: { en: "Day of the week", pt: "Dia da semana" },
+      languages: { en: "Languages", pt: "Linguagens" },
+      age: { en: "Age of the code", pt: "Idade do código" },
+      projects: { en: "Projects", pt: "Projetos" },
+      night: { en: "Latest hour", pt: "Hora mais tarde" },
+      word: { en: "Word of the year", pt: "Palavra do ano" },
+      feat: { en: "Feat. of the year", pt: "Feat. do ano" },
+      pack: { en: "Trading cards", pt: "Figurinhas" },
+      pet: { en: "Your animal", pt: "Teu bicho" },
+      card: { en: "The whole year", pt: "O ano todo" },
+    },
     mute: { en: "Turn the sound off", pt: "Desligar o som" },
     unmute: { en: "Turn the sound on", pt: "Ligar o som" },
   },

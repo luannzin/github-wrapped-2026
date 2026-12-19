@@ -38,12 +38,14 @@ Each one answers a question the person already has in their head when they get t
 | 11 | Feat. of the year | "Who was with me?" | Two days grow big, open their eyes and dance; the second one shows its face last | `Co-authored-by` |
 | 12 | The pack | "What was each project like this year?" | The days are a sealed pack, and somebody inside wants out. It tears, and five trading cards fan out, an animal on each. Drag, tap or use the arrows to go through them | Commits per repository and month, first commit, language |
 | 13 | Your animal | "So what does all this make me?" | The squares build it from the feet up. It blinks, follows the finger and jumps when poked | The habit that stands out most: hours, weekends, one project or many, steady or in leaps |
-| 14 | The card | "How do I show this to people?" | A holographic card slams in, they fly back into the graph printed on it, its lines are stamped one by one and the animal lands in its window. Then it is theirs: it leans, spins when thrown, and the animal jumps when poked | All of it |
+| 14 | The card | "How do I show this to people?" | A holographic card slams in, they fly back into the graph printed on it, a sticker for each story is stuck on it one by one, and the animal lands in its window and says its name. Then it is theirs: it leans, spins when thrown, and the animal jumps when poked | All of it |
 | 15 | Your double | "Is there somebody like me?" | Somebody whose year has the same shape: country and language, never a name | Our own table of years |
 
 A story with nothing true to say is skipped: no languages, no guess; no co-author, no feat. So two people rarely see the same sequence.
 
-**Nobody waits for the show.** A tap, the space bar or Enter plays a scene four times as fast, and the arrow at the top goes back to any screen already seen.
+**Nobody waits for the show.** A tap, the space bar or Enter plays a scene four times as fast.
+
+**Every screen is one tap away.** The row of little squares at the top is the way around: a tap goes to a screen, and a finger that slides over them reads their names before it lets go. The button beside it plays the same screen again, because the best ones get shown to whoever is next to you.
 
 **A link shows somebody else's year.** Opened with a handle in it, the story says whose year it is, and its last button is "Do mine", with an empty field behind it.
 
@@ -155,9 +157,11 @@ An opted-out year keeps its row and loses its data.
 
 Every picture carries the address, and the address is the whole instruction: swap the handle, get a year. Its handle is drawn selected, as if about to be typed over.
 
-**The story speaks to the person, the picture speaks for them.** "Your 2026" on screen is "my 2026" on the poster and in the text that goes with it, always with the number in it.
+**The story speaks to the person, the picture speaks for them.** "Your 2026" on screen is "my 2026" on the poster and in the text that goes with it, always with the number in it. What gets posted is a confession and not a report: "The day I went too far", "I ghosted this one".
 
-**A poster isn't a screenshot.** A scene ends where its motion left it, and a still picture has to say it all at once. So where a scene says less when it stops, the squares build something else on the poster: the biggest day looking down at a normal one, a tower caught as it falls, weekdays asleep around the one that is awake, a speech bubble, a birthday cake with the code's age on it. The last card is the exception: what is printed on it is the poster, so what they hold is what they post.
+**A poster isn't a screenshot.** A scene ends where its motion left it, and a still picture has to say it all at once. So the squares build something else on the poster, as big as it goes and out of the edges: the total in digits nobody stretched, over a heap of the days that aren't in it, the biggest day with a normal one on its head, a tower caught as it falls, weekdays asleep around the one that is awake, a speech bubble, a birthday cake with the code's age on it, the chequered flag of the project that won, the hour under a moon that stayed up too, a wall of the same word with one line of it lit, two faces side by side. The last card is the exception: what is printed on it is the poster, so what they hold is what they post. It is the lid of somebody's laptop, the one place where a developer already shows who they are: each story is a die-cut sticker in the colour of its screen, with the thing the screen was about on it, and all of them a little crooked. A table of the same facts was tried first, and it looked like an invoice.
+
+**They are one set, made to be collected.** Every poster has the same head (where it comes from, its number out of all of them, the address), one light from over the left shoulder, and the person's last weeks printed on its paper, so no two people have the same one. The link's image is the first of them, lying down.
 
 **The button carries the picture.** A poster of the screen is drawn when the squares settle and peeks out of the button, so the tap shares something already there: Safari refuses a share that starts after a wait. Instagram and TikTok write over the top 250 pixels, the bottom 340 and the right 120, so no word goes there.
 

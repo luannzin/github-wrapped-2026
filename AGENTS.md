@@ -39,6 +39,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/lib/pet.ts`: which animal a year is and the number that decided it, pure
 - `src/lib/pack.ts`: which animal each project was, dealt so that none repeats while another is true, pure
 - `src/story/story.tsx`: the door, the fixed screens and what comes after what. `words.tsx` is the one big voice
+- `src/story/steps.tsx`: the row of squares at the top, that goes to any screen by touch, mouse or arrows
 - `src/story/facts.tsx`: the chapters in between, one object each: its question, its scene, its answer and its `card`. A new story starts here
 - `src/story/stage.ts`: the squares and the scenes they play. `physics.ts` (Rapier) moves the loose ones, `shapes.ts` (pure) says where the held ones go, `sound.ts` makes every sound
 - `src/story/faces.ts`: the eyes, for whatever the squares build. A scene says who has them with `faces.wear`, and `begin()` closes them
@@ -46,7 +47,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/story/deck.ts`: the trading cards of the pack, a hand of 3D things made with what `sheet.ts` exports. `src/share/sticker.ts` prints each one
 - `src/story/colors.ts`: the grounds and what the squares wear on each. `glyphs.ts`: the letters they spell. `pets.ts`: the animals they build
 - `src/story/t.ts`: every string of the story, `en` and `pt`. `src/share/t.ts`: what the person says when they post it, so all of it is "me"
-- `src/share/share.tsx`: the share button and its panel. `picture.ts`: the 9:16 poster of a `Card`, with the squares drawn by the stage's own `picture`. `figures.ts` (pure): what they build there when it isn't what they are on the screen
+- `src/share/share.tsx`: the share button and its panel. `picture.ts`: the 9:16 poster of a `Card`, put together from `layers`: the paper, the squares drawn by the stage's own `picture`, and the words over them. `figures.ts` (pure): what they build there when it isn't what they are on the screen
 - `src/share/link-card.tsx`: the 1200x630 image of a pasted link, served by `src/app/api/card/[handle]/route.ts` and, for the front door, `src/app/opengraph-image.tsx`. `src/share/fonts/` has the typeface in fixed weights, because that renderer can't read the variable one
 - `src/beui/`: components that started in beUI, adapted. Its `LICENSE` stays with them
 
@@ -65,7 +66,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - The link's image reads the year from `/api/year/{handle}`, never from GitHub, so a pasted link costs no points
 - A picture is ready before the button is pressed, and `stage.picture` leaves the scene exactly as it was. While it draws, `home` is a box and not an `Element`: a scene that stands on other elements asks `lanesOf`. Given a `figure`, it draws that, whatever the scene is doing
 - Every screen with a fact has a `Card`, and the share button is on all of them. A `Card` has the scene's colours unless it brings its own
-- The last card and its poster are both printed by `print` in `picture.ts`: what they see is what they post
+- The posters are one set and each carries its number in it: a new chapter's `id` goes into `SET` in `picture.ts`, in the order of the story
+- The three layers of a poster stay apart, with nothing of one drawn on another: they can move on their own
+- The last card and its poster are both printed by `print` in `picture.ts`: what they see is what they post. `badge.ts` cuts its stickers, one per `row` of a fact; the sheet sticks each on a plane of its own
 
 ## Work Guidance
 

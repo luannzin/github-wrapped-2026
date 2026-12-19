@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {
+  awayOf,
   back,
   CARD,
   front,
@@ -36,7 +37,7 @@ export function createDeck(
   days: THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>,
   stickers: Sticker[],
   calm: boolean,
-  on: { land: () => void; turn: (way: number) => void },
+  on: { land: () => void; turn: (way: number, to: number) => void },
 ) {
   const stock = cut(CARD.w, CARD.h, CARD.round, THICK);
   const edge = new THREE.MeshStandardMaterial({ roughness: 0.4 });
@@ -99,12 +100,7 @@ export function createDeck(
   let held = false;
   let left = 0; // when another scene began
 
-  /** How many places from the front, to the right or to the left. */
-  const away = (i: number) => {
-    const half = Math.floor(hand.length / 2);
-    const ahead = i - first + hand.length + half;
-    return (ahead % hand.length) - half;
-  };
+  const away = (i: number) => awayOf(i, first, hand.length);
 
   /** Where a card of the hand belongs. */
   function place(i: number): Pose {
@@ -140,13 +136,12 @@ export function createDeck(
     });
   }
 
-  /** The next one to the front, or the one before. Says which one it is. */
+  /** The next one to the front, or the one before. */
   function turn(way: number) {
     first = (first + way + hand.length) % hand.length;
-    on.turn(way);
+    on.turn(way, first);
     if (calm) lay();
     else hand[first].speed.z += 14;
-    return first;
   }
 
   return {

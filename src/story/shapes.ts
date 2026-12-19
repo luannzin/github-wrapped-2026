@@ -79,6 +79,12 @@ function spell(writing: Writing, count: number, box: Box): Slot[] {
 export const number = (digits: string, count: number, box: Box) =>
   spell(write(digits, DIGITS, 12), count, box);
 
+/** The same digits, with a square to a cell and none behind it. */
+export function flat(digits: string, count: number, box: Box) {
+  const writing = write(digits, DIGITS, 12);
+  return spell(writing, Math.min(count, writing.cells.length), box);
+}
+
 /** A word said again and again until it fills its box, in lines, as many times as
  *  there are squares for. Each time takes as many of them, in reading order. */
 export function word(letters: string, count: number, box: Box) {

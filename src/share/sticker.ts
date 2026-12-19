@@ -1,7 +1,7 @@
 import { YEAR } from "@/lib/year";
 import { INK, inkOn, LAWN, NIGHT, STAR, shadesOn, sink } from "@/story/colors";
 import type { Cell } from "@/story/pets";
-import { BOLD, LOUD, PLAIN, type Spot, set, write } from "./picture";
+import { BOLD, fit, LOUD, PLAIN, type Spot, set, write } from "./picture";
 
 // The trading cards of a year: one per project, with the animal it was.
 
@@ -73,7 +73,7 @@ export function front(sticker: Sticker) {
   pen.restore();
 
   pen.fillStyle = ink;
-  const title = set(pen, sticker.name, LOUD, 74, 1, WIDE);
+  const title = fit(pen, sticker.name, 74, WIDE);
   write(pen, title, EDGE, (WINDOW.y + 14 - title.height) / 2);
 
   const under = WINDOW.y + WINDOW.h;
@@ -99,7 +99,6 @@ export function front(sticker: Sticker) {
 
   const side = 46;
   const step = (WIDE - side) / (months.length - 1);
-  pen.textAlign = "center";
   months.forEach(({ level, letter }, i) => {
     const x = EDGE + i * step;
     pen.fillStyle = sink(ink, frame, [0.84, 0.58, 0.38, 0.18, 0][level]);
@@ -107,16 +106,106 @@ export function front(sticker: Sticker) {
     pen.roundRect(x, 850, side, side, 9);
     pen.fill();
     pen.fillStyle = ink;
-    write(pen, set(pen, letter, BOLD, 28, 1), x + side / 2, 900);
+    write(pen, set(pen, letter, BOLD, 28, 1), x + side / 2, 900, "center");
   });
 
   const line = 964;
-  pen.textAlign = "right";
-  write(pen, set(pen, sticker.place, BOLD, 30, 1), CARD.w - EDGE, line);
-  pen.textAlign = "left";
+  const place = set(pen, sticker.place, BOLD, 30, 1);
+  write(pen, place, CARD.w - EDGE, line, "right");
   const whose = `@${sticker.handle}, GitHub ${YEAR}`;
   write(pen, set(pen, whose, BOLD, 30, 1, WIDE - 90), EDGE, line);
   return page;
+}
+
+/** How many places from the front a card of a hand is, to the right or to the
+ *  left. */
+export function awayOf(i: number, first: number, count: number) {
+  const half = Math.floor(count / 2);
+  return ((i - first + count + half) % count) - half;
+}
+
+/** A hand of them on a poster: the one at `first` fills the box, and the others
+ *  are fanned out behind it and off the sides. The animal of that one is left for
+ *  the squares, unless it is `flat`. */
+export function fan(
+  pen: CanvasRenderingContext2D,
+  { stickers, first }: { stickers: Sticker[]; first: number },
+  { x, y, w }: Spot,
+  flat: boolean,
+) {
+  const size = w / CARD.w;
+  const hand = stickers
+    .map((sticker, i) => ({
+      sticker,
+      away: awayOf(i, first, stickers.length),
+    }))
+    .sort((a, b) => Math.abs(b.away) - Math.abs(a.away));
+  for (const { sticker, away } of hand) {
+    const far = Math.abs(away);
+    pen.save();
+    // it turns around its foot, like in a hand
+    pen.translate(
+      x + w / 2 + Math.sign(away) * w * (far > 1 ? 0.62 : 0.36),
+      y + CARD.h * size + far * 20,
+    );
+    pen.rotate(away * 0.11);
+    pen.scale(size * (1 - 0.05 * far), size * (1 - 0.05 * far));
+    pen.translate(-CARD.w / 2, -CARD.h);
+    pen.beginPath();
+    pen.roundRect(0, 0, CARD.w, CARD.h, CARD.round);
+    pen.shadowColor = "#0008";
+    pen.shadowBlur = 50;
+    pen.shadowOffsetY = 16;
+    pen.fill();
+    pen.shadowColor = "transparent";
+    pen.clip();
+    pen.drawImage(front(sticker), 0, 0);
+    gleam(pen, sticker.shiny ? 0.9 : 0.35);
+    for (const { x, y, color } of far || flat ? sticker.cells : []) {
+      pen.fillStyle = color;
+      pen.fillRect(
+        STAND.x + (x - 8) * STAND.cell,
+        STAND.y - (y + 1) * STAND.cell,
+        STAND.cell - 1.5,
+        STAND.cell - 1.5,
+      );
+    }
+    pen.restore();
+  }
+}
+
+/** What the light does to it on the screen, held still: a rainbow on the foil and
+ *  a shine across the whole card, whose edge catches it. */
+function gleam(pen: CanvasRenderingContext2D, much: number) {
+  const { x, y, w, h } = WINDOW;
+  const foil = pen.createLinearGradient(x, y + h, x + w, y);
+  for (let i = 0; i <= 6; i++)
+    foil.addColorStop(i / 6, `hsl(${(250 + i * 60) % 360} 100% 62%)`);
+  const shine = pen.createLinearGradient(0, 0, CARD.w, CARD.h);
+  for (const [at, light] of [
+    [0, "#fff4"],
+    [0.3, "#fff0"],
+    [0.42, "#fff3"],
+    [0.5, "#fff3"],
+    [0.501, "#fff0"],
+    [1, "#0002"],
+  ] as const)
+    shine.addColorStop(at, light);
+  pen.save();
+  pen.globalCompositeOperation = "overlay";
+  pen.globalAlpha = much;
+  pen.beginPath();
+  pen.roundRect(x, y, w, h, 24);
+  pen.fillStyle = foil;
+  pen.fill();
+  pen.restore();
+  pen.fillStyle = shine;
+  pen.fillRect(0, 0, CARD.w, CARD.h);
+  pen.beginPath();
+  pen.roundRect(0, 0, CARD.w, CARD.h, CARD.round);
+  pen.lineWidth = 6; // half of it is cut off
+  pen.strokeStyle = "#fff5";
+  pen.stroke();
 }
 
 /** The same on all of them: the five shades of a day, from the edges in. */

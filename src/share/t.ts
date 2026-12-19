@@ -40,26 +40,26 @@ export default {
     },
   },
   biggest: {
-    title: { en: "My biggest\nday", pt: "Meu maior\ndia" },
+    title: { en: "The day I\nwent too far", pt: "O dia que\neu exagerei" },
     face: { en: "contributions", pt: "contribuições" },
     text: {
       en: "{date} was worth {times} normal days.",
       pt: "{date} valeu por {times} dias normais.",
     },
     post: {
-      en: "I made {count} contributions on {date}. That one day was worth {times} normal ones.",
-      pt: "Fiz {count} contribuições em {date}. Esse dia valeu por {times} normais.",
+      en: "On {date} I went too far: {count} contributions, worth {times} of my normal days. When was yours?",
+      pt: "Em {date} eu exagerei: {count} contribuições, o mesmo que {times} dias normais meus. E tu, quando foi?",
     },
   },
   streak: {
     title: { en: "{days}\ndays\nin a row", pt: "{days}\ndias\nseguidos" },
     text: {
-      en: "From {first} to {last}, without missing one.",
+      en: "From {first} to {last}, not one missed.",
       pt: "De {first} a {last}, sem falhar nenhum.",
     },
     post: {
       en: "{days} days in a row on GitHub, from {first} to {last}. Beat that.",
-      pt: "{days} dias seguidos no GitHub, de {first} a {last}. Quero ver tu ganhar.",
+      pt: "{days} dias seguidos no GitHub, de {first} a {last}. Quero ver tu passar disso.",
     },
     textAlive: {
       en: "Since {first}, and still going.",
@@ -67,7 +67,7 @@ export default {
     },
     postAlive: {
       en: "{days} days in a row on GitHub, and still going. Beat that.",
-      pt: "{days} dias seguidos no GitHub, e ainda não parei. Quero ver tu ganhar.",
+      pt: "{days} dias seguidos no GitHub, e ainda não parei. Quero ver tu passar disso.",
     },
   },
   language: {
@@ -119,12 +119,12 @@ export default {
       pt: "E eu lá, commitando no {repo}.",
     },
     post: {
-      en: "{time} {when} and I was still committing. How late did you go?",
-      pt: "{time} {when} e eu commitando. E tu, já foi até que horas?",
+      en: "{time} {when} and I was still committing. How late were you up?",
+      pt: "{time} {when} e eu commitando. E tu, ficou até que horas?",
     },
   },
   word: {
-    title: { en: "my word\nof 2026", pt: "minha palavra\nde 2026" },
+    title: { en: "My word\nof 2026", pt: "Minha palavra\nde 2026" },
     text: { en: "It’s in {commits}.", pt: "Tá em {commits}." },
     post: {
       en: "My word of 2026 is “{word}”. It’s in {commits}. What’s yours?",
@@ -145,17 +145,27 @@ export default {
     pt: "mais ou menos 1\u00a0de\u00a0cada\u00a0{of} commits meus",
   },
   pack: {
+    // said of the project on the card in front
     title: {
-      en: "My projects\nas animals",
-      pt: "Meus projetos\nviraram bicho",
+      ghost: { en: "I ghosted\nthis one", pt: "Dei ghosting\nnesse projeto" },
+      cat: { en: "This one comes\nand goes", pt: "Esse some\ne volta" },
+      chick: { en: "My newborn", pt: "Acabou\nde nascer" },
+      bear: { en: "This one\nslept in", pt: "Esse demorou\npra acordar" },
+      mouse: { en: "Small,\nbut mine", pt: "Pequeno,\nmas é meu" },
+      dog: { en: "I can’t leave\nthis one", pt: "Esse eu\nnão largo" },
+      owl: { en: "This one keeps\nme up", pt: "Esse me tira\no sono" },
+      rooster: {
+        en: "This one gets\nme out of bed",
+        pt: "Esse me tira\nda cama",
+      },
+      rabbit: { en: "Did this one\nin a rush", pt: "Fiz esse\nna correria" },
+      turtle: { en: "Slow,\nbut it moves", pt: "Devagar,\nmas vai" },
+      bee: { en: "This one\nkeeps me busy", pt: "Esse\ndá trabalho" },
     },
-    text: {
-      en: "{repo} turned out to be {pet}.",
-      pt: "O {repo} é {pet}.",
-    },
+    // {line} is what the card says: "Gone for 3 months. Came back like nothing happened."
     post: {
-      en: "My 2026 GitHub projects as animals: {repo} is {pet}. What are yours?",
-      pt: "Meus projetos de 2026 no GitHub viraram bicho: o {repo} é {pet}. E os teus?",
+      en: "My {repo} is {pet}. {line} Which animals are your projects?",
+      pt: "Meu {repo} é {pet}. {line} E os teus projetos, que bicho são?",
     },
   },
   pet: {
@@ -223,7 +233,7 @@ export default {
     dare: { en: "What’s yours?", pt: "E o teu?" },
     yours: {
       en: "Type your GitHub handle, see your year",
-      pt: "Digita teu handle do GitHub e vê teu ano",
+      pt: "Digita teu @ do GitHub e vê teu ano",
     },
   },
   button: { en: "Share", pt: "Compartilhar" },
