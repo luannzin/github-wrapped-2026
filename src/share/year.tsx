@@ -57,7 +57,7 @@ export function ShareYear({
   card,
   stage,
   locale,
-  finish,
+  finish: chosen,
   onFinish,
   after,
   reel,
@@ -78,6 +78,8 @@ export function ShareYear({
     pictures: [],
     progress: 0,
   };
+  // a browser that can't make them out of sight only has them in matte
+  const finish = progress === null && !wear ? "matte" : chosen;
   // the card on its own is there before all the others
   const shot = usePicture(card, stage, finish, after);
   const panel = usePanel();
@@ -244,7 +246,7 @@ export function ShareYear({
           </Fan>
         }
       >
-        {peel && (
+        {peel && onFinish && (
           <Finishes finish={finish} onFinish={onFinish} words={share.finish} />
         )}
         {filming && !film ? (

@@ -134,7 +134,8 @@ export function Share({
   locale: Locale;
   /** What all the posters are made of. */
   finish: Finish;
-  onFinish: (finish: Finish) => void;
+  /** Without it, there is nothing to choose. */
+  onFinish?: (finish: Finish) => void;
   after?: number;
   /** The one thing to do on this screen, and not the second. */
   main?: boolean;
@@ -202,7 +203,9 @@ export function Share({
           )
         }
       >
-        <Finishes finish={finish} onFinish={onFinish} words={words.finish} />
+        {onFinish && (
+          <Finishes finish={finish} onFinish={onFinish} words={words.finish} />
+        )}
         <DoneButton
           className={`${ACT} bg-(--ink) text-(--ground)`}
           label={words.panel.save}

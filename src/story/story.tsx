@@ -625,7 +625,8 @@ export function Story({ locale }: { locale: Locale }) {
     stage,
     locale,
     finish,
-    onFinish: setFinish,
+    // a material needs WebGL, as the squares do
+    onFinish: squares === "here" ? setFinish : undefined,
   };
 
   /** Every screen for the film, the ones nobody went through too. */
