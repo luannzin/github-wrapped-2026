@@ -34,6 +34,8 @@ export function daysSoFar(now = new Date()): number {
   return Math.min(length, Math.max(1, passed));
 }
 
+export const totalOf = (days: number[]) => days.reduce((a, b) => a + b, 0);
+
 export function dateOf(day: number): Date {
   return new Date(Date.UTC(YEAR, 0, 1 + day));
 }

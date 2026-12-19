@@ -1,5 +1,5 @@
 import { failure, github, handleOf, KEEP } from "@/lib/github";
-import { daysSoFar, languagesOf, YEAR, type Year } from "@/lib/year";
+import { daysSoFar, languagesOf, totalOf, YEAR, type Year } from "@/lib/year";
 
 const QUERY = `query($login: String!, $from: DateTime!, $to: DateTime!, $lastFrom: DateTime!, $lastTo: DateTime!) {
   user(login: $login) {
@@ -12,7 +12,6 @@ const QUERY = `query($login: String!, $from: DateTime!, $to: DateTime!, $lastFro
       totalPullRequestReviewContributions
       totalIssueContributions
       contributionCalendar {
-        totalContributions
         weeks { contributionDays { contributionCount contributionLevel } }
       }
       commitContributionsByRepository(maxRepositories: 100) {
@@ -37,6 +36,8 @@ const LEVELS = [
   "FOURTH_QUARTILE",
 ];
 
+type Day = { contributionCount: number; contributionLevel: string };
+
 export async function GET(
   request: Request,
   { params }: RouteContext<"/api/year/[handle]">,
@@ -60,29 +61,20 @@ export async function GET(
   const { contributionCalendar, commitContributionsByRepository, ...totals } =
     user.contributionsCollection;
   // GitHub sends the days that haven't come yet too
-  const days = contributionCalendar.weeks
-    .flatMap(
-      (week: {
-        contributionDays: {
-          contributionCount: number;
-          contributionLevel: string;
-        }[];
-      }) => week.contributionDays,
-    )
+  const calendar: Day[] = contributionCalendar.weeks
+    .flatMap((week: { contributionDays: Day[] }) => week.contributionDays)
     .slice(0, soFar);
+  const days = calendar.map((day) => day.contributionCount);
   const year: Year = {
     login: user.login,
-    total: contributionCalendar.totalContributions,
+    // GitHub's own total has tomorrow in it, where tomorrow already began
+    total: totalOf(days),
     lastYear: user.lastYear.contributionCalendar.totalContributions || null,
     pulls: totals.totalPullRequestContributions,
     reviews: totals.totalPullRequestReviewContributions,
     issues: totals.totalIssueContributions,
-    days: days.map(
-      (day: { contributionCount: number }) => day.contributionCount,
-    ),
-    levels: days.map((day: { contributionLevel: string }) =>
-      LEVELS.indexOf(day.contributionLevel),
-    ),
+    days,
+    levels: calendar.map((day) => LEVELS.indexOf(day.contributionLevel)),
     languages: languagesOf(commitContributionsByRepository).slice(0, 4),
   };
   return Response.json(year, { headers: KEEP });
