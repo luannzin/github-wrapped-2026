@@ -46,7 +46,14 @@ test("the most unusual thing about the year picks the animal", () => {
         null,
       ),
     ],
-    ["cat", petOf(office, null)],
+    ["bee", petOf(office, null)], // nobody "only shows up" five days a week
+    [
+      "cat",
+      petOf(
+        year((day) => (day % 2 ? 4 : 0)),
+        null,
+      ),
+    ],
     [
       "turtle",
       petOf(
@@ -56,6 +63,14 @@ test("the most unusual thing about the year picks the animal", () => {
     ],
   ];
   for (const [name, pet] of cases) expect(pet?.name).toBe(name);
+});
+
+test("a rabbit says in how many days half of its year fit", () => {
+  // 900 in three days, 350 in the others
+  const leaps = year((day) => (day < 3 ? 300 : 1));
+  expect(petOf(leaps, null)).toEqual({ name: "rabbit", seen: 3 });
+  const one = year((day) => (day === 9 ? 900 : 1));
+  expect(petOf(one, null)?.seen).toBe(2); // "1 days" is said by nobody
 });
 
 test("a year with nothing in it is no animal", () => {

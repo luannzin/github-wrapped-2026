@@ -23,7 +23,7 @@ export default {
     title: { en: "Gathering\nyour year", pt: "Juntando\nteu ano" },
     // the link was opened with a handle in it: this can be a friend's year
     theirs: {
-      en: "Gathering\n@{handle}’s year",
+      en: "Gathering the year\nof @{handle}",
       pt: "Juntando o ano\nde @{handle}",
     },
     slow: {
@@ -53,10 +53,8 @@ export default {
   },
   graph: {
     title: { en: "This is\nyour 2026", pt: "Esse é\no teu 2026" },
-    theirs: {
-      en: "This is\n@{handle}’s 2026",
-      pt: "Esse é o 2026\nde @{handle}",
-    },
+    // the handle has a line of its own: the longest line sets the size of them all
+    theirs: { en: "2026, by\n@{handle}", pt: "O 2026 de\n@{handle}" },
     text: {
       en: "Green on {green} of {days} days.",
       pt: "Verde em {green} dos {days} dias.",
@@ -325,8 +323,8 @@ export default {
         pt: "Bateu ponto em {seen} dos {of} dias.",
       },
       rabbit: {
-        en: "You move in leaps: your biggest day was worth {times} normal ones.",
-        pt: "Vai de salto em salto: teu maior dia valeu por {times} normais.",
+        en: "You move in leaps: half of your year fit in {seen} days.",
+        pt: "Vai de salto em salto: metade do teu ano coube em {seen} dias.",
       },
       cat: {
         en: "You only show up when you feel like it: {seen} of {of} days.",

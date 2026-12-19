@@ -2,17 +2,29 @@
 
 Your year on GitHub, told by its own little green squares.
 
-Type a handle. The squares from that person's contribution graph, one per day, fill in, get knocked down, get counted into a ball, burst into the total and race to find out which language really won. They are the same squares from start to end, with real physics, and the sound is made in the browser.
+Type a handle. The squares from that person's contribution graph, one per day, fill in, get knocked down, get counted into a ball, burst into the total, race, stack up, strike a clock, spell a word and grow into an animal. They are the same squares from start to end, with real physics, and the sound is made in the browser.
 
 No account, no install. Public data only.
 
 ## How it plays
 
+One fact per screen, a question before each answer, and a picture to share on every one.
+
 1. **The graph.** The year fills in week by week, as a tune. Tap anywhere and it falls from where you hit it.
 2. **The number.** Hold the button and the days fly up one by one while the count rises. Let go and they land as your total.
-3. **Your number 1.** Guess your top language, then watch four towers race for it.
+3. **Your biggest day.** One square grows until it shoves the others aside.
+4. **Your streak.** The days stack into a tower. If yours ended, the tower falls.
+5. **Your day of the week.** Seven equal columns lose their quiet days until one is left taller.
+6. **Your number 1.** Guess your top language, then watch four towers race for it.
+7. **The age of your code.** The average birthday of the languages you write.
+8. **Your projects.** Five of them race month by month, and the lead changes hands.
+9. **Your latest night.** The squares are a clock, and one of them is the moon.
+10. **Your word of the year.** The one you can't stop writing in commit messages, stamped until it fills the screen.
+11. **Feat. of the year.** Who signed your commits with you.
+12. **Your animal.** One of eight, picked by the habit that stands out most.
+13. **The card.** Everything above on one card.
 
-More stories are on the way: [docs/PLAN.md](docs/PLAN.md) has all of them.
+A story with nothing true to say is skipped, so two people rarely see the same one. A tap or the space bar makes a scene hurry, and the arrow at the top goes back.
 
 ## Run it
 
@@ -35,12 +47,18 @@ Open http://localhost:3000, or go straight to `http://localhost:3000/<handle>`.
 
 ## How it's made
 
-- [Next.js](https://nextjs.org) 16 and React 19. One API route reads GitHub's GraphQL API, one point per handle and per day, and the CDN keeps the answer.
+- [Next.js](https://nextjs.org) 16 and React 19. One route reads the year from GitHub's GraphQL API for a single point. Another reads the commits while the first screens play. The CDN keeps both for a day.
 - [three.js](https://threejs.org) draws every square in a single instanced mesh. [Rapier](https://rapier.rs) moves the loose ones, springs pull the others into place.
+- The same stage draws the 9:16 pictures people post, in the browser. A pasted link gets its own image, with that person's year on it.
 - Web Audio makes every sound. There is nothing to download and no file to license.
+- The button that fills, the letters that cascade, the digits that roll and the code to scan started in [beUI](https://beui.dev), and live in [src/beui](src/beui) with its license.
 - [better-intl](https://github.com/luannzin/better-intl) for English and Portuguese.
 - It plays by touch, mouse or keyboard, respects reduced motion, and tells the story in words alone when there is no WebGL.
 
-[AGENTS.md](AGENTS.md) says which file owns what.
+[docs/PLAN.md](docs/PLAN.md) has the reasoning, the limits and what comes next. [AGENTS.md](AGENTS.md) says which file owns what.
+
+## What it can and can't see
+
+Languages, words and hours come from public repositories. Private work is only a count, and only if you show it on your profile. Nobody's email leaves the server, and neither does the name of a private repository.
 
 Not affiliated with GitHub.
