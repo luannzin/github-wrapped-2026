@@ -7,6 +7,9 @@ export type Commit = {
   repo: string;
   /** The author's own clock: `2026-12-11T04:50:00-03:00`. */
   date: string;
+  /** Made by a button on github.com. Whoever merged a pull request pressed it, at
+   *  any hour, and it still carries its author's clock. */
+  web: boolean;
   subject: string;
   merge: boolean;
   /** Who else signed it. The emails stay on the server. */
@@ -121,7 +124,8 @@ export function raceOf(
 
 // A commit made by a server or a container says UTC, and that's nobody's 3 am.
 // UTC is only believed from somebody whose own clock is an hour away from it.
-function onTheirClock(commits: Commit[]): Commit[] {
+function onTheirClock(all: Commit[]): Commit[] {
+  const commits = all.filter(({ web }) => !web);
   const zones = commits
     .map(({ date }) => date.slice(19))
     .filter((zone) => zone !== "Z");
@@ -208,7 +212,8 @@ const STOP = new Set(
 
 /** The word in most of their commit subjects. Merges, bumps and releases don't
  *  count, and neither does anything that looks like code. A label such as
- *  `feat(ui):` is a form to fill in, but "fix" is said, label or not. */
+ *  `feat(ui):` is a form to fill in, but "fix" is said, label or not. Null when
+ *  the squares can't spell the one that won: the second isn't the answer. */
 export function wordOf(commits: Commit[]): Word | null {
   const said = new Map<string, { word: string; count: number }>();
   for (const { subject, merge } of commits) {
@@ -225,7 +230,7 @@ export function wordOf(commits: Commit[]): Word | null {
       .filter((word) => !/\p{Ll}\p{Lu}/u.test(word));
     const keys = new Map(words.map((word) => [plain(word), word]));
     for (const [key, word] of keys) {
-      if (!/^[a-z]{2,10}$/.test(key) || STOP.has(key) || CRUEL.test(key))
+      if (!/^\p{L}{2,}$/u.test(key) || STOP.has(key) || CRUEL.test(key))
         continue;
       const entry = said.get(key) ?? { word: word.toLowerCase(), count: 0 };
       entry.count++;
@@ -233,7 +238,8 @@ export function wordOf(commits: Commit[]): Word | null {
     }
   }
   const [first, ...rest] = [...said].sort((a, b) => b[1].count - a[1].count);
-  if (!first || first[1].count < 3) return null;
+  if (!first || first[1].count < 3 || !/^[a-z]{2,10}$/.test(first[0]))
+    return null;
   return {
     ...first[1],
     letters: first[0].toUpperCase(),
@@ -256,7 +262,7 @@ const AIS: [string, RegExp][] = [
   ["OpenCode", /@opencode\.ai$/i],
 ];
 
-const BOT = /\[bot\]|\bbot@|^noreply@github\.com$/i;
+const BOT = /\[bot\]|\bbot@|^(noreply|action|github-actions)@github\.com$/i;
 
 /** Who signed most commits with them. Null when nobody did it twice. */
 export function featOf(commits: Commit[]): Feat | null {

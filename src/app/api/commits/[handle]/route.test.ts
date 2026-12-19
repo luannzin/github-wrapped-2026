@@ -20,14 +20,24 @@ const github = (async (_url: string, { body }: { body: string }) => {
     return Response.json({ data: null, errors: [{ type: "NOT_FOUND" }] });
   if (query.includes("history")) {
     asked.push(variables.name);
-    if (variables.name === "broken") return new Response("", { status: 502 });
-    const author = { name: "Ana", email: "ana@x.com", user: { login: "ana" } };
+    // half an answer: the rest of it timed out
+    if (variables.name === "broken")
+      return Response.json({
+        data: { repository: { defaultBranchRef: { target: null } } },
+        errors: [{ type: "TIMEOUT" }],
+      });
+    const author = { name: "Ana B", email: "ana@x.com", user: null };
     const node = (messageHeadline: string) => ({
       messageHeadline,
+      committedViaWeb: false,
       author: { date: "2026-03-01T02:00:00-03:00" },
       parents: { totalCount: 1 },
       authors: {
-        nodes: [author, { name: "Bia", email: "bia@x.com", user: null }],
+        nodes: [
+          author,
+          { name: "Bia", email: "bia@x.com", user: null },
+          { name: "ANA", email: "ana@work.com", user: null }, // herself again
+        ],
       },
     });
     const nodes = [node("one"), node("two"), node("two")];
@@ -64,8 +74,10 @@ const fake = spyOn(globalThis, "fetch").mockImplementation(github);
 afterEach(() => fake.mockClear());
 afterAll(() => fake.mockRestore());
 
-const get = (handle: string) =>
-  GET(new Request("http://x"), { params: Promise.resolve({ handle }) });
+const get = (handle: string, search = "") =>
+  GET(new Request(`http://x/${search}`), {
+    params: Promise.resolve({ handle }),
+  });
 
 test("one repository out of order still leaves the rest, and no email", async () => {
   const response = await get("ana");
@@ -94,6 +106,25 @@ test("one repository out of order still leaves the rest, and no email", async ()
 
 test("a handle that isn't one never reaches GitHub", async () => {
   expect((await get("a--b")).status).toBe(404);
+  // the same handle at another address, to go around the CDN
+  expect((await get("ana", "?1")).status).toBe(404);
   expect(fake).not.toHaveBeenCalled();
   expect((await get("nobody")).status).toBe(404);
+});
+
+test("the last points of the hour are kept for the years", async () => {
+  fake.mockImplementationOnce((async () =>
+    Response.json(
+      {},
+      {
+        headers: {
+          "x-ratelimit-remaining": "900",
+          "x-ratelimit-reset": String(Date.now() / 1000 + 60),
+        },
+      },
+    )) as unknown as typeof fetch);
+  await get("nobody");
+  fake.mockClear();
+  expect((await get("ana")).status).toBe(503);
+  expect(fake).not.toHaveBeenCalled();
 });

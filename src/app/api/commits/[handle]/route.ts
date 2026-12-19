@@ -9,8 +9,8 @@ import {
   raceOf,
   wordOf,
 } from "@/lib/commits";
-import { failure, github, KEEP } from "@/lib/github";
-import { biggestDayOf, dateOf, daysSoFar, HANDLE, YEAR } from "@/lib/year";
+import { failure, github, handleOf, KEEP, spare } from "@/lib/github";
+import { biggestDayOf, dateOf, daysSoFar, YEAR } from "@/lib/year";
 
 // The last commit of a branch is slow to find, so it's asked of ten
 // repositories only, apart from the months.
@@ -103,6 +103,7 @@ const HISTORY = `query($owner: String!, $name: String!, $id: ID!, $after: String
           history(first: 100, after: $after, author: { id: $id }, since: "${YEAR - 1}-12-31T00:00:00Z", until: "${YEAR + 1}-01-01T23:59:59Z") {
             nodes {
               messageHeadline
+              committedViaWeb
               author { date }
               parents { totalCount }
               authors(first: 10) { nodes { name email user { login } } }
@@ -126,6 +127,7 @@ type ByRepository = {
 
 type Node = {
   messageHeadline: string;
+  committedViaWeb: boolean;
   author: { date: string };
   parents: { totalCount: number };
   authors: {
@@ -133,13 +135,15 @@ type Node = {
   };
 };
 
-// Up to eleven GitHub points, read while the person plays the first screens.
+// Up to eleven GitHub points, read while the person plays the first screens. When
+// they run low nobody gets them, and everybody still gets a story.
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: RouteContext<"/api/commits/[handle]">,
 ) {
-  const { handle } = await params;
-  if (!HANDLE.test(handle)) return failure("missing");
+  const handle = await handleOf(request, params);
+  if (!handle) return failure("missing");
+  if (!spare()) return failure("busy");
 
   const monthly = github(
     monthsQuery(dateOf(daysSoFar() - 1).getUTCMonth() + 1),
@@ -186,30 +190,32 @@ export async function GET(
         // GitHub's own cursor: the branch's last commit and how many to skip
         after: skip ? `${oid} ${skip - 1}` : null,
       });
-      if (!data) return null;
-      const nodes: Node[] =
-        data.repository?.defaultBranchRef?.target.history.nodes ?? [];
-      return nodes.map(
-        ({ messageHeadline, author, parents, authors }): Commit => {
-          const [me, ...others] = authors.nodes;
-          return {
-            repo,
-            date: author.date,
-            subject: messageHeadline,
-            merge: parents.totalCount > 1,
-            others: others
-              .map(({ name, email, user }) => ({
-                name,
-                email,
-                login: user?.login ?? null,
-              }))
-              .filter(
-                (other) =>
-                  other.login !== user.login && other.name !== me?.name,
-              ),
-          };
-        },
-      );
+      const nodes: Node[] | undefined =
+        data?.repository?.defaultBranchRef?.target?.history?.nodes;
+      if (!nodes) return null;
+      return nodes.map((node): Commit => {
+        const [me, ...others] = node.authors.nodes;
+        return {
+          repo,
+          date: node.author.date,
+          web: node.committedViaWeb,
+          subject: node.messageHeadline,
+          merge: node.parents.totalCount > 1,
+          others: others
+            .map(({ name, email, user }) => ({
+              name,
+              email,
+              login: user?.login ?? null,
+            }))
+            // themself again, from another address
+            .filter(
+              ({ name, login }) =>
+                login !== user.login &&
+                name !== me?.name &&
+                name.toLowerCase() !== user.login.toLowerCase(),
+            ),
+        };
+      });
     }),
   );
   // a rebase leaves copies of a commit behind: the same second, the same words

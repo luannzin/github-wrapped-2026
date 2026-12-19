@@ -13,6 +13,7 @@ import {
 const commit = (over: Partial<Commit> = {}): Commit => ({
   repo: "ana/one",
   date: "2026-05-10T14:00:00-03:00",
+  web: false,
   subject: "tidy",
   merge: false,
   others: [],
@@ -95,6 +96,12 @@ test("a server's UTC is not the person's clock, unless they live there", () => {
   expect(hoursOf(Array(9).fill(london))).toBeNull();
 });
 
+test("a pull request merged while they slept is nobody's night", () => {
+  const [asleep] = at("03-01T03:00");
+  expect(nightOf([{ ...asleep, web: true }])).toBeNull();
+  expect(hoursOf(Array(10).fill({ ...asleep, web: true }))).toBeNull();
+});
+
 test("the word is what they say, once per commit, in either language", () => {
   expect(
     wordOf(
@@ -120,12 +127,15 @@ test("the word is what they say, once per commit, in either language", () => {
   expect(
     wordOf(says("Correção do botão", "mais uma correção", "correção")),
   ).toMatchObject({ word: "correção", letters: "CORRECAO", count: 3 });
-  // code, numbers and other alphabets can't be spelled
+  // code and numbers aren't words
   expect(
-    wordOf(
-      says(..."123".split("").map((n) => `\`x\` useThing a.b v${n} 修复`)),
-    ),
+    wordOf(says(..."123".split("").map((n) => `\`x\` useThing a.b v${n}`))),
   ).toBeNull();
+  // one the squares can't spell still wins, and the second never takes its place
+  for (const won of ["修复", "refactorizing"])
+    expect(
+      wordOf(says(`${won} typo`, `${won} typo`, `${won} typo`, won)),
+    ).toBeNull();
 });
 
 test("what can't go on a screen doesn't", () => {
@@ -183,4 +193,6 @@ test("the feat merges every spelling of the same one", () => {
   );
   expect(featOf(Array(2).fill(signed({ ...shy, login: null })))).toBeNull();
   expect(featOf([signed(bia)])).toBeNull();
+  const action = ai("GitHub Action", "action@github.com");
+  expect(featOf([signed(action), signed(action)])).toBeNull();
 });

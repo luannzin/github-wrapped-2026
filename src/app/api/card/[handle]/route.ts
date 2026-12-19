@@ -11,7 +11,7 @@ export async function GET(
   const { origin, searchParams } = new URL(request.url);
   const { handle } = await params;
   const answer = HANDLE.test(handle)
-    ? await fetch(`${origin}/api/year/${handle}`, {
+    ? await fetch(`${origin}/api/year/${handle.toLowerCase()}`, {
         signal: AbortSignal.timeout(9_000), // nobody waits longer for a preview
       }).catch(() => null)
     : null;

@@ -95,8 +95,14 @@ test("the streak is the longest run, and today can't break it yet", () => {
     ...run,
     alive: true,
   });
-  expect(streakOf([0, 0, 0, 0, 1, 1, 1, 0, 0], now)?.alive).toBe(false);
+  expect(streakOf([0, 0, 0, 1, 1, 1, 0, 0], now)?.alive).toBe(false);
   expect(streakOf([1, 1, 0, 1], now)).toBeNull();
+  // an answer from yesterday knows nothing about today
+  expect(streakOf([0, 0, 0, 0, 1, 1, 0], now)).toBeNull();
+  expect(streakOf([0, 0, 0, 1, 1, 1], now)?.alive).toBe(true);
+  // and where it is still the 7th, the 8th hasn't been missed
+  const before = new Date(2026, 0, 7, 22);
+  expect(streakOf([0, 0, 0, 1, 1, 1, 0, 0], before)?.alive).toBe(true);
   // once the year is over its last day can't be saved anymore
   const full = EMPTY.map((_, day) => (day > 350 && day < 364 ? 1 : 0));
   expect(streakOf(full, new Date("2026-12-31T12:00:00Z"))?.alive).toBe(true);

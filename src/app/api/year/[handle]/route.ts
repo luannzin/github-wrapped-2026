@@ -1,5 +1,5 @@
-import { failure, github, KEEP } from "@/lib/github";
-import { daysSoFar, HANDLE, languagesOf, YEAR, type Year } from "@/lib/year";
+import { failure, github, handleOf, KEEP } from "@/lib/github";
+import { daysSoFar, languagesOf, YEAR, type Year } from "@/lib/year";
 
 const QUERY = `query($login: String!, $from: DateTime!, $to: DateTime!, $lastFrom: DateTime!, $lastTo: DateTime!) {
   user(login: $login) {
@@ -38,11 +38,11 @@ const LEVELS = [
 ];
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: RouteContext<"/api/year/[handle]">,
 ) {
-  const { handle } = await params;
-  if (!HANDLE.test(handle)) return failure("missing");
+  const handle = await handleOf(request, params);
+  if (!handle) return failure("missing");
 
   const soFar = daysSoFar();
   // as many days of last year, and never a day of this one
