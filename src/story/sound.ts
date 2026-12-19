@@ -1,156 +1,330 @@
-// Every sound is made here, from oscillators and noise: nothing to download,
-// and the same year always sounds in the same scale.
+import { bake, type Voice, whiteNoise } from "@/beui/strike";
 
-const SCALE = [0, 2, 4, 7, 9]; // major pentatonic: any two notes agree
-const ROOT = 196; // G3
+// Every sound is made here, from struck wood, marimba and glass: nothing to
+// download, and everything pitched is in one scale, so any two notes agree.
 
+const SCALE = [0, 2, 4, 7, 9]; // major pentatonic
+
+/** How much faster the baked G4 plays to sound `step` steps up the scale. */
 const pitch = (step: number) =>
-  ROOT * 2 ** ((SCALE[((step % 5) + 5) % 5] + 12 * Math.floor(step / 5)) / 12);
+  2 ** ((SCALE[((step % 5) + 5) % 5] + 12 * Math.floor(step / 5)) / 12);
+
+// seconds, how much of the room, how long the room rings, the recipe
+type Recipe = [number, number, number, (v: Voice) => void];
+
+const RECIPES = {
+  /** A square against a square. */
+  wood: [
+    0.12,
+    0.1,
+    0.3,
+    (v) => {
+      v.click({ freq: 2100, q: 0.9, decay: 0.004, gain: 0.35 });
+      v.noise({ filter: "lowpass", freq: 900, decay: 0.02, gain: 0.25 });
+      v.strike({
+        freq: 330,
+        material: "wood",
+        bend: 1.3,
+        decay: 0.085,
+        gain: 0.9,
+      });
+    },
+  ],
+  /** The marimba: a G4 that everything pitched is played from. */
+  bar: [
+    0.65,
+    0.16,
+    0.6,
+    (v) => {
+      v.click({ freq: 2500, q: 1, decay: 0.004, gain: 0.14 });
+      v.strike({ freq: 392, material: "mallet", decay: 0.55, gain: 0.7 });
+      v.tone({ freq: 196, decay: 0.25, gain: 0.18 });
+    },
+  ],
+  /** The same G, two octaves up, in glass. */
+  glass: [
+    1,
+    0.3,
+    1.4,
+    (v) => {
+      v.click({ freq: 5200, q: 2, decay: 0.003, gain: 0.1 });
+      v.strike({ freq: 1568, material: "bell", decay: 0.8, gain: 0.35 });
+      v.strike({
+        freq: 1568,
+        material: "glass",
+        at: 0.012,
+        decay: 0.3,
+        gain: 0.15,
+      });
+    },
+  ],
+  /** Something big gives way. */
+  boom: [
+    0.95,
+    0.28,
+    1.5,
+    (v) => {
+      v.tone({ freq: 165, to: 36, glide: 0.3, decay: 0.85, gain: 1.1 });
+      v.tone({
+        type: "triangle",
+        freq: 98,
+        to: 49,
+        glide: 0.2,
+        decay: 0.4,
+        gain: 0.35,
+      });
+      v.noise({
+        filter: "lowpass",
+        freq: 4200,
+        to: 180,
+        attack: 0.001,
+        decay: 0.42,
+        gain: 0.6,
+      });
+      for (const at of [0, 0.021, 0.047])
+        v.strike({
+          freq: 190 - at * 900,
+          material: "wood",
+          bend: 1.5,
+          at,
+          decay: 0.12,
+          gain: 0.5,
+        });
+    },
+  ],
+  /** The next ground rolling in. */
+  wave: [
+    0.75,
+    0.2,
+    0.7,
+    (v) => {
+      v.noise({
+        freq: 240,
+        to: 1700,
+        q: 0.7,
+        attack: 0.2,
+        decay: 0.42,
+        gain: 0.6,
+      });
+      v.noise({
+        filter: "lowpass",
+        freq: 500,
+        to: 120,
+        attack: 0.09,
+        decay: 0.5,
+        gain: 0.5,
+      });
+    },
+  ],
+  /** A finger going down on a key, and coming up. */
+  press: [
+    0.1,
+    0.1,
+    0.3,
+    (v) => {
+      v.click({ freq: 2800, q: 1.8, decay: 0.005, gain: 0.5 });
+      v.click({ freq: 4200, q: 2.5, at: 0.011, decay: 0.003, gain: 0.16 });
+      v.strike({
+        freq: 150,
+        material: "wood",
+        bend: 1.5,
+        decay: 0.07,
+        gain: 0.75,
+      });
+      v.strike({ freq: 1250, material: "plastic", decay: 0.022, gain: 0.14 });
+    },
+  ],
+  lift: [
+    0.06,
+    0.1,
+    0.3,
+    (v) => {
+      v.click({ freq: 4200, q: 2, decay: 0.003, gain: 0.4 });
+      v.strike({ freq: 1200, material: "plastic", decay: 0.025, gain: 0.3 });
+    },
+  ],
+} satisfies Record<string, Recipe>;
+
+type Name = keyof typeof RECIPES;
+
+const LEVEL = 0.6;
 
 export function createSound() {
   let context: AudioContext | undefined;
   let out: GainNode;
-  let noise: AudioBuffer;
   let muted = false;
-  let voices = 0;
-  let hum:
-    | { gain: GainNode; low: OscillatorNode; high: OscillatorNode }
-    | undefined;
+  let gone = false;
+  const baked: Partial<Record<Name, AudioBuffer>> = {};
+  // Cooked before the first tap, which is when browsers let a page be heard
+  for (const name of Object.keys(RECIPES) as Name[])
+    bake(...(RECIPES[name] as Recipe)).then((buffer) => {
+      baked[name] = buffer;
+    }, console.error);
 
-  function note(
-    frequency: number,
-    loudness: number,
-    length: number,
-    type: OscillatorType = "sine",
-    delay = 0,
+  function play(
+    name: Name,
+    level: number,
+    { rate = 1, side = 0, late = 0 } = {},
   ) {
-    if (!context) return;
-    const at = context.currentTime + delay;
-    const oscillator = context.createOscillator();
+    const buffer = baked[name];
+    if (!context || !buffer) return;
+    const source = context.createBufferSource();
     const gain = context.createGain();
-    oscillator.type = type;
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(loudness, at + 0.003);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
-    oscillator.connect(gain).connect(out);
-    oscillator.start(at);
-    oscillator.stop(at + length);
-    voices++;
-    oscillator.onended = () => voices--;
-    return oscillator;
+    const pan = context.createStereoPanner();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    gain.gain.value = level;
+    pan.pan.value = Math.max(-1, Math.min(1, side)) * 0.6;
+    source.connect(gain).connect(pan).connect(out);
+    source.start(context.currentTime + late);
   }
 
-  function puff(loudness: number, length: number, cutoff: number) {
-    if (!context) return;
-    const at = context.currentTime;
-    const source = context.createBufferSource();
-    const filter = context.createBiquadFilter();
-    const gain = context.createGain();
-    source.buffer = noise;
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(cutoff, at);
-    filter.frequency.exponentialRampToValueAtTime(cutoff / 8, at + length);
-    gain.gain.setValueAtTime(loudness, at);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
-    source.connect(filter).connect(gain).connect(out);
-    source.start(at, Math.random() * 0.5, length);
-  }
+  // Hundreds of squares land in the same second: each knock takes some room,
+  // and what comes right after it is quieter or not heard at all
+  let crowd = 0;
+  let lastKnock = 0;
+  let lastNote = 0;
+
+  let riser:
+    | {
+        level: GainNode;
+        tones: OscillatorNode[];
+        air: AudioBufferSourceNode;
+        body: BiquadFilterNode;
+        breath: BiquadFilterNode;
+        throb: OscillatorNode;
+        depth: GainNode;
+      }
+    | undefined;
 
   return {
     /** Browsers only open the sound on a tap: call this from one. */
     wake() {
+      if (gone) return;
       if (!context) {
         context = new AudioContext();
         out = context.createGain();
-        out.gain.value = muted ? 0 : 0.7;
-        const limiter = context.createDynamicsCompressor();
-        limiter.threshold.value = -14;
-        limiter.ratio.value = 8;
-        out.connect(limiter).connect(context.destination);
-        noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
-        const samples = noise.getChannelData(0);
-        for (let i = 0; i < samples.length; i++)
-          samples[i] = Math.random() * 2 - 1;
+        out.gain.value = muted ? 0 : LEVEL;
+        const glue = context.createDynamicsCompressor();
+        glue.threshold.value = -15;
+        glue.knee.value = 12;
+        glue.ratio.value = 4;
+        glue.attack.value = 0.004;
+        glue.release.value = 0.16;
+        const limit = context.createDynamicsCompressor();
+        limit.threshold.value = -4;
+        limit.knee.value = 0;
+        limit.ratio.value = 20;
+        limit.attack.value = 0.001;
+        limit.release.value = 0.06;
+        out.connect(glue).connect(limit).connect(context.destination);
       }
-      if (context.state === "suspended") void context.resume();
+      if (context.state !== "running") void context.resume();
     },
 
     mute(value: boolean) {
       muted = value;
       if (context)
-        out.gain.setTargetAtTime(muted ? 0 : 0.7, context.currentTime, 0.02);
+        out.gain.setTargetAtTime(muted ? 0 : LEVEL, context.currentTime, 0.02);
     },
 
-    /** Wood on wood. Big squares sound low. */
-    knock(step: number, force: number) {
-      if (voices > 22) return;
-      const loudness = Math.min(0.22, 0.03 + force * 0.19);
-      note(pitch(step), loudness, 0.16 + force * 0.12);
-      note(pitch(step) * 3.93, loudness * 0.35, 0.05);
+    /** Wood on wood: big squares sound low. `side` is -1 (left) to 1. */
+    knock(size: number, force: number, side: number) {
+      const now = performance.now();
+      const gap = now - lastKnock;
+      if (gap < 14) return;
+      lastKnock = now;
+      crowd = crowd * Math.exp(-gap / 130) + 1;
+      play("wood", (0.25 + 0.9 * force) / Math.sqrt(crowd), {
+        rate: (1.05 / size ** 0.75) * (0.92 + Math.random() * 0.16),
+        side,
+      });
     },
 
-    /** A square clicking into its place. */
-    tick(step: number, loudness = 0.09) {
-      if (voices > 30) return;
-      note(pitch(step), loudness, 0.11, "triangle");
+    /** One bar of the marimba, `step` steps up the scale from G3. */
+    note(step: number, level = 0.22, side = 0) {
+      const now = performance.now();
+      if (now - lastNote < 26) return;
+      lastNote = now;
+      play("bar", level, { rate: pitch(step) / 2, side });
     },
 
-    /** The rising hum under a held finger, from 0 to 1. `null` ends it. */
+    /** Steps of the scale, rolled like a chord, with glass on top. */
+    chord(steps: number[], level = 0.34) {
+      steps.forEach((step, i) => {
+        const late = i * 0.055;
+        const side = (i / (steps.length - 1) - 0.5) * 1.2;
+        play("bar", level, { rate: pitch(step) / 2, side, late });
+        play("glass", level * 0.4, { rate: pitch(step) / 2, side, late });
+      });
+      play("bar", level, { rate: pitch(steps[0]) / 4 });
+    },
+
+    boom: () => play("boom", 0.85),
+    wave: () => play("wave", 0.3),
+    press: () => play("press", 0.5),
+    lift: () => play("lift", 0.35),
+    /** A key of the keyboard, never twice the same. */
+    type: () => play("lift", 0.3, { rate: 0.75 + Math.random() * 0.5 }),
+
+    /** What builds up under a held finger, from 0 to 1. `null` ends it. */
     charge(progress: number | null) {
       if (!context) return;
       const now = context.currentTime;
       if (progress === null) {
-        if (!hum) return;
-        const { gain, low, high } = hum;
-        gain.gain.setTargetAtTime(0, now, 0.04);
-        low.stop(now + 0.3);
-        high.stop(now + 0.3);
-        hum = undefined;
+        if (!riser) return;
+        riser.level.gain.setTargetAtTime(0, now, 0.03);
+        for (const node of [...riser.tones, riser.air, riser.throb])
+          node.stop(now + 0.3);
+        riser = undefined;
         return;
       }
-      if (!hum) {
-        const gain = context.createGain();
-        const filter = context.createBiquadFilter();
-        const low = context.createOscillator();
-        const high = context.createOscillator();
-        gain.gain.value = 0;
-        filter.type = "lowpass";
-        filter.frequency.value = 900;
-        low.type = "sawtooth";
-        high.type = "sawtooth";
-        low.connect(filter);
-        high.connect(filter);
-        filter.connect(gain).connect(out);
-        low.start();
-        high.start();
-        hum = { gain, low, high };
+      if (!riser) {
+        const level = context.createGain();
+        const body = context.createBiquadFilter();
+        const breath = context.createBiquadFilter();
+        const throb = context.createOscillator();
+        const depth = context.createGain();
+        const pulse = context.createGain();
+        const air = context.createBufferSource();
+        const thin = context.createGain();
+        level.gain.value = 0;
+        thin.gain.value = 0.35;
+        body.type = "lowpass";
+        breath.type = "bandpass";
+        breath.Q.value = 1.4;
+        pulse.gain.value = 1;
+        air.buffer = whiteNoise(context);
+        air.loop = true;
+        const tones = [0, 1].map(() => {
+          const tone = (context as AudioContext).createOscillator();
+          tone.type = "triangle";
+          tone.connect(body);
+          tone.start();
+          return tone;
+        });
+        air.connect(breath).connect(thin).connect(pulse);
+        body.connect(pulse);
+        throb.connect(depth).connect(pulse.gain);
+        pulse.connect(level).connect(out);
+        air.start();
+        throb.start();
+        riser = { level, tones, air, body, breath, throb, depth };
       }
-      const base = 55 * 2 ** (progress * 2);
-      hum.low.frequency.setTargetAtTime(base, now, 0.05);
-      hum.high.frequency.setTargetAtTime(base * 1.505, now, 0.05);
-      hum.gain.gain.setTargetAtTime(0.04 + progress * 0.1, now, 0.05);
-    },
-
-    boom() {
-      if (!context) return;
-      const thump = note(150, 0.9, 0.7);
-      thump?.frequency.exponentialRampToValueAtTime(
-        34,
-        context.currentTime + 0.35,
-      );
-      puff(0.5, 0.55, 5200);
-    },
-
-    /** Steps of the scale, rolled like a chord. */
-    chord(steps: number[], loudness = 0.14) {
-      steps.forEach((step, i) => {
-        note(pitch(step), loudness, 1.1, "triangle", i * 0.045);
-        note(pitch(step) * 2, loudness * 0.3, 0.5, "sine", i * 0.045);
-      });
+      const set = (param: AudioParam, value: number) =>
+        param.setTargetAtTime(value, now, 0.05);
+      const base = 98 * 2 ** progress; // up an octave, from G2
+      set(riser.tones[0].frequency, base);
+      set(riser.tones[1].frequency, base * 1.503);
+      set(riser.body.frequency, 240 + 1500 * progress ** 2);
+      set(riser.breath.frequency, 400 + 3600 * progress ** 2);
+      set(riser.throb.frequency, 4 + 5 * progress);
+      set(riser.depth.gain, 0.1 + 0.2 * progress);
+      set(riser.level.gain, 0.04 + 0.09 * progress);
     },
 
     destroy() {
+      gone = true;
       void context?.close();
       context = undefined;
     },

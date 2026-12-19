@@ -20,6 +20,8 @@ import type { Sound } from "./sound";
 const GREENS = ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"];
 /** The same five shades, lit for the number's green ground. */
 const PAPERS = ["#a9ebb8", "#c9f5d2", "#e6fbea", "#ffffff", "#ffffff"];
+/** And the ones GitHub shows at night. */
+const NIGHTS = ["#2b333d", "#0e6630", "#1d8c3f", "#2bb04c", "#39d353"];
 /** What rains on the door's bright lawn. */
 const RAIN = ["#ffffff", "#c9f5d2", "#30a14e", "#216e39", "#0d4a22"];
 
@@ -146,7 +148,10 @@ export function createStage(
     full: number;
     at: { x: number; y: number };
     turn: number;
+    note: number; // when the next one sounds
+    figure: number;
     onDay: (day: number) => void;
+    onProgress: (progress: number) => void;
     onFull: () => void;
     onBurst: () => void;
   } | null = null;
@@ -257,6 +262,9 @@ export function createStage(
     s,
   });
 
+  /** Where a square is heard, from -1 (left) to 1. */
+  const side = (i: number) => (position[i * 3] / width) * 2;
+
   const tumble = (i: number, amount: number) => {
     for (let a = 0; a < 3; a++)
       spin[i * 3 + a] += (Math.random() - 0.5) * amount;
@@ -355,7 +363,7 @@ export function createStage(
         .toArray(rotation, r);
 
       if (tickOnLanding[i] >= 0 && Math.hypot(x, y, z) < size[i] * 0.6) {
-        sound.tick(tickOnLanding[i]);
+        sound.note(tickOnLanding[i], 0.2, side(i));
         tickOnLanding[i] = -1;
       }
     }
@@ -380,8 +388,15 @@ export function createStage(
       }
       charge.joined = wanted;
       charge.onDay(wanted - 1);
-      sound.tick(Math.floor(eager * 14), 0.05);
+      // a little figure of three notes, climbing the scale faster and faster
+      if (time > charge.note) {
+        charge.note = time + 0.15 - eager * 0.09;
+        charge.figure++;
+        const step = Math.floor(eager * 11) + (charge.figure % 3) * 2;
+        sound.note(step, 0.12 + eager * 0.12, Math.sin(charge.figure) * 0.7);
+      }
     }
+    charge.onProgress(charge.progress);
     charge.turn += calm ? 0 : dt * (1.5 + eager * 5);
     const tremble = calm ? 0 : charge.progress === 1 ? 0.26 : eager * 0.08;
     const { w, h } = boxOf(home);
@@ -480,7 +495,7 @@ export function createStage(
     physics.touch(finger && !charge ? finger : null);
     physics.step(dt, loose, (i, force) => {
       const strength = Math.min(1, force / 3200);
-      sound.knock((i % 7) + Math.round((1.3 - size[i]) * 6), strength);
+      sound.knock(size[i], strength, side(i));
       if (size[i] > 1.5 && strength > 0.8)
         trauma = Math.min(0.8, trauma + 0.12);
     });
@@ -605,7 +620,6 @@ export function createStage(
       for (let i = 0; i < count; i += 1 + Math.floor(Math.random() * 14))
         if (loose[i])
           physics.kick(i, (Math.random() - 0.5) * 4, 7 + Math.random() * 7, 0);
-      sound.tick(Math.floor(Math.random() * 10), 0.12);
     },
 
     /** The graph with no days in it yet, rippling while GitHub answers. From
@@ -643,22 +657,27 @@ export function createStage(
         waiting = false;
       });
       for (let i = 0; i < count; i++)
-        later(start + columnOf(i) * 0.03, () => {
+        later(start + columnOf(i) * 0.042, () => {
           paint(i, GREENS[levels[i]]);
           if (!calm && levels[i]) sizeSpeed[i] += sizeTo[i] * 14;
         });
-      for (let week = 0; week <= weeks; week++)
-        later(start + week * 0.03, () => {
-          const shades = levels.filter((_, day) => columnOf(day) === week);
+      // two weeks to a note: the busier they were, the higher it is
+      for (let week = 0; week <= weeks; week += 2)
+        later(start + week * 0.042, () => {
+          const shades = levels.filter(
+            (_, day) => columnOf(day) >> 1 === week >> 1,
+          );
           const busy = shades.reduce((a, b) => a + b, 0) / shades.length;
-          if (busy > 0.5) sound.tick(Math.round(busy * 3), 0.1);
+          if (busy > 0.3)
+            sound.note(Math.round(busy * 3), 0.24, (week / weeks) * 2 - 1);
         });
-      later(start + weeks * 0.03 + 0.25, onDone);
+      later(start + weeks * 0.042 + 0.25, onDone);
     },
 
-    /** The graph lets go, from the point that was hit outwards. */
-    collapse(x: number, y: number) {
+    /** What was standing lets go, from the point that was hit outwards. */
+    collapse(x: number, y: number, night = false) {
       begin();
+      if (night) for (let i = 0; i < count; i++) paint(i, NIGHTS[levels[i]]);
       if (calm) {
         // straight to the pile it would have made
         for (let i = 0; i < count; i++) {
@@ -698,6 +717,7 @@ export function createStage(
     /** Holding: the year gets counted, day by day, into a spinning ball. */
     charge(on: {
       onDay: (day: number) => void;
+      onProgress: (progress: number) => void;
       onFull: () => void;
       onBurst: () => void;
     }) {
@@ -710,6 +730,8 @@ export function createStage(
         full: 0,
         at: boxOf(home),
         turn: 0,
+        note: 0,
+        figure: 0,
         ...on,
       };
     },
@@ -752,7 +774,7 @@ export function createStage(
           );
         }
         later(0.42 + (i / count) * 0.75, () =>
-          hold(i, 170, 0.6, i % 6 ? -1 : Math.floor((i / count) * 12)),
+          hold(i, 170, 0.6, i % 22 ? -1 : Math.floor((i / count) * 13)),
         );
       }
       later(1.25, onLanded);
@@ -798,7 +820,7 @@ export function createStage(
           // the last two climb slower and slower: that is the suspense
           later(0.8 + 4 * (floor / tallest) ** 1.35, () => {
             paint(i, colors[tower]);
-            const tick = floor % 6 ? -1 : Math.floor((floor / tallest) * 16);
+            const tick = floor % 8 ? -1 : Math.floor((floor / tallest) * 14);
             hold(i, 210, 0.7, tick);
             onGrow(tower, (floor + 1) / team.length);
           });
@@ -828,7 +850,7 @@ export function createStage(
       won.forEach((i, place) => {
         paint(i, tones[levels[i]]);
         if (!calm) velocity[i * 3 + 1] += 14;
-        const tick = place % 12 ? -1 : Math.floor((place / won.length) * 12);
+        const tick = place % 20 ? -1 : Math.floor((place / won.length) * 10);
         later(0.12 + (place / won.length) * 0.4, () =>
           hold(i, 190, 0.55, tick),
         );
@@ -844,7 +866,7 @@ export function createStage(
       // block is solid all the way up: nobody gets to sit on the winner
       later(0.6, () => {
         physics.obstacle({ x, y: y + 50, w, h: h + 100 });
-        sound.chord([0, 2, 4, 5, 7], 0.16);
+        sound.chord([0, 2, 4, 5, 7]);
         trauma = Math.max(trauma, 0.45);
       });
       if (calm) settle();

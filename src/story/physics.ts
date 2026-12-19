@@ -49,9 +49,12 @@ export function createPhysics(poses: Poses) {
   let tray: RAPIER.RigidBody | undefined;
   let pillar: RAPIER.RigidBody | undefined;
   const finger = world.createRigidBody(
-    RAPIER.RigidBodyDesc.kinematicPositionBased().setEnabled(false),
+    RAPIER.RigidBodyDesc.kinematicPositionBased(),
   );
   world.createCollider(RAPIER.ColliderDesc.ball(1.5).setFriction(0.2), finger);
+  // only now: a collider given to a body that is already off stays on, and
+  // squares came to rest on an invisible ball in the middle of the screen
+  finger.setEnabled(false);
 
   return {
     /** A floor, two sides, a back and a glass front, with no lid. */

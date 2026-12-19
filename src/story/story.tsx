@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  AnimatePresence,
+  MotionConfig,
+  motion,
+  useMotionValue,
+} from "motion/react";
 import { usePathname } from "next/navigation";
 import {
   type CSSProperties,
@@ -11,12 +17,16 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { confetti } from "@/beui/confetti";
+import { drain, HoldButton } from "@/beui/hold-button";
+import { MuteToggle } from "@/beui/mute-toggle";
+import { NumberTicker } from "@/beui/number-ticker";
 import { type Locale, translations } from "@/i18n/generated";
 import { dateOf, daysSoFar, HANDLE, type Year } from "@/lib/year";
 import { deal } from "./shapes";
 import { createSound, type Sound } from "./sound";
 import type { Stage } from "./stage";
-import { Words } from "./words";
+import { LEAVE, type Voice, Words } from "./words";
 
 type Scene =
   | "door"
@@ -58,6 +68,16 @@ const percent = (share: number) =>
 const breakable = (name: string) =>
   name.replace(/([a-z])([A-Z])/g, "$1\u200b$2");
 
+/** Where a click happened. One made by a key has no place: its button does. */
+function spotOf(event: MouseEvent) {
+  if (event.detail) return { x: event.clientX, y: event.clientY };
+  const box = (event.target as Element).getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+const onButton = (event: { target: EventTarget }) =>
+  (event.target as Element).closest("button:enabled") !== null;
+
 export function Story({ locale }: { locale: Locale }) {
   const words = translations[locale].story;
   const asked = usePathname().slice(1); // the address is the handle
@@ -77,6 +97,7 @@ export function Story({ locale }: { locale: Locale }) {
   const [muted, setMuted] = useState(false);
   // "none": no WebGL here, so the story is told in words alone
   const [squares, setSquares] = useState<"coming" | "here" | "none">("coming");
+  const level = useMotionValue(0); // of the liquid in the hold button
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const slot = useRef<HTMLDivElement>(null);
@@ -108,6 +129,7 @@ export function Story({ locale }: { locale: Locale }) {
     x = window.innerWidth / 2,
     y = window.innerHeight / 2,
   ) {
+    sound.current?.wave();
     setGrounds((all) => [
       ...all.slice(-1),
       { id: all[all.length - 1].id + 1, color, x, y },
@@ -199,15 +221,15 @@ export function Story({ locale }: { locale: Locale }) {
 
   function enter(event: SubmitEvent) {
     event.preventDefault();
-    sound.current?.wake();
     const wanted = handle.trim().replace(/^@/, "");
     if (HANDLE.test(wanted)) go(wanted);
     else setScene("missing");
   }
 
   function knock(event: MouseEvent) {
-    sound.current?.wake();
-    stage.current?.collapse(event.clientX, event.clientY);
+    const { x, y } = spotOf(event);
+    stage.current?.collapse(x, y);
+    level.jump(0);
     setCharging("no");
     setScene("hold");
   }
@@ -215,8 +237,8 @@ export function Story({ locale }: { locale: Locale }) {
   function press() {
     if (!slot.current || !year || charging === "yes" || charging === "full")
       return;
-    sound.current?.wake();
     if (!stage.current) return burst();
+    level.stop(); // still draining from a hold that ended early
     flushSync(() => setCharging("yes")); // the ball goes where there is room now
     let sum = 0;
     let counted = 0;
@@ -231,6 +253,7 @@ export function Story({ locale }: { locale: Locale }) {
         );
         day.current.textContent = dates.format(dateOf(last));
       },
+      onProgress: (progress) => level.set(progress),
       onFull: () => setCharging("full"),
       onBurst: burst,
     });
@@ -240,6 +263,7 @@ export function Story({ locale }: { locale: Locale }) {
     if (charging === "full") burst();
     else if (charging === "yes") {
       stage.current?.drop();
+      drain(level);
       setCharging("early");
     }
   }
@@ -260,7 +284,9 @@ export function Story({ locale }: { locale: Locale }) {
   }
 
   function ask(event: MouseEvent) {
-    flood(NIGHT, event.clientX, event.clientY);
+    const { x, y } = spotOf(event);
+    flood(NIGHT, x, y);
+    stage.current?.collapse(x, y, true);
     setScene("guess");
   }
 
@@ -279,6 +305,19 @@ export function Story({ locale }: { locale: Locale }) {
         setScene("winner");
       });
       stage.current?.crown(first, inkOn(color), color);
+      const block = slot.current?.getBoundingClientRect();
+      if (choice === first && block)
+        // as the winner's block lands
+        setTimeout(
+          () =>
+            confetti(block.left + block.width / 2, block.top, [
+              inkOn(color),
+              PAPER,
+              LAWN,
+              "#ffd84d",
+            ]),
+          600,
+        );
     };
     if (!stage.current) return finish();
     stage.current.race(
@@ -296,7 +335,74 @@ export function Story({ locale }: { locale: Locale }) {
     );
   }
 
+  const counting = charging === "yes" || charging === "full";
   const pace = year ? year.total / year.days.length : 0;
+
+  /** What each scene says, if it says anything. */
+  function voice(): Voice | null {
+    switch (scene) {
+      case "door":
+        return {
+          title: words.door.title,
+          text: words.door.text({ days: String(daysSoFar()) }),
+        };
+      case "counting":
+        return {
+          title: words.counting.title,
+          text: late ? words.counting.slow : undefined,
+        };
+      case "missing":
+        return {
+          title: words.missing.title,
+          text: words.missing.text({ handle }),
+        };
+      case "busy":
+        return { title: words.busy.title, text: words.busy.text };
+      case "graph":
+        return {
+          title: words.graph.title,
+          text: words.graph.text({
+            green: String(year?.days.filter(Boolean).length),
+            days: String(year?.days.length),
+          }),
+        };
+      case "hold":
+        if (counting) return null; // the tally speaks
+        return {
+          title: words.hold.title,
+          text: charging === "early" ? words.hold.early : words.hold.text,
+        };
+      case "number":
+        if (!landed) return null;
+        return {
+          small: true,
+          title: words.number.title,
+          text:
+            pace === 0
+              ? words.number.none
+              : pace >= 1
+                ? words.number.daily({ pace: digits.format(Math.round(pace)) })
+                : words.number.slowly({ pace: digits.format(1 / pace) }),
+        };
+      case "guess":
+        return { title: words.guess.title, text: words.guess.text };
+      case "race":
+        return { title: words.guess.race({ guess: runners[guess].name }) };
+      case "winner":
+        return {
+          title: winner.name,
+          text:
+            runners[guess] === winner
+              ? words.winner.right
+              : words.winner.wrong({
+                  guess: runners[guess].name,
+                  share: percent(runners[guess].share),
+                }),
+        };
+    }
+  }
+  const said = voice();
+
   const again = () => go("");
   const next: Partial<
     Record<Scene, { label: string; run?: (event: MouseEvent) => void }>
@@ -321,216 +427,200 @@ export function Story({ locale }: { locale: Locale }) {
     "key min-h-14 cursor-pointer select-none rounded-2xl bg-(--ink) px-7 font-bold text-(--ground) text-lg";
 
   return (
-    <main
-      // one finger plays with the squares: no scrolling, no swiping back
-      className="relative isolate h-dvh touch-pinch-zoom overflow-hidden"
-      style={{ "--ground": ground, "--ink": ink, color: ink } as CSSProperties}
-      onPointerDownCapture={({ currentTarget }) => {
-        currentTarget.dataset.tapping = "";
-      }}
-      onKeyDownCapture={({ currentTarget }) => {
-        delete currentTarget.dataset.tapping;
-      }}
-    >
-      {/* the phone's own bars take the colour of the scene */}
-      <meta name="theme-color" content={ground} />
-      {grounds.map(({ id, color, x, y }) => (
-        <div
-          key={id}
-          aria-hidden
-          className={`absolute inset-0 -z-10 ${id ? "flood" : ""}`}
-          style={
-            {
-              background: color,
-              "--x": `${x}px`,
-              "--y": `${y}px`,
-            } as CSSProperties
-          }
-        />
-      ))}
-      <canvas
-        ref={canvas}
-        aria-hidden
-        className="pointer-events-none absolute inset-0 z-10 size-full"
-      />
-
-      <div className="mx-auto flex h-full max-w-5xl flex-col ps-[max(1.25rem,env(safe-area-inset-left))] pe-[max(1.25rem,env(safe-area-inset-right))] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <header className="relative z-20 flex h-11 items-center justify-between">
-          <span className="text-sm">
-            {scene === "door" ? words.door.note : year && `@${year.login}`}
-          </span>
-          <button
-            type="button"
-            className="-me-2 grid size-11 cursor-pointer place-items-center rounded-full"
-            aria-label={muted ? words.bar.unmute : words.bar.mute}
-            onClick={() => {
-              sound.current?.wake();
-              sound.current?.mute(!muted);
-              setMuted(!muted);
-            }}
-          >
-            <Speaker muted={muted} />
-          </button>
-        </header>
-
-        {scene === "door" ? (
-          <form
-            onSubmit={enter}
-            className="mt-[3vh] flex flex-col items-center text-center"
-          >
-            <Words
-              title={words.door.title}
-              text={words.door.text({ days: String(daysSoFar()) })}
-            />
-            <div
-              className="land relative z-20 mt-6 flex w-full max-w-lg flex-col gap-4 sm:flex-row"
-              style={{ "--late": "210ms" } as CSSProperties}
-            >
-              <label className="flex min-h-14 flex-1 items-center rounded-2xl bg-white px-5 text-lg outline-(--ink) focus-within:outline-3">
-                <span className="sr-only">{words.door.label}</span>
-                <span aria-hidden className="font-bold">
-                  @
-                </span>
-                <input
-                  name="handle"
-                  value={handle}
-                  onChange={(event) => {
-                    sound.current?.wake();
-                    stage.current?.hop();
-                    setHandle(event.target.value);
-                  }}
-                  required
-                  autoCapitalize="none"
-                  autoComplete="username"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="go"
-                  className="w-full bg-transparent font-bold outline-none"
-                />
-              </label>
-              <button type="submit" className={button}>
-                {words.door.go}
-              </button>
-            </div>
-          </form>
-        ) : (
-          // biome-ignore lint/a11y/noStaticElementInteractions: the button inside is the accessible way to do the same
-          // biome-ignore lint/a11y/useKeyWithClickEvents: a key on that button arrives here as a click
+    <MotionConfig reducedMotion="user">
+      <main
+        // one finger plays with the squares: no scrolling, no swiping back
+        className="relative isolate h-dvh touch-pinch-zoom overflow-hidden"
+        style={
+          {
+            "--ground": ground,
+            "--ink": ink,
+            "--fill": LAWN,
+            "--wet": INK,
+            color: ink,
+          } as CSSProperties
+        }
+        onPointerDownCapture={(event) => {
+          event.currentTarget.dataset.tapping = "";
+          sound.current?.wake();
+          if (onButton(event)) sound.current?.press();
+        }}
+        onPointerUpCapture={(event) => {
+          if (onButton(event)) sound.current?.lift();
+        }}
+        // a finger opens the sound only here, when it leaves
+        onClickCapture={() => sound.current?.wake()}
+        onKeyDownCapture={(event) => {
+          delete event.currentTarget.dataset.tapping;
+          sound.current?.wake();
+        }}
+      >
+        {/* the phone's own bars take the colour of the scene */}
+        <meta name="theme-color" content={ground} />
+        {grounds.map(({ id, color, x, y }) => (
           <div
-            className="flex min-h-0 flex-1 flex-col text-center short:grid short:grid-cols-2 short:grid-rows-[1fr_auto] short:gap-x-8"
+            key={id}
+            aria-hidden
+            className="absolute inset-0 -z-10"
+            style={{ "--x": `${x}px`, "--y": `${y}px` } as CSSProperties}
+          >
+            {id > 0 && (
+              <div
+                className="flood absolute inset-0"
+                style={{
+                  background: `color-mix(in oklab, ${color} 45%, ${LAWN})`,
+                }}
+              />
+            )}
+            <div
+              className={`absolute inset-0 ${id ? "flood" : ""}`}
+              style={{ background: color, "--late": "80ms" } as CSSProperties}
+            />
+          </div>
+        ))}
+        <canvas
+          ref={canvas}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-10 size-full"
+        />
+
+        <div className="mx-auto flex h-full max-w-5xl flex-col ps-[max(1.25rem,env(safe-area-inset-left))] pe-[max(1.25rem,env(safe-area-inset-right))] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <header className="relative z-20 flex h-11 items-center justify-between">
+            <span className="text-sm">
+              {scene === "door" ? words.door.note : year && `@${year.login}`}
+            </span>
+            <MuteToggle
+              muted={muted}
+              label={muted ? words.bar.unmute : words.bar.mute}
+              onToggle={() => {
+                sound.current?.mute(!muted);
+                setMuted(!muted);
+              }}
+            />
+          </header>
+
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: the button inside is the accessible way to do the same */}
+          {/* biome-ignore lint/a11y/useKeyWithClickEvents: a key on that button arrives here as a click */}
+          <div
+            className={`flex min-h-0 flex-1 flex-col text-center ${
+              scene === "door"
+                ? "items-center"
+                : "short:grid short:grid-cols-2 short:grid-rows-[1fr_auto] short:gap-x-8"
+            }`}
             onClick={scene === "graph" ? knock : undefined}
           >
             <section
               aria-live="polite"
               // the number's own words come below it
-              className={`mt-[3vh] min-h-32 short:col-start-1 short:row-start-1 short:mt-0 short:self-center ${
-                scene === "number" ? "hidden" : ""
+              className={`w-full short:col-start-1 short:row-start-1 short:mt-0 short:self-center ${
+                scene === "number"
+                  ? "order-1 mb-6 min-h-40 short:mb-0 short:min-h-0"
+                  : "mt-[3vh] min-h-32"
               }`}
             >
-              {scene === "counting" && (
-                <Words
-                  title={words.counting.title}
-                  text={late ? words.counting.slow : undefined}
-                />
-              )}
-              {scene === "missing" && (
-                <Words
-                  title={words.missing.title}
-                  text={words.missing.text({ handle })}
-                />
-              )}
-              {scene === "busy" && (
-                <Words title={words.busy.title} text={words.busy.text} />
-              )}
-              {scene === "graph" && (
-                <Words
-                  title={words.graph.title}
-                  text={words.graph.text({
-                    green: String(year?.days.filter(Boolean).length),
-                    days: String(year?.days.length),
-                  })}
-                />
-              )}
-              {scene === "hold" &&
-                (charging === "no" || charging === "early" ? (
-                  <Words
-                    title={words.hold.title}
-                    text={
-                      charging === "early" ? words.hold.early : words.hold.text
-                    }
-                  />
-                ) : (
-                  <div
-                    aria-hidden
-                    className={`@container ${charging === "full" ? "tremble" : ""}`}
-                  >
-                    <p
-                      ref={tally}
-                      // no tabular digits: this face slashes their zero
-                      className="font-black leading-none tracking-tight"
-                      style={{
-                        // the widest digits take about 0.7em each
-                        fontSize: `min(11rem, 22dvh, ${100 / (0.7 * Math.max(4, digits.format(year?.total ?? 0).length))}cqi)`,
-                      }}
-                    />
-                    <p ref={day} className="mt-2 font-medium text-xl" />
-                  </div>
-                ))}
-              {scene === "guess" && (
-                <Words title={words.guess.title} text={words.guess.text} />
-              )}
-              {scene === "race" && (
-                <Words
-                  title={words.guess.race({ guess: runners[guess].name })}
-                />
-              )}
-              {scene === "winner" && winner && (
-                <Words
-                  title={winner.name}
-                  text={
-                    runners[guess] === winner
-                      ? words.winner.right
-                      : words.winner.wrong({
-                          guess: runners[guess].name,
-                          share: percent(runners[guess].share),
-                        })
-                  }
-                />
-              )}
-            </section>
-
-            {/* Where the squares stand. One element for every scene: the stage
-                watches it and keeps the shape inside. */}
-            <div
-              ref={slot}
-              className={`@container my-4 flex min-h-0 w-full flex-1 self-center sm:my-8 short:col-start-2 short:row-start-1 short:my-4 short:h-full short:justify-self-center ${
-                scene === "winner"
-                  ? "mb-20 max-w-[min(80%,28rem)] sm:mb-20 short:mb-20"
-                  : ""
-              } ${scene === "number" ? "sm:mt-4 sm:mb-14" : ""} ${racing ? row : ""}`}
-            >
-              {racing &&
-                runners.map((runner, i) => (
-                  <div
-                    key={runner.name}
-                    ref={(element) => {
-                      lanes.current[i] = element;
-                    }}
-                    className="min-w-0 max-w-44 flex-1"
-                  />
-                ))}
-              {scene === "winner" && (
+              {scene === "number" && landed && year && (
                 <p
-                  className="land relative z-20 m-auto max-w-64 text-balance font-bold text-(--ground) text-xl leading-tight"
-                  style={{ "--late": "750ms" } as CSSProperties}
+                  className={
+                    squares === "none"
+                      ? "font-black text-[20vw] leading-none"
+                      : "sr-only"
+                  }
                 >
-                  <span className="block font-black text-[min(9rem,35cqi)] leading-none tracking-tight">
-                    {percent(winner.share)}
-                  </span>
-                  {words.winner.share}
+                  {digits.format(year.total)}
                 </p>
               )}
-            </div>
+              <AnimatePresence mode="popLayout">
+                {said && <Words key={said.title} {...said} />}
+                {scene === "hold" && counting && (
+                  <motion.div
+                    key="tally"
+                    aria-hidden
+                    className="@container w-full"
+                    exit={LEAVE}
+                  >
+                    <div className={charging === "full" ? "tremble" : ""}>
+                      <p
+                        ref={tally}
+                        // no tabular digits: this face slashes their zero
+                        className="font-black leading-none tracking-tight"
+                        style={{
+                          // the widest digits take about 0.7em each
+                          fontSize: `min(11rem, 22dvh, ${100 / (0.7 * Math.max(4, digits.format(year?.total ?? 0).length))}cqi)`,
+                        }}
+                      />
+                      <p ref={day} className="mt-2 font-medium text-xl" />
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </section>
+
+            {scene === "door" ? (
+              <form
+                onSubmit={enter}
+                className="land relative z-20 mt-6 flex w-full max-w-lg flex-col gap-4 sm:flex-row"
+                style={{ "--late": "340ms" } as CSSProperties}
+              >
+                <label className="flex min-h-14 flex-1 items-center rounded-2xl bg-white px-5 text-lg outline-(--ink) focus-within:outline-3">
+                  <span className="sr-only">{words.door.label}</span>
+                  <span aria-hidden className="font-bold">
+                    @
+                  </span>
+                  <input
+                    name="handle"
+                    value={handle}
+                    onChange={(event) => {
+                      sound.current?.type();
+                      stage.current?.hop();
+                      setHandle(event.target.value);
+                    }}
+                    required
+                    autoCapitalize="none"
+                    autoComplete="username"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="go"
+                    className="w-full bg-transparent font-bold outline-none"
+                  />
+                </label>
+                <button type="submit" className={button}>
+                  {words.door.go}
+                </button>
+              </form>
+            ) : (
+              // Where the squares stand. One element for every scene: the stage
+              // watches it and keeps the shape inside.
+              <div
+                ref={slot}
+                className={`@container my-4 flex min-h-0 w-full flex-1 self-center sm:my-8 short:col-start-2 short:row-start-1 short:my-4 short:h-full short:justify-self-center ${
+                  scene === "winner"
+                    ? "mb-20 max-w-[min(80%,28rem)] sm:mb-20 short:mb-20"
+                    : ""
+                } ${scene === "number" ? "sm:mt-4 sm:mb-14" : ""} ${racing ? row : ""}`}
+              >
+                {racing &&
+                  runners.map((runner, i) => (
+                    <div
+                      key={runner.name}
+                      ref={(element) => {
+                        lanes.current[i] = element;
+                      }}
+                      className="min-w-0 max-w-44 flex-1"
+                    />
+                  ))}
+                {scene === "winner" && (
+                  <p
+                    className="land relative z-20 m-auto max-w-64 text-balance font-bold text-(--ground) text-xl leading-tight"
+                    style={{ "--late": "750ms" } as CSSProperties}
+                  >
+                    <span className="block font-black text-[min(9rem,35cqi)] leading-none tracking-tight">
+                      <NumberTicker text={percent(winner.share)} late={0.7} />
+                    </span>
+                    {words.winner.share}
+                  </p>
+                )}
+              </div>
+            )}
 
             {racing && (
               <div
@@ -567,113 +657,58 @@ export function Story({ locale }: { locale: Locale }) {
               </div>
             )}
 
-            {scene === "number" && year && (
-              <section
-                aria-live="polite"
-                className="mb-6 min-h-40 short:col-start-1 short:row-start-1 short:mb-0 short:min-h-0 short:self-center"
-              >
-                {landed && (
-                  <>
-                    <p
-                      className={
-                        squares === "none"
-                          ? "font-black text-[20vw] leading-none"
-                          : "sr-only"
-                      }
-                    >
-                      {digits.format(year.total)}
-                    </p>
-                    <Words
-                      small
-                      title={words.number.title}
-                      text={
-                        pace === 0
-                          ? words.number.none
-                          : pace >= 1
-                            ? words.number.daily({
-                                pace: digits.format(Math.round(pace)),
-                              })
-                            : words.number.slowly({
-                                pace: digits.format(1 / pace),
-                              })
-                      }
-                    />
-                  </>
+            {scene !== "door" && (
+              <footer className="relative z-20 order-2 flex min-h-16 justify-center short:col-start-1 short:row-start-2">
+                {step && (
+                  <button
+                    key={scene}
+                    type="button"
+                    // biome-ignore lint/a11y/noAutofocus: the last button is gone, and a keyboard would start over from the top
+                    autoFocus
+                    className={`${button} land`}
+                    onClick={step.run}
+                  >
+                    {step.label}
+                  </button>
                 )}
-              </section>
+                {scene === "hold" && (
+                  <HoldButton
+                    level={level}
+                    label={
+                      charging === "full"
+                        ? words.hold.full
+                        : charging === "yes"
+                          ? words.hold.keep
+                          : words.hold.go
+                    }
+                    shaking={charging === "full"}
+                    autoFocus
+                    data-down={counting}
+                    className="key cursor-pointer bg-(--ink) text-(--ground)"
+                    onPointerDown={(event) => {
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      press();
+                    }}
+                    onPointerUp={lift}
+                    onPointerCancel={lift}
+                    onKeyDown={(event) => {
+                      if (event.key !== " " && event.key !== "Enter") return;
+                      event.preventDefault();
+                      if (!event.repeat) press();
+                    }}
+                    onKeyUp={(event) => {
+                      event.preventDefault();
+                      lift();
+                    }}
+                    // a screen reader clicks without pressing: it runs to the end alone
+                    onClick={(event) => event.detail === 0 && press()}
+                  />
+                )}
+              </footer>
             )}
-
-            <footer className="relative z-20 flex min-h-16 justify-center short:col-start-1 short:row-start-2">
-              {step && (
-                <button
-                  key={scene}
-                  type="button"
-                  // biome-ignore lint/a11y/noAutofocus: the last button is gone, and a keyboard would start over from the top
-                  autoFocus
-                  className={`${button} land`}
-                  onClick={step.run}
-                >
-                  {step.label}
-                </button>
-              )}
-              {scene === "hold" && (
-                <button
-                  type="button"
-                  // biome-ignore lint/a11y/noAutofocus: same as above
-                  autoFocus
-                  data-down={charging === "yes" || charging === "full"}
-                  className={`${button} touch-none`}
-                  onPointerDown={(event) => {
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    press();
-                  }}
-                  onPointerUp={lift}
-                  onPointerCancel={lift}
-                  onContextMenu={(event) => event.preventDefault()}
-                  onKeyDown={(event) => {
-                    if (event.key !== " " && event.key !== "Enter") return;
-                    event.preventDefault();
-                    if (!event.repeat) press();
-                  }}
-                  onKeyUp={(event) => {
-                    event.preventDefault();
-                    lift();
-                  }}
-                  // a screen reader clicks without pressing: it runs to the end alone
-                  onClick={(event) => event.detail === 0 && press()}
-                >
-                  {charging === "full"
-                    ? words.hold.full
-                    : charging === "yes"
-                      ? words.hold.keep
-                      : words.hold.go}
-                </button>
-              )}
-            </footer>
           </div>
-        )}
-      </div>
-    </main>
-  );
-}
-
-function Speaker({ muted }: { muted: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="size-6 fill-none stroke-2 stroke-current"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" className="fill-current" />
-      <path
-        d={
-          muted
-            ? "m16 9.5 5 5m0-5-5 5"
-            : "M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"
-        }
-      />
-    </svg>
+        </div>
+      </main>
+    </MotionConfig>
   );
 }

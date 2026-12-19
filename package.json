@@ -7,12 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "biome check",
-    "test": "bun test",
+    "test": "bun test ./src",
     "format": "biome format --write"
   },
   "dependencies": {
     "@dimforge/rapier3d-simd": "0.21.0",
     "better-intl": "1.9.0",
+    "motion": "15.0.3",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
