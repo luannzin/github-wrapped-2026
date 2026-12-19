@@ -141,8 +141,9 @@ export function Fan({
       aria-disabled={!names[at + by]}
       onClick={() => step(by)}
       onKeyDown={press}
-      // a finger has the row itself, and who listens to it has these
-      className={`sr-only z-20 cursor-pointer place-items-center rounded-full bg-(--ink) text-(--ground) transition-[scale,opacity] duration-150 aria-disabled:cursor-default aria-disabled:opacity-0 pointer-fine:not-sr-only pointer-fine:absolute pointer-fine:top-1/2 pointer-fine:grid pointer-fine:size-11 pointer-fine:-translate-y-1/2 motion-safe:active:scale-96 motion-safe:hover:scale-110 ${side}`}
+      // A finger has the row itself, and who listens to it has these. The ring
+      // cuts them out of a poster as dark as they are.
+      className={`sr-only z-20 cursor-pointer place-items-center rounded-full bg-(--ink) text-(--ground) ring-2 ring-(--ground) transition-[scale,opacity] duration-150 aria-disabled:cursor-default aria-disabled:opacity-0 pointer-fine:not-sr-only pointer-fine:absolute pointer-fine:top-1/2 pointer-fine:grid pointer-fine:size-11 pointer-fine:-translate-y-1/2 motion-safe:active:scale-96 motion-safe:hover:scale-110 ${side}`}
     >
       <Icon d={d} />
     </button>

@@ -24,9 +24,15 @@ const TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
     sum = sum & 1 ? (sum >>> 1) ^ 0xedb88320 : sum >>> 1;
   return sum;
 });
-function checksum(bytes: Uint8Array) {
+/** A piece at a time: a whole film would hold the page for a second. */
+async function checksum(file: File) {
+  const MEGA = 2 ** 20;
   let sum = 0xffffffff;
-  for (const byte of bytes) sum = TABLE[(sum ^ byte) & 255] ^ (sum >>> 8);
+  for (let from = 0; from < file.size; from += MEGA) {
+    const piece = await file.slice(from, from + MEGA).arrayBuffer();
+    for (const byte of new Uint8Array(piece))
+      sum = TABLE[(sum ^ byte) & 255] ^ (sum >>> 8);
+  }
   return ~sum >>> 0;
 }
 
@@ -39,7 +45,7 @@ export async function zip(files: File[], name: string): Promise<File> {
   let [offset, listed] = [0, 0];
   for (const file of files) {
     const title = new TextEncoder().encode(file.name);
-    const sum = checksum(new Uint8Array(await file.arrayBuffer()));
+    const sum = await checksum(file);
     const size = long(file.size);
     const about = [
       ...[20, 0x800, 0], // names in UTF-8, nothing compressed
