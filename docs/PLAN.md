@@ -126,13 +126,32 @@ An opted-out year keeps its row and loses its data.
 
 ## 6. Sharing
 
-| Where | What goes |
-| --- | --- |
-| Pasted link (WhatsApp, X, LinkedIn, Discord) | `/{handle}` with that person's own card |
-| Stories, Reels, TikTok | 9:16 image of the screen, or a video of it with its sound |
-| Profile README | A small card linking to the story |
+| Where | What goes | |
+| --- | --- | --- |
+| Pasted link (WhatsApp, X, LinkedIn, Discord) | `/{handle}` with that person's graph, name and total | Built |
+| Stories, Reels, TikTok | 9:16 picture of any screen, drawn by the stage itself | Built |
+| The same, moving | A video of the scene with its sound | Not built, see below |
+| Profile README | A small card linking to the story | Not built |
 
-Every card carries the address, and the address is the whole instruction: swap the handle, get a year.
+Every picture carries the address, and the address is the whole instruction: swap the handle, get a year. Its handle is drawn selected, as if about to be typed over.
+
+**The story speaks to the person, the picture speaks for them.** "Your 2026" on screen is "my 2026" on the poster and in the text that goes with it, always with the number in it.
+
+**The button carries the picture.** A poster of the screen is drawn when the squares settle and peeks out of the button, so the tap shares something already there: Safari refuses a share that starts after a wait. Instagram and TikTok write over the top 250 pixels, the bottom 340 and the right 120, so no word goes there.
+
+- A phone gets its own share sheet with the picture and the text. On iOS the picture goes alone, because [Safari drops the files when a text comes with them](https://bugs.webkit.org/show_bug.cgi?id=251500).
+- Anywhere else, a panel: save, copy, copy the link, WhatsApp, X, LinkedIn, and a code that takes the story to the phone. LinkedIn's share address takes only a link, so the text is left on the clipboard.
+
+**The link's image costs GitHub nothing.** It asks our own address for the year, which the CDN already has, and stays in the CDN as long as the year does: a day, an hour for a handle that doesn't exist, a minute when GitHub is busy.
+
+### The video
+
+Tried on 2026-12-19 in desktop Chrome, recording the number scene live (canvas stream and `MediaRecorder`, 1080 by 1920, H.264). The scene does play in 9:16 without being redesigned: give the canvas and its `home` a 9:16 box and the stage lays itself out. The recording isn't good enough: in four runs out of four about 3 seconds of frames were missing while the encoder woke up. So it has to be made frame by frame, not live. What that takes:
+
+1. `stage.ts`: a way to stop its clock and advance it by exactly 1/30 s.
+2. `sound.ts`: the same sounds played into an `OfflineAudioContext`, at the time of each frame.
+3. Each scene able to play again without the page: what it counts in HTML, like the biggest day's number, drawn on the canvas too.
+4. `VideoEncoder` and an MP4 writer, with the button hidden where there is no H.264. Then an iPhone and a mid-range Android in hand.
 
 **The one number that matters: shares per story finished.** Then: how many stories come from somebody else's link.
 
