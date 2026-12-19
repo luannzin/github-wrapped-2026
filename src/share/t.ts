@@ -130,12 +130,12 @@ export default {
   pet: {
     text: {
       owl: {
-        en: "{share} of my commits came after midnight.",
-        pt: "{share} dos meus commits saíram depois da meia-noite.",
+        en: "{share} of my public commits came after midnight.",
+        pt: "{share} dos meus commits públicos saíram depois da meia-noite.",
       },
       rooster: {
-        en: "{share} of my commits came between 5 and 9 in the morning.",
-        pt: "{share} dos meus commits saíram entre 5 e 9 da manhã.",
+        en: "{share} of my public commits came between 5 and 9 in the morning.",
+        pt: "{share} dos meus commits públicos saíram entre 5 e 9 da manhã.",
       },
       dog: {
         en: "I picked one and stayed: {share} of my commits went to {repo}.",

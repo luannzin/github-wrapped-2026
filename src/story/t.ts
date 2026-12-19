@@ -27,13 +27,14 @@ export default {
     },
   },
   missing: {
+    // an organization has a handle too, and no year of its own
     title: {
-      en: "That handle\ndoesn’t exist",
-      pt: "Esse handle\nnão existe",
+      en: "I can’t find\nthat person",
+      pt: "Não achei\nessa pessoa",
     },
     text: {
-      en: "There’s no @{handle} on GitHub. Check your profile and type it again.",
-      pt: "Não tem @{handle} no GitHub. Confere no teu perfil e digita de novo.",
+      en: "Nobody on GitHub goes by @{handle}, and organizations don’t count. Check the spelling.",
+      pt: "Ninguém no GitHub usa @{handle}, e organização não vale. Confere se tá escrito certo.",
     },
     go: { en: "Type it again", pt: "Digitar de novo" },
   },
@@ -186,7 +187,9 @@ export default {
       pt: "{oldest} saiu em {born}.",
     },
   },
+  // when not all the commits could be read
   least: { en: "at least {count}", pt: "pelo menos {count}" },
+  about: { en: "About {share}", pt: "Uns {share}" },
   projects: {
     ask: {
       en: "Which project\ntook your year?",
@@ -256,12 +259,12 @@ export default {
     },
     text: {
       owl: {
-        en: "{share} of your commits came after midnight.",
-        pt: "{share} dos teus commits saíram depois da meia-noite.",
+        en: "{share} of your public commits came after midnight.",
+        pt: "{share} dos teus commits públicos saíram depois da meia-noite.",
       },
       rooster: {
-        en: "{share} of your commits came between 5 and 9 in the morning.",
-        pt: "{share} dos teus commits saíram entre 5 e 9 da manhã.",
+        en: "{share} of your public commits came between 5 and 9 in the morning.",
+        pt: "{share} dos teus commits públicos saíram entre 5 e 9 da manhã.",
       },
       dog: {
         en: "You picked one and stayed: {share} of your commits went to {repo}.",
@@ -301,7 +304,7 @@ export default {
     language: { en: "top language", pt: "linguagem nº 1" },
     project: { en: "project of the year", pt: "projeto do ano" },
     streak: { en: "days in a row", pt: "dias seguidos" },
-    night: { en: "latest night", pt: "commit mais tarde" },
+    night: { en: "still committing", pt: "e eu commitando" },
     word: { en: "word of the year", pt: "palavra do ano" },
     feat: { en: "feat. of the year", pt: "feat. do ano" },
     weekday: { en: "strongest day", pt: "dia mais forte" },
@@ -332,6 +335,7 @@ export default {
   },
   again: { en: "Try another @", pt: "Ver outro @" },
   bar: {
+    back: { en: "Back one screen", pt: "Voltar uma tela" },
     step: { en: "Screen {at} of {of}", pt: "Tela {at} de {of}" },
     mute: { en: "Turn the sound off", pt: "Desligar o som" },
     unmute: { en: "Turn the sound on", pt: "Ligar o som" },

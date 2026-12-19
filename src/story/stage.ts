@@ -642,10 +642,14 @@ export function createStage(
 
   // ---- the visitor's finger
 
-  const at = (x: number, y: number) => ({
-    x: (x - canvas.clientWidth / 2) / unit,
-    y: (canvas.clientHeight / 2 - y) / unit,
-  });
+  /** A point of the window, on the stage. The page scrolls when zoomed in. */
+  const at = (x: number, y: number) => {
+    const { left, top } = canvas.getBoundingClientRect();
+    return {
+      x: (x - left - canvas.clientWidth / 2) / unit,
+      y: (top + canvas.clientHeight / 2 - y) / unit,
+    };
+  };
   const boxOf = (element: Element | null): Box => {
     const box = (element ?? canvas).getBoundingClientRect();
     return {
@@ -734,8 +738,11 @@ export function createStage(
 
     /** The real days arrive, week by week, as the tune of the year. */
     fill(year: { days: number[]; levels: number[] }, onDone: () => void) {
-      counts = year.days;
-      levels = year.levels;
+      // an answer kept since yesterday is a day short of the squares
+      const fit = (values: number[]) =>
+        Array.from({ length: count }, (_, i) => values[i] ?? 0);
+      counts = fit(year.days);
+      levels = fit(year.levels);
       heft = 1;
       const heap = counts.reduce((sum, _, i) => sum + weight(i) ** 3, 0);
       heft = Math.min(1, Math.cbrt(HEAP / heap));
@@ -882,12 +889,13 @@ export function createStage(
     /** Towers rise together; the small ones stop first. */
     race(
       elements: Element[],
-      parts: number[],
+      shares: number[],
       colors: string[],
       onGrow: (tower: number, done: number) => void,
       onDone: () => void,
     ) {
       begin();
+      const parts = deal(shares, count);
       teams = split(parts);
       build(() => towers(parts, elements.map(boxOf)).flat());
       const tallest = Math.max(...parts);
@@ -1355,20 +1363,18 @@ export function createStage(
     },
 
     /** Digits fill up from their feet, in bands of the colours they are made
-     *  of: `parts` says how many squares each colour gets. */
+     *  of, each as wide as its share. */
     digits(
       text: string,
-      parts: number[],
+      shares: number[],
       colors: string[],
       onDone: () => void,
     ) {
       begin();
       build(() => number(text, count, boxOf(home)));
       const { y, h } = boxOf(home);
-      let dealt = 0;
-      parts.forEach((part, band) => {
-        for (const end = dealt + part; dealt < end; dealt++)
-          paint(dealt, colors[band]);
+      split(deal(shares, count)).forEach((band, b) => {
+        for (const i of band) paint(i, colors[b]);
       });
       for (let i = 0; i < count; i++) {
         const up = ((slots[i]?.y ?? y) - y) / h + 0.5;
@@ -1515,6 +1521,7 @@ export function createStage(
     picture(poster: CanvasRenderingContext2D, box: DOMRect, brim: number) {
       const { width: w, height: h } = poster.canvas;
       const { clientWidth, clientHeight } = canvas;
+      const view = canvas.getBoundingClientRect();
       const screen = { unit, width, height, distance, home };
       const poses = [position, rotation, size, color];
       const kept = poses.map((values) => values.slice());
@@ -1542,8 +1549,8 @@ export function createStage(
           home: {
             getBoundingClientRect: () =>
               new DOMRect(
-                box.x + (clientWidth - w) / 2,
-                box.y + (clientHeight - h) / 2,
+                view.left + box.x + (clientWidth - w) / 2,
+                view.top + box.y + (clientHeight - h) / 2,
                 box.width,
                 box.height,
               ),

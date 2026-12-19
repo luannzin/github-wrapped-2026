@@ -28,7 +28,6 @@ import { dateOf, daysSoFar, HANDLE, type Year } from "@/lib/year";
 import { Share } from "@/share/share";
 import { GRASS, INK, inkOn, LAWN, NIGHT, PAPER } from "./colors";
 import { type Fact, factsOf, percent } from "./facts";
-import { deal } from "./shapes";
 import { createSound, type Sound } from "./sound";
 import type { Stage } from "./stage";
 import { LEAVE, type Voice, Words } from "./words";
@@ -67,6 +66,7 @@ export function Story({ locale }: { locale: Locale }) {
   const asked = usePathname().slice(1); // the address is the handle
   const [scene, setScene] = useState<Scene>(asked ? "counting" : "door");
   const [handle, setHandle] = useState(asked);
+  const [count] = useState(() => daysSoFar()); // squares, even past midnight
   const [attempt, setAttempt] = useState(0);
   const [year, setYear] = useState<Year | null>(null);
   const [commits, setCommits] = useState<Commits | null>(null);
@@ -161,7 +161,7 @@ export function Story({ locale }: { locale: Locale }) {
       .then(({ createStage }) => {
         if (!canvas.current || gone) return;
         made = createStage(canvas.current, {
-          count: daysSoFar(),
+          count,
           calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
           sound: noise,
         });
@@ -178,7 +178,7 @@ export function Story({ locale }: { locale: Locale }) {
       made?.destroy();
       noise.destroy();
     };
-  }, []);
+  }, [count]);
 
   const open = useEffectEvent(async (wanted: string, signal: AbortSignal) => {
     await null; // out of the effect: the squares need the new scene's boxes now
@@ -199,14 +199,16 @@ export function Story({ locale }: { locale: Locale }) {
     });
     if (slot.current) stage.current?.empty(slot.current);
     const slow = setTimeout(() => setLate(true), 3500);
+    // For the CDN, /Ana and /ana are two answers
+    const same = wanted.toLowerCase();
     // Nobody waits for the commits. Without them the story is only shorter.
-    fetch(`/api/commits/${wanted}`, { signal })
+    fetch(`/api/commits/${same}`, { signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((read: Commits | null) => {
         if (!closing.current) setCommits(read);
       })
       .catch(() => {});
-    const answer = await fetch(`/api/year/${wanted}`, { signal })
+    const answer = await fetch(`/api/year/${same}`, { signal })
       .then(async (response) =>
         response.ok ? ((await response.json()) as Year) : response.status,
       )
@@ -217,14 +219,8 @@ export function Story({ locale }: { locale: Locale }) {
       stage.current?.collapse(window.innerWidth / 2, window.innerHeight / 2);
       return setScene(answer === 404 ? "missing" : "busy");
     }
-    // GitHub's today and the visitor's can be a day apart
-    const fit = (values: number[]) =>
-      Array.from({ length: daysSoFar() }, (_, i) => values[i] ?? 0);
-    const found = {
-      ...answer,
-      days: fit(answer.days),
-      levels: fit(answer.levels),
-    };
+    // a day that began after the page opened has no square to tell it
+    const found = { ...answer, days: answer.days.slice(0, count) };
     setYear(found);
     const show = () => setScene("graph");
     if (stage.current) stage.current.fill(found, show);
@@ -266,12 +262,12 @@ export function Story({ locale }: { locale: Locale }) {
     let counted = 0;
     stage.current.charge({
       onDay(last) {
-        while (counted <= last) sum += year.days[counted++];
+        while (counted <= last) sum += year.days[counted++] ?? 0;
         if (!tally.current || !day.current) return;
         tally.current.textContent = digits.format(sum);
         tally.current.style.setProperty(
           "font-stretch",
-          `${75 + (50 * last) / year.days.length}%`,
+          `${75 + (50 * last) / count}%`,
         );
         day.current.textContent = dates.format(dateOf(last));
       },
@@ -306,23 +302,25 @@ export function Story({ locale }: { locale: Locale }) {
     else land();
   }
 
-  /** On to the next chapter, from where the visitor tapped. */
-  function forward(event: MouseEvent) {
+  /** To a chapter, from where the visitor tapped. The number comes before all of
+   *  them, and after the last one there is somebody else's year. */
+  function visit(at: number, event: MouseEvent) {
+    if (at < 0) return burst();
     const from = spotOf(event);
-    const next = chapters[told + 1];
+    const next = chapters[at];
     if (!next) return again();
     closing.current = next === facts?.pet || next === facts?.finale;
     if (next === "languages") {
       flood(NIGHT, from.x, from.y);
       stage.current?.collapse(from.x, from.y, NIGHT);
-      setTold(told + 1);
+      setTold(at);
       return setScene("guess");
     }
     // the squares fill the boxes of the new page: it has to be there first
     flushSync(() => {
       flood(next.ground, from.x, from.y);
       setLanded(false);
-      setTold(told + 1);
+      setTold(at);
       setScene("fact");
     });
     const done = () => setLanded(true);
@@ -372,10 +370,7 @@ export function Story({ locale }: { locale: Locale }) {
     if (!stage.current) return finish();
     stage.current.race(
       lanes(),
-      deal(
-        runners.map((runner) => runner.share),
-        daysSoFar(),
-      ),
+      runners.map((runner) => runner.share),
       runners.map((runner) => runner.color),
       (tower, done) => {
         const score = scores.current[tower];
@@ -414,7 +409,7 @@ export function Story({ locale }: { locale: Locale }) {
       case "door":
         return {
           title: words.door.title,
-          text: words.door.text({ days: String(daysSoFar()) }),
+          text: words.door.text({ days: String(count) }),
         };
       case "counting":
         return {
@@ -523,7 +518,7 @@ export function Story({ locale }: { locale: Locale }) {
   };
   const onward = {
     label: last ? words.again : words.go,
-    run: forward,
+    run: (event: MouseEvent) => visit(told + 1, event),
   };
   if (scene === "winner" || landed)
     next.number = next.fact = next.winner = onward;
@@ -539,7 +534,7 @@ export function Story({ locale }: { locale: Locale }) {
     scene === "number" || scene === "fact" || scene === "winner" || racing;
   const row = "justify-center gap-2 sm:gap-6"; // lanes and their buttons line up
   const button =
-    "key min-h-14 cursor-pointer select-none whitespace-nowrap rounded-2xl px-5 font-bold max-[22rem]:px-4 max-[22rem]:text-sm sm:px-7 sm:text-lg";
+    "key min-h-14 cursor-pointer select-none whitespace-nowrap rounded-2xl px-5 font-bold sm:px-7 sm:text-lg tight:px-4 tight:text-sm";
   const filled = "bg-(--ink) text-(--ground)";
   // the pile of squares can stand behind it
   const outlined = "border-2 border-(--ink) bg-(--ground) text-(--ink)";
@@ -548,7 +543,7 @@ export function Story({ locale }: { locale: Locale }) {
     <MotionConfig reducedMotion="user">
       <main
         // one finger plays with the squares: no scrolling, no swiping back
-        className="relative isolate h-dvh touch-pinch-zoom overflow-hidden"
+        className="relative isolate h-dvh touch-pinch-zoom overflow-hidden tiny:min-h-120 tiny:touch-auto"
         style={
           {
             "--ground": ground,
@@ -604,8 +599,26 @@ export function Story({ locale }: { locale: Locale }) {
 
         <div className="mx-auto flex h-full max-w-5xl flex-col ps-[max(1.25rem,env(safe-area-inset-left))] pe-[max(1.25rem,env(safe-area-inset-right))] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <header className="relative z-20 flex h-11 items-center justify-between gap-4">
+            {telling && told >= 0 && (
+              <button
+                type="button"
+                aria-label={words.bar.back}
+                onClick={(event) => visit(told - 1, event)}
+                className="-ms-3 -me-4 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-[scale] duration-150 motion-safe:active:scale-88"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className="size-6 fill-none stroke-[2.2] stroke-current"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m14.5 6-6 6 6 6" />
+                </svg>
+              </button>
+            )}
             <span
-              className={`text-sm ${scene === "door" ? "" : "min-w-0 flex-1 truncate"}`}
+              className={`text-sm ${scene === "door" ? "" : "min-w-0 flex-1 truncate"} ${telling && told >= 0 ? "max-[22rem]:hidden" : ""}`}
             >
               {scene === "door" ? words.door.note : year && `@${year.login}`}
             </span>
@@ -715,6 +728,10 @@ export function Story({ locale }: { locale: Locale }) {
                       stage.current?.hop();
                       setHandle(event.target.value);
                     }}
+                    // back for another one: the old handle waits to be typed over
+                    // biome-ignore lint/a11y/noAutofocus: they just asked to type
+                    autoFocus={handle !== ""}
+                    onFocus={(event) => event.target.select()}
                     required
                     autoCapitalize="none"
                     autoComplete="username"
@@ -755,7 +772,7 @@ export function Story({ locale }: { locale: Locale }) {
                     className="land relative z-20 m-auto max-w-64 text-balance font-bold text-(--ground) text-xl leading-tight"
                     style={{ "--late": "750ms" } as CSSProperties}
                   >
-                    <span className="block font-black text-[min(9rem,35cqi)] leading-none tracking-tight">
+                    <span className="block font-black text-[min(9rem,35cqi,45cqb)] leading-none tracking-tight">
                       <NumberTicker text={percent(winner.share)} late={0.7} />
                     </span>
                     {words.winner.share}

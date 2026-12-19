@@ -187,6 +187,7 @@ export function QrCode({
   return (
     <canvas
       ref={canvas}
+      aria-hidden // whoever can't see it has the link right above
       className={`bg-white ${className}`}
       style={{ width: size, height: size }}
     />

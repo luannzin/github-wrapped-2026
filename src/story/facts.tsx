@@ -6,7 +6,6 @@ import {
   biggestDayOf,
   codeAgeOf,
   dateOf,
-  daysSoFar,
   streakOf,
   weekdayOf,
   type Year,
@@ -25,12 +24,16 @@ import {
   WARNING,
 } from "./colors";
 import { type Cell, cellsOf } from "./pets";
-import { deal } from "./shapes";
 import type { Stage } from "./stage";
 import type { Voice } from "./words";
 
+/** Never 0% of something, and never 100% of almost everything. */
 export const percent = (share: number) =>
-  share && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`;
+  share > 0 && share < 0.005
+    ? "<1%"
+    : share >= 0.995 && share < 1
+      ? ">99%"
+      : `${Math.round(share * 100)}%`;
 
 /** A value and what it is. */
 type Row = [value: string, label: string];
@@ -335,10 +338,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       play: (stage, { done }) =>
         stage.digits(
           String(age),
-          deal(
-            year.languages.map((language) => language.share),
-            daysSoFar(),
-          ),
+          year.languages.map((language) => language.share),
           year.languages.map((language) => language.color),
           done,
         ),
@@ -494,7 +494,9 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
           when: title.replace("\n", " "),
         }),
       },
-      play: (stage, { done }) => stage.clock(ticks, day, NIGHT, done),
+      play: (stage, { done }) =>
+        // tomorrow already began for whoever commits from Tokyo
+        stage.clock(ticks, Math.min(day, year.days.length - 1), NIGHT, done),
     };
   }
 
@@ -582,8 +584,11 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const told = words.pet;
     const name = told.name[found.name];
     const [top] = year.languages;
+    const share = percent(found.share ?? 0);
+    // the hours come from the commits read, a repository's share from them all
+    const timed = found.name === "owl" || found.name === "rooster";
     const values = {
-      share: percent(found.share ?? 0),
+      share: timed && partial ? words.about({ share }) : share,
       repo: nameOf(found.repo ?? ""),
       times: write(found.times ?? 0),
       seen: String(found.seen),

@@ -95,8 +95,9 @@ export function Share({
     navigator
       .share({ files: [shot.file], ...(dropsFiles() ? {} : { text }) })
       .catch((error: DOMException) => {
-        // closing the sheet is an answer too; anything else gets the panel
-        if (error.name !== "AbortError") unfold();
+        // Closing the sheet is an answer too, and a second tap finds it open.
+        // Anything else gets the panel.
+        if (!/^(Abort|InvalidState)Error$/.test(error.name)) unfold();
       });
   }
 
@@ -107,7 +108,7 @@ export function Share({
       <button
         type="button"
         onClick={share}
-        className={`key group flex min-h-14 cursor-pointer select-none items-center gap-3 rounded-2xl ps-4 pe-5 font-bold max-[22rem]:gap-2 max-[22rem]:ps-3 max-[22rem]:pe-4 max-[22rem]:text-sm sm:ps-5 sm:pe-6 sm:text-lg ${
+        className={`key group flex min-h-14 cursor-pointer select-none items-center gap-3 rounded-2xl ps-4 pe-5 font-bold sm:ps-5 sm:pe-6 sm:text-lg tight:gap-2 tight:ps-3 tight:pe-4 tight:text-sm ${
           main
             ? "bg-(--ink) text-(--ground)"
             : "border-2 border-(--ink) bg-(--ground) text-(--ink)"
@@ -291,7 +292,7 @@ function Panel({
                   </TiltCard>
                 )}
               </div>
-              <div className="flex w-full flex-col gap-2 sm:w-80 sm:pt-12">
+              <div className="flex w-full flex-col gap-2 text-start sm:w-80 sm:pt-12">
                 <DoneButton
                   className={`${act} bg-(--ink) text-(--ground)`}
                   label={words.save}

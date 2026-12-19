@@ -5,7 +5,17 @@
 }
 
 /* A phone lying down, or a page zoomed to 200%: words beside the squares. */
-@custom-variant short (@media (max-height: 520px) and (min-width: 600px));
+@custom-variant short (@media (max-height: 520px) and (min-width: 480px));
+
+/* Where the two buttons of a screen barely fit side by side. */
+@custom-variant tight {
+  @media (max-width: 22rem), (max-height: 520px) and (max-width: 640px) {
+    @slot;
+  }
+}
+
+/* A page zoomed to 400% has no room for a whole scene: it scrolls. */
+@custom-variant tiny (@media (max-height: 400px) and (max-width: 479px));
 
 /* Every scene sets its own ground and ink (src/story/story.tsx). */
 :root {
@@ -24,6 +34,9 @@
     background: var(--ground);
     color: var(--ink);
     -webkit-tap-highlight-color: transparent;
+    @variant tiny {
+      overflow-y: auto;
+    }
   }
   :focus-visible {
     outline: 3px solid var(--ink);
@@ -40,10 +53,14 @@
   /* The one big voice (src/story/words.tsx counts the longest line). A letter
      of this face at this width takes about 0.62em, so every line fits. */
   .loud {
+    --high: 12.5dvh;
+    @variant short {
+      --high: 10dvh;
+    }
     font-size: min(
       var(--tallest, 6rem),
       17cqi,
-      12.5dvh,
+      var(--high),
       100cqi /
       (var(--longest) * 0.64)
     );
@@ -140,7 +157,7 @@
       translate 140ms cubic-bezier(0.22, 1, 0.36, 1),
       box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .key:hover {
       translate: 0 -2px;
       box-shadow: 0 8px 0 color-mix(in srgb, var(--ink) 55%, transparent);

@@ -179,6 +179,12 @@ export function createSound() {
     source.start(context.currentTime + late);
   }
 
+  // The squares stop when the tab is hidden, and what they were playing would
+  // hang in the air
+  const hush = () =>
+    void (document.hidden ? context?.suspend() : context?.resume());
+  document.addEventListener("visibilitychange", hush);
+
   // Hundreds of squares land in the same second: each knock takes some room,
   // and what comes right after it is quieter or not heard at all
   let crowd = 0;
@@ -325,6 +331,7 @@ export function createSound() {
 
     destroy() {
       gone = true;
+      document.removeEventListener("visibilitychange", hush);
       void context?.close();
       context = undefined;
     },
