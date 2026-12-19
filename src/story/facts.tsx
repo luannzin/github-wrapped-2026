@@ -139,6 +139,10 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const of = partial ? Math.round(commits.read / count) : 0;
     return of > 1 ? String(of) : null;
   };
+  const ofMine = (count: number) => {
+    const of = onceIn(count);
+    return of ? mine.often({ of }) : mine.counted({ count: atLeast(count) });
+  };
 
   function biggest(): Fact | null {
     const found = biggestDayOf(year.days);
@@ -365,7 +369,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
         ground: LAWN, // the only white one would be lost among the others
         ink: INK,
         title: mine.age.title({ age: String(age) }),
-        text: mine.age[age < 18 ? "minor" : age > 37 ? "old" : "adult"],
+        text: `${joke} ${mine.age.text}`,
         figure: {
           kind: "cake",
           age: String(age),
@@ -566,8 +570,8 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       card: {
         under: true,
         title: mine.word.title,
-        text: mine.word.text({ count: atLeast(count) }),
-        post: mine.word.post({ word: said, count: atLeast(count) }),
+        text: mine.word.text({ commits: ofMine(count) }),
+        post: mine.word.post({ word: said, commits: ofMine(count) }),
       },
       play: (stage, { done }) => stage.stamp(letters, DELETED, done),
     };
@@ -591,8 +595,8 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       row: [first, labels.feat],
       card: {
         title: told.title(values),
-        text: mine.feat.text(values),
-        post: mine.feat.post(values),
+        text: mine.feat.text({ commits: ofMine(signed) }),
+        post: mine.feat.post({ name: first, commits: ofMine(signed) }),
       },
       page: (landed) => (
         <div aria-hidden className="m-auto flex size-full max-w-2xl gap-2">

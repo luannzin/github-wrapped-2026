@@ -132,15 +132,16 @@ function lockup(pen: Pen, title: string, wide: number, high: number) {
       const drawn = pen.measureText(line);
       const base = height + apart + drawn.actualBoundingBoxAscent;
       height = base + drawn.actualBoundingBoxDescent;
-      return { line, size, base };
+      // the air a big letter has at its side would put it out of line
+      return { line, size, base, x: LEFT + drawn.actualBoundingBoxLeft };
     });
     if (height > high && largest > 60) continue;
     return {
       height,
       draw(y: number) {
-        for (const { line, size, base } of lines) {
+        for (const { line, size, base, x } of lines) {
           use(pen, LOUD, size);
-          pen.fillText(line, LEFT, y + base);
+          pen.fillText(line, x, y + base);
         }
       },
     };
@@ -423,7 +424,7 @@ function boxOf({ kind }: Figure, from: number): Spot {
     case "cake":
       return { x: 50, y: from + 50, w: WIDTH - 100, h: HEIGHT - from - 50 };
     case "bars":
-      return { x: -20, y: from + 80, w: WIDTH, h: FOOT + 40 - from };
+      return { x: LEFT, y: from + 70, w: WIDE + 60, h: FOOT + 50 - from };
     case "bubble":
       return { x: 50, y: from + 56, w: WIDTH - 100, h: FOOT + 40 - from };
     case "giant":

@@ -25,7 +25,7 @@ export type Figure =
   | { kind: "bubble"; shares: number[]; best: number }
   /** A birthday cake: a layer per language and the age on top. */
   | { kind: "cake"; age: string; shares: number[]; colors: string[] }
-  /** A bar per project, from the left edge on. */
+  /** A bar per project, each with room for its name above. */
   | { kind: "bars"; totals: number[]; best: number };
 
 /** Where a day goes, how much it leans and what it wears, when that isn't what
@@ -268,8 +268,8 @@ function race(
     parts,
     totals.map((_, i) => ({
       ...box,
-      y: box.y + box.h / 2 - (i + 0.5) * lane,
-      h: lane * 0.56,
+      y: box.y + box.h / 2 - (i + 0.72) * lane, // under its name
+      h: lane * 0.44,
     })),
   );
   const poses = built.flatMap((bar, i) =>

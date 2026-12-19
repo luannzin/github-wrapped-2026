@@ -84,17 +84,10 @@ export default {
       en: "My code is\n{age} years old",
       pt: "Meu código\ntem {age} anos",
     },
-    minor: {
-      en: "Too young to vote. It’s the average age of my languages.",
-      pt: "Ainda não pode dirigir. É a idade média das minhas linguagens.",
-    },
-    adult: {
-      en: "Old enough to vote. It’s the average age of my languages.",
-      pt: "Já pode dirigir. É a idade média das minhas linguagens.",
-    },
-    old: {
-      en: "Older than the web. It’s the average age of my languages.",
-      pt: "Mais velho que a web. É a idade média das minhas linguagens.",
+    // after the joke of the story: "Old enough to vote."
+    text: {
+      en: "It’s the average age of my languages.",
+      pt: "É a idade média das minhas linguagens.",
     },
     post: {
       en: "I worked out the average age of the languages I write: {age} years. How old is your code?",
@@ -123,24 +116,24 @@ export default {
   },
   word: {
     title: { en: "my word\nof 2026", pt: "minha palavra\nde 2026" },
-    text: {
-      en: "It’s in {count} of my commits.",
-      pt: "Tá em {count} dos meus commits.",
-    },
+    text: { en: "It’s in {commits}.", pt: "Tá em {commits}." },
     post: {
-      en: "My word of 2026 is “{word}”. It’s in {count} of my commits. What’s yours?",
-      pt: "Minha palavra de 2026 é “{word}”. Tá em {count} dos meus commits. Qual é a tua?",
+      en: "My word of 2026 is “{word}”. It’s in {commits}. What’s yours?",
+      pt: "Minha palavra de 2026 é “{word}”. Tá em {commits}. Qual é a tua?",
     },
   },
   feat: {
-    text: {
-      en: "Signed {count} of my commits.",
-      pt: "Assinou {count} dos meus commits.",
-    },
+    text: { en: "Signed {commits}.", pt: "Assinou {commits}." },
     post: {
-      en: "My 2026 on GitHub, feat. {name}. We signed {count} commits together. Who’s yours?",
-      pt: "Meu 2026 no GitHub, feat. {name}. A gente assinou {count} commits junto. Quem é o teu?",
+      en: "My 2026 on GitHub, feat. {name}, who signed {commits}. Who’s yours?",
+      pt: "Meu 2026 no GitHub, feat. {name}, que assinou {commits}. Quem é o teu?",
     },
+  },
+  // the {commits} above: all of them counted, or how often in the ones read
+  counted: { en: "{count} of my commits", pt: "{count} dos meus commits" },
+  often: {
+    en: "about 1 in {of} of my commits",
+    pt: "mais ou menos 1 de cada {of} commits meus",
   },
   pet: {
     text: {
