@@ -178,7 +178,7 @@ export function ShareYear({
             : undefined,
           progress === null,
         )}
-        {choice(words.card,shot ? [shot.file] : undefined, false)}
+        {choice(words.card, shot ? [shot.file] : undefined, false)}
         {sheet ? (
           <Note>{film && words.fits}</Note>
         ) : (
