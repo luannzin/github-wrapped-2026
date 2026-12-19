@@ -476,18 +476,14 @@ const STAND = { x: 704, y: WINDOW.y + WINDOW.h, cell: 33 };
  *  from its middle. */
 function glow(pen: Pen, { x, y, w, h }: Spot, color: string) {
   const light = pen.createRadialGradient(0, 0, 0, 0, 0, 1);
+  // 62%, 40%, 10% and none of it
   for (const [at, much] of [
-    [0, 0.62],
-    [0.25, 0.4],
-    [0.6, 0.1],
-    [1, 0],
-  ])
-    light.addColorStop(
-      at,
-      `${color}${Math.round(much * 255)
-        .toString(16)
-        .padStart(2, "0")}`,
-    );
+    [0, "9e"],
+    [0.25, "66"],
+    [0.6, "1a"],
+    [1, "00"],
+  ] as const)
+    light.addColorStop(at, color + much);
   pen.save();
   pen.translate(x + w / 2, y + h / 2);
   pen.scale(w / 2, h / 2);
