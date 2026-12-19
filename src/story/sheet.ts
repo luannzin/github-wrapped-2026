@@ -21,13 +21,28 @@ const FALL = 0.4;
 const FLIGHT = 0.46; // of the animal's jump
 
 /** The foil of a trading card: a band of light and a rainbow that slide as it
- *  leans, and little squares that each catch the light at an angle of its own. */
-const FOIL = /* glsl */ `
+ *  leans, and little squares that each catch the light at an angle of its own.
+ *  What is written stays easy to read: it only shines as it likes in the window. */
+type Foil = {
+  window: Spot;
+  /** The side of its little squares. */
+  grid: number;
+  most: number;
+  /** The little it shines outside of the window, in GLSL: ink on a light card must
+   *  not get lighter, so there it takes the colour of the print. */
+  rest: string;
+};
+
+const FOIL = (
+  page: HTMLCanvasElement,
+  { window: { x, y, w, h }, grid, most, rest }: Foil,
+) => /* glsl */ `
   #include <emissivemap_fragment>
   {
-    vec2 at = vMapUv * vec2(${WIDTH}.0, ${HEIGHT}.0);
-    vec2 cell = floor(at / 45.0);
-    vec2 inner = abs(fract(at / 45.0) - 0.5);
+    vec2 spot = vMapUv * vec2(${page.width}.0, ${page.height}.0) - vec2(${x}.0, ${page.height - y - h}.0);
+    vec2 at = spot * ${(WIDTH / page.width).toFixed(4)};
+    vec2 cell = floor(spot / ${grid}.0);
+    vec2 inner = abs(fract(spot / ${grid}.0) - 0.5);
     float own = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
     float phase = dot(at, vec2(0.00055, 0.0008)) + dot(uLean, vec2(1.5, -1.1));
     vec3 rainbow = 0.5 + 0.5 * cos(6.2832 * (phase + vec3(0.0, 0.33, 0.67)));
@@ -36,26 +51,68 @@ const FOIL = /* glsl */ `
     float sheen = exp(-band * band * 14.0);
     float angle = cos(6.2832 * (own + dot(uLean, vec2(1.9, 1.4)) + at.y * 0.0004));
     float spark = pow(max(0.0, angle), 18.0) * step(max(inner.x, inner.y), 0.42);
-    // what is written stays easy to read: only the window shines as it likes
-    float shine = mix(0.1, 0.34, smoothstep(0.55, 0.61, vMapUv.y));
+    // the window's corners are as round as two thirds of a square
+    vec2 size = vec2(${w}.0, ${h}.0) / 2.0;
+    float bend = ${grid}.0 * 0.65;
+    float past = length(max(abs(spot - size) - size + bend, 0.0)) - bend;
+    vec3 shine = mix(${rest}, vec3(${most.toFixed(2)}), step(past, 0.0));
     totalEmissiveRadiance += rainbow * shine * (0.06 + sheen + spark * 0.6);
   }
 `;
 
-/** Where a pixel of the poster falls on the picture printed on it. */
-function printed<T extends THREE.BufferGeometry>(geometry: T, x = 0, y = 0): T {
+/** A page as the face of a card, that shines by how much the card leans. */
+export function holographic(
+  page: HTMLCanvasElement,
+  uLean: { value: THREE.Vector2 },
+  shine: Foil,
+) {
+  const material = new THREE.MeshPhysicalMaterial({
+    map: paper(page),
+    roughness: 0.5,
+    // head on, the lamp and the whole room would wash the words out
+    specularIntensity: 0.3,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.25,
+    envMapIntensity: 0.4,
+  });
+  const foil = FOIL(page, shine);
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uLean = uLean;
+    shader.fragmentShader = `uniform vec2 uLean;\n${shader.fragmentShader.replace("#include <emissivemap_fragment>", foil)}`;
+  };
+  // two foils aren't one program
+  material.customProgramCacheKey = () => foil;
+  return material;
+}
+
+function paper(page: HTMLCanvasElement) {
+  const map = new THREE.CanvasTexture(page);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return map;
+}
+
+/** Where a pixel of a page falls on the picture printed on it. */
+function printed<T extends THREE.BufferGeometry>(
+  geometry: T,
+  w: number,
+  h: number,
+  x = 0,
+  y = 0,
+): T {
   const { position, uv } = geometry.attributes;
   for (let i = 0; i < position.count; i++)
     uv.setXY(
       i,
-      (position.getX(i) + x) / WIDTH + 0.5,
-      (position.getY(i) + y) / HEIGHT + 0.5,
+      (position.getX(i) + x) / w + 0.5,
+      (position.getY(i) + y) / h + 0.5,
     );
   return geometry;
 }
 
-function outline() {
-  const [x, y] = [WIDTH / 2 - ROUND, HEIGHT / 2 - ROUND];
+/** The paper a card is cut from: what is printed on, and what is behind it. */
+export function cut(w: number, h: number, round: number, thick: number) {
+  const [x, y] = [w / 2 - round, h / 2 - round];
   const shape = new THREE.Shape();
   [
     [x, y],
@@ -64,9 +121,59 @@ function outline() {
     [x, -y],
   ].forEach(([cx, cy], corner) => {
     const from = (corner * Math.PI) / 2;
-    shape.absarc(cx, cy, ROUND, from, from + Math.PI / 2);
+    shape.absarc(cx, cy, round, from, from + Math.PI / 2);
   });
-  return shape;
+  return {
+    face: printed(new THREE.ShapeGeometry(shape, 10), w, h),
+    slab: new THREE.ExtrudeGeometry(shape, {
+      depth: thick - 8,
+      bevelThickness: 4,
+      bevelSize: 4,
+      bevelOffset: -4,
+      curveSegments: 10,
+    }).translate(0, 0, 4 - thick / 2),
+  };
+}
+
+/** An animal in squares of its own, because the days are busy. It stands at the
+ *  origin, and a unit is one of its squares. */
+export function createAnimal(
+  {
+    geometry,
+    material,
+  }: THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>,
+  cells: Cell[],
+) {
+  const mesh = new THREE.InstancedMesh(geometry, material, cells.length);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  const tall = cells[cells.length - 1].y + 1;
+  const swatch = new THREE.Color();
+  const matrices = mesh.instanceMatrix.array as Float32Array;
+  return {
+    mesh,
+    tall,
+    look(shut: boolean) {
+      cells.forEach(({ color, lid }, i) => {
+        mesh.setColorAt(i, swatch.set((shut && lid) || color));
+      });
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    },
+    pose({ lean = 0, stretch = 1, up = 0, glance = 0 } = {}) {
+      cells.forEach((at, i) => {
+        const high = (at.y + 0.5) / tall;
+        const m = i * 16;
+        matrices[m] = matrices[m + 5] = matrices[m + 10] = 0.98;
+        matrices[m + 12] =
+          at.x - 7.5 + lean * high ** 1.5 * 1.8 + (at.lid ? glance : 0);
+        matrices[m + 13] = (at.y + 0.5) * stretch + up;
+        matrices[m + 14] = at.lid ? 0.8 : 0.5;
+        matrices[m + 15] = 1;
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
 }
 
 const middleOf = ({ x, y, w, h }: Spot): Box => ({
@@ -92,7 +199,7 @@ export type Finger = { x: number; y: number; down: boolean } | null;
 export function createSheet(
   scene: THREE.Scene,
   days: THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>,
-  { front, back, rows, lines, strip, stand }: Print,
+  { front, back, rows, lines, window, strip, stand }: Print,
   cells: Cell[],
   calm: boolean,
   /** What the stage does when something hits the card, and how hard. */
@@ -107,45 +214,32 @@ export function createSheet(
   const card = new THREE.Group();
   card.visible = calm;
   const uLean = { value: new THREE.Vector2() };
-  const paper = (page: HTMLCanvasElement) => {
-    const map = new THREE.CanvasTexture(page);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 8;
-    return map;
-  };
-  const holographic = (page: HTMLCanvasElement) => {
-    const material = new THREE.MeshPhysicalMaterial({
-      map: paper(page),
-      roughness: 0.5,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.25,
-      envMapIntensity: 0.4, // head on, the whole room would wash the words out
-    });
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.uLean = uLean;
-      shader.fragmentShader = `uniform vec2 uLean;\n${shader.fragmentShader.replace("#include <emissivemap_fragment>", FOIL)}`;
-    };
-    return material;
-  };
-
-  const shape = outline();
-  const flat = printed(new THREE.ShapeGeometry(shape, 10));
+  const stock = cut(WIDTH, HEIGHT, ROUND, THICK);
   const slab = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(shape, {
-      depth: THICK - 8,
-      bevelThickness: 4,
-      bevelSize: 4,
-      bevelOffset: -4,
-      curveSegments: 10,
-    }),
+    stock.slab,
     new THREE.MeshStandardMaterial({ roughness: 0.4 }),
   );
-  slab.position.z = 4 - THICK / 2;
   slab.castShadow = true;
-  const head = new THREE.Mesh(flat, holographic(front));
+  const head = new THREE.Mesh(
+    stock.face,
+    holographic(front, uLean, {
+      window,
+      grid: 45,
+      most: 0.34,
+      rest: "vec3(0.1)",
+    }),
+  );
   head.position.z = FACE;
   head.receiveShadow = true;
-  const tail = new THREE.Mesh(flat, holographic(back));
+  const tail = new THREE.Mesh(
+    stock.face,
+    holographic(back, uLean, {
+      window: { x: 0, y: 0, w: WIDTH, h: HEIGHT },
+      grid: 120,
+      most: 0.34,
+      rest: "vec3(0.0)",
+    }),
+  );
   tail.position.z = -FACE;
   tail.rotation.y = Math.PI;
 
@@ -159,7 +253,7 @@ export function createSheet(
   const stamps = lines.map((line) => {
     const { x, y, w, h } = middleOf(line);
     const mesh = new THREE.Mesh(
-      printed(new THREE.PlaneGeometry(w, h), x, y),
+      printed(new THREE.PlaneGeometry(w, h), WIDTH, HEIGHT, x, y),
       ink,
     );
     mesh.position.set(x, y, FACE + 1);
@@ -169,41 +263,9 @@ export function createSheet(
   const paperwork = [slab, head, tail, ...stamps.map(({ mesh }) => mesh)];
   card.add(...paperwork);
 
-  // ---- the animal: squares of its own, because the days are the graph
-
-  const animal = new THREE.InstancedMesh(
-    days.geometry,
-    days.material,
-    cells.length,
-  );
-  animal.castShadow = true;
-  animal.receiveShadow = true;
-  animal.frustumCulled = false;
+  const { mesh: animal, tall, look, pose } = createAnimal(days, cells);
   animal.visible = calm;
-  const tall = cells[cells.length - 1].y + 1;
-  const swatch = new THREE.Color();
-  const look = (shut: boolean) => {
-    cells.forEach(({ color, lid }, i) => {
-      animal.setColorAt(i, swatch.set((shut && lid) || color));
-    });
-    if (animal.instanceColor) animal.instanceColor.needsUpdate = true;
-  };
   look(!calm);
-  const matrices = animal.instanceMatrix.array as Float32Array;
-  /** Every square of it, in squares, from between its feet. */
-  function pose({ lean = 0, stretch = 1, up = 0, glance = 0 } = {}) {
-    cells.forEach((at, i) => {
-      const high = (at.y + 0.5) / tall;
-      const m = i * 16;
-      matrices[m] = matrices[m + 5] = matrices[m + 10] = 0.98;
-      matrices[m + 12] =
-        at.x - 7.5 + lean * high ** 1.5 * 1.8 + (at.lid ? glance : 0);
-      matrices[m + 13] = (at.y + 0.5) * stretch + up;
-      matrices[m + 14] = at.lid ? 0.8 : 0.5;
-      matrices[m + 15] = 1;
-    });
-    animal.instanceMatrix.needsUpdate = true;
-  }
   pose();
   scene.add(card, animal);
 

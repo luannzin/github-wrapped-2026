@@ -133,6 +133,7 @@ export function Story({ locale }: { locale: Locale }) {
           facts.night,
           facts.word,
           facts.feat,
+          facts.pack,
           facts.pet,
           facts.finale,
         ]

@@ -35,7 +35,6 @@ test("pages go to the biggest first, but a giant leaves room for the rest", () =
   const head = (repo: string, commits: number) => ({
     repo,
     commits,
-    color: "",
   });
   const pages = pagesOf([head("giant", 3000), head("small", 60)]);
   const skips = (repo: string) =>
@@ -48,9 +47,13 @@ test("pages go to the biggest first, but a giant leaves room for the rest", () =
 });
 
 test("the race is the five biggest, month by month", () => {
-  const heads = "abcdefg"
-    .split("")
-    .map((repo) => ({ repo, color: "#000", commits: 1 }));
+  const heads = "abcdefg".split("").map((repo) => ({
+    repo,
+    language: null,
+    color: "#000",
+    born: null,
+    commits: 1,
+  }));
   const months = [
     new Map([
       ["a", 1],

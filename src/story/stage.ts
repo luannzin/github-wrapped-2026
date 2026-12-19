@@ -3,7 +3,18 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { Pose } from "@/share/figures";
 import type { Print, Spot } from "@/share/picture";
-import { FLAME, GRASS, INK, inkOn, PAPER, shadesOn, sink } from "./colors";
+import type { Sticker } from "@/share/sticker";
+import {
+  FLAME,
+  GRASS,
+  INK,
+  inkOn,
+  LAWN,
+  PAPER,
+  shadesOn,
+  sink,
+} from "./colors";
+import { createDeck, type Deck } from "./deck";
 import { createFaces, type Face, type Front } from "./faces";
 import type { Cell } from "./pets";
 import { BACK, createPhysics, FRONT } from "./physics";
@@ -156,6 +167,7 @@ export function createStage(
   let waiting = false; // the empty graph ripples until the days arrive
   let finger: Finger = null;
   let sheet: Sheet | null = null; // the card of the last screen
+  let deck: Deck | null = null; // the ones that come in a pack
   let creature: Cell[] = []; // the animal the squares are being, if they are one
   let charge: {
     progress: number;
@@ -442,8 +454,12 @@ export function createStage(
     creature = [];
     if (calm) {
       sheet?.destroy();
-      sheet = null;
-    } else sheet?.leave();
+      deck?.destroy();
+      sheet = deck = null;
+    } else {
+      sheet?.leave();
+      deck?.leave();
+    }
     shape = () => [];
     slots = [];
     haste = 1;
@@ -654,6 +670,10 @@ export function createStage(
     if (sheet?.step(dt, finger)) {
       sheet.destroy();
       sheet = null;
+    }
+    if (deck?.step(dt, finger)) {
+      deck.destroy();
+      deck = null;
     }
     script?.(dt);
     physics.touch(finger && !charge && !sheet ? finger : null);
@@ -1830,6 +1850,142 @@ export function createStage(
       }
     },
 
+    /** The days are a pack, and somebody inside wants to get out. It tears, and the
+     *  cards come out one at a time, the best one last. A tap brings the next one.
+     *  Then they are the visitor's, to lean and to go through. */
+    unpack(element: Element, stickers: Sticker[], onDone: () => void) {
+      begin();
+      deck?.destroy();
+      const cards = createDeck(scene, squares, stickers, calm, {
+        land() {
+          sound.boom(0.35, 1.6);
+          trauma = Math.max(trauma, 0.3);
+          navigator.vibrate?.(12);
+        },
+        turn(way) {
+          sound.wave();
+          sound.note(way > 0 ? 5 : 3, 0.2, way * 0.5);
+        },
+      });
+      deck = cards;
+      for (const group of cards.groups) renderer.compile(group, camera, scene);
+      cards.maps.forEach((map, i) => {
+        later(0.15 + i * 0.12, () => map && renderer.initTexture(map));
+      });
+      const cols = Math.max(2, Math.round(Math.sqrt(count * 0.56)));
+      const rows = Math.floor((count * 0.8) / cols);
+      const pack = Array.from({ length: cols * rows }, (_, i) => i);
+      const of = (i: number) => ({
+        u: ((i % cols) + 0.5) / cols - 0.5,
+        v: (Math.floor(i / cols) + 0.5) / rows - 0.5,
+      });
+      const lip = (i: number) => i >= cols * (rows - 1);
+      build(() => {
+        const box = boxOf(element);
+        cards.rest(box, width, distance);
+        // smaller than a card, because it needs room to squirm
+        const s =
+          Math.min(box.h / rows, Math.min(box.w, width * 0.66) / cols) * 0.86;
+        return pack.map((i) => {
+          const { u, v } = of(i);
+          return {
+            x: box.x + u * cols * s,
+            y: box.y + v * rows * s,
+            z: 0,
+            s: s * (lip(i) || i < cols ? 0.8 : 0.98),
+          };
+        });
+      });
+      const middle = boxOf(element);
+      scatter(0.55);
+      for (let i = pack.length; i < count; i++) paint(i, RAIN[i % 3]);
+      for (const i of pack) {
+        const stripe = ((i % cols) + Math.floor(i / cols)) % 6 < 3;
+        later(0.35 + (i / pack.length) * 0.75 + Math.random() * 0.08, () => {
+          const end = lip(i) || i < cols;
+          paint(i, end ? PAPER : stripe ? LAWN : "#2bb04c");
+          hold(i, 200, 0.7, i % 24 ? -1 : Math.floor(i / 24));
+        });
+      }
+      const body = pack.slice(cols, -cols);
+      later(1.3, () =>
+        faces.wear([{ on: topOf(body), ink: INK, awake: true }]),
+      );
+
+      // it squirms, harder and harder
+      const began = time;
+      const kicks = [1.55, 1.95, 2.3, 2.6];
+      kicks.forEach((at, kick) => {
+        later(at, () => {
+          sound.knock(
+            2.2 - kick * 0.2,
+            0.5 + kick * 0.15,
+            kick % 2 ? 0.5 : -0.5,
+          );
+          trauma = Math.max(trauma, 0.22 + kick * 0.08);
+        });
+      });
+      script = () => {
+        const now = time - began;
+        const kick = kicks.findLastIndex((at) => now > at);
+        const age = now - (kicks[kick] ?? now);
+        const force =
+          Math.sin(Math.min(1, age / 0.3) * Math.PI) * (0.5 + kick * 0.22);
+        for (const i of pack) {
+          const slot = slots[i];
+          if (loose[i] || !slot) continue;
+          const { u, v } = of(i);
+          const bulge = Math.max(0, 1 - Math.hypot(u * 1.8, v * 1.8));
+          const lean = (kick % 2 ? 1 : -1) * force * (v + 0.5);
+          goal[i * 3] = slot.x + lean * 0.9 + u * bulge * force * 2;
+          goal[i * 3 + 1] = slot.y + force * 0.4;
+          goal[i * 3 + 2] = slot.z + bulge * force * 1.6;
+        }
+      };
+      const tear = 3;
+      for (const i of pack.slice(-cols))
+        later(tear + (i % cols) * 0.028, () => {
+          sound.type();
+          tumble(i, 20);
+          release(i, 5 + Math.random() * 4, 9 + Math.random() * 6, 6);
+        });
+      const open = tear + cols * 0.028 + 0.12;
+      later(open, () => {
+        script = null;
+        faces.wear([]);
+        sound.boom(0.9);
+        trauma = 0.8;
+        navigator.vibrate?.(30);
+        for (let i = 0; i < count; i++) {
+          sizeTo[i] = weight(i) * 0.7;
+          if (loose[i]) continue;
+          const { u, v } = of(i);
+          tumble(i, 24);
+          release(i, u * 34, 4 + v * 16 + Math.random() * 8, Math.random() * 8);
+        }
+      });
+      const beat = 1.4; // long enough to read one
+      stickers.forEach((_, turn) => {
+        const i = stickers.length - 1 - turn;
+        later(open + turn * beat, () => {
+          haste = 1;
+          cards.deal(i, middle);
+          sound.wave();
+          later(0.35, () => {
+            if (i) sound.note(turn * 2 + 2, 0.3);
+            else sound.chord([0, 2, 4, 5, 7, 9]);
+          });
+        });
+      });
+      later(open + (stickers.length - 1) * beat + 1, onDone);
+      if (calm) settle();
+    },
+
+    /** Through the cards that came in the pack. */
+    flip(way: number) {
+      deck?.turn(way);
+    },
+
     /** The whole year on one card, inside `element`: it slams in, the days fly
      *  back into the graph on it, its lines are stamped and the animal of the
      *  last scene lands on it. Then it is the visitor's, to lean and to spin. */
@@ -2033,6 +2189,8 @@ export function createStage(
       };
       const card = figure ? null : sheet;
       const unlie = card?.lie(width, distance);
+      const hand = deck?.groups.map((group) => group.visible);
+      for (const group of deck?.groups ?? []) group.visible = false;
       const places = figure
         ? figure.map((pose) => pose && behind(pose))
         : card
@@ -2094,6 +2252,9 @@ export function createStage(
         values.set(kept[i]);
       });
       unlie?.();
+      deck?.groups.forEach((group, i) => {
+        group.visible = hand?.[i] ?? false;
+      });
       frame(screen, pixels);
       slots = shape(); // a shape may remember how big it came out
       faces.show(true);
@@ -2106,6 +2267,7 @@ export function createStage(
     destroy() {
       renderer.setAnimationLoop(null);
       sheet?.destroy();
+      deck?.destroy();
       faces.destroy();
       observer.disconnect();
       listening.abort();

@@ -144,6 +144,20 @@ export default {
     en: "about 1\u00a0in\u00a0{of} of my commits",
     pt: "mais ou menos 1\u00a0de\u00a0cada\u00a0{of} commits meus",
   },
+  pack: {
+    title: {
+      en: "My projects\nas animals",
+      pt: "Meus projetos\nviraram bicho",
+    },
+    text: {
+      en: "{repo} turned out to be {pet}.",
+      pt: "O {repo} é {pet}.",
+    },
+    post: {
+      en: "My 2026 GitHub projects as animals: {repo} is {pet}. What are yours?",
+      pt: "Meus projetos de 2026 no GitHub viraram bicho: o {repo} é {pet}. E os teus?",
+    },
+  },
   pet: {
     text: {
       owl: {

@@ -55,9 +55,9 @@ const TOP = 256;
 const FOOT = 1576;
 
 type Face = { weight: number; leading: number; tracking: number };
-const LOUD: Face = { weight: 900, leading: 0.98, tracking: -0.03 };
-const PLAIN: Face = { weight: 500, leading: 1.28, tracking: -0.01 };
-const BOLD: Face = { weight: 700, leading: 1.2, tracking: -0.015 };
+export const LOUD: Face = { weight: 900, leading: 0.98, tracking: -0.03 };
+export const PLAIN: Face = { weight: 500, leading: 1.28, tracking: -0.01 };
+export const BOLD: Face = { weight: 700, leading: 1.2, tracking: -0.015 };
 
 type Pen = CanvasRenderingContext2D;
 type Block = { lines: string[]; size: number; face: Face; height: number };
@@ -87,7 +87,7 @@ const widest = (pen: Pen, lines: string[]) =>
   Math.max(...lines.map((line) => pen.measureText(line).width));
 
 /** The text as big as it goes in this width and this many lines. */
-function set(
+export function set(
   pen: Pen,
   text: string,
   face: Face,
@@ -111,7 +111,7 @@ function set(
   }
 }
 
-function write(pen: Pen, block: Block, x: number, y: number) {
+export function write(pen: Pen, block: Block, x: number, y: number) {
   const { lines, size, face } = block;
   use(pen, face, size);
   const drop = size * (face.leading / 2 + 0.36); // half a capital's height
@@ -299,6 +299,7 @@ export function print(card: Summary) {
     rows: table,
     lines,
     shades,
+    window: WINDOW,
     strip: STRIP,
     stand: STAND,
   };

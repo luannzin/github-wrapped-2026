@@ -11,9 +11,12 @@ const read = (hours: Record<number, number>, shares: number[]): Commits => ({
   of: 100,
   race: shares.map((commits, i) => ({
     repo: `somebody/repo-${i}`,
+    language: null,
     color: "#ffffff",
+    born: null,
     commits,
     months: [commits],
+    habit: { name: "bee", seen: 1 },
   })),
   hours: Array.from({ length: 24 }, (_, hour) => hours[hour] ?? 0),
   peak: null,

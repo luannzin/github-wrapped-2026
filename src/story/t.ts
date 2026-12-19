@@ -317,8 +317,83 @@ export default {
     },
     person: { en: "Send them this.", pt: "Manda isso pra essa pessoa." },
   },
+  // a trading card for each project, with the animal it was
+  pack: {
+    ask: { en: "This pack\nis yours", pt: "Esse pacotinho\né teu" },
+    title: {
+      en: "{count} projects,\n{count} animals",
+      pt: "{count} projetos,\n{count} bichos",
+    },
+    text: {
+      en: "The gold one got more commits than any other.",
+      pt: "A dourada levou mais commits que qualquer outra.",
+    },
+    next: { en: "Next card", pt: "Próxima figurinha" },
+    previous: { en: "Previous card", pt: "Figurinha anterior" },
+    // printed on the card, for whoever sees it: nobody says "you" here
+    line: {
+      ghost: {
+        en: "{commits} commits until {month}. Then silence.",
+        pt: "{commits} commits até {month}. Depois, silêncio.",
+      },
+      cat: {
+        en: "Gone for {count} months. Came back like nothing happened.",
+        pt: "Sumiu por {count} meses e voltou como se nada.",
+      },
+      chick: {
+        en: "Born in {month}, and already at {commits} commits.",
+        pt: "Nasceu em {month} e já tem {commits} commits.",
+      },
+      bear: {
+        en: "Slept until {month}, then woke up to {commits} commits.",
+        pt: "Dormiu até {month} e acordou com {commits} commits.",
+      },
+      mouse: {
+        en: "{commits} commits. The smallest of the bunch.",
+        pt: "{commits} commits. O menorzinho da turma.",
+      },
+      dog: {
+        en: "Got {share} of the year’s commits. Very loyal.",
+        pt: "Ficou com {share} dos commits do ano. Muito fiel.",
+      },
+      owl: {
+        en: "{share} of its commits came after midnight.",
+        pt: "{share} dos commits depois da meia-noite.",
+      },
+      rooster: {
+        en: "{share} of its commits came between 5 and 9 a.m.",
+        pt: "{share} dos commits entre 5 e 9 da manhã.",
+      },
+      rabbit: {
+        en: "{count} commits in {month} alone.",
+        pt: "{count} commits só em {month}.",
+      },
+      rabbitOnce: {
+        en: "{count} commits, all of them in {month}.",
+        pt: "{count} commits, todos em {month}.",
+      },
+      turtle: {
+        en: "There in {seen} of {of} months. Never in a hurry.",
+        pt: "Teve commit em {seen} dos {of} meses. Sem pressa.",
+      },
+      turtleAlways: {
+        en: "{commits} commits, and not one month missed.",
+        pt: "{commits} commits, e não faltou nenhum mês.",
+      },
+      bee: {
+        en: "{commits} commits in {seen} months. No drama.",
+        pt: "{commits} commits em {seen} meses. Sem drama.",
+      },
+      beeOnce: {
+        en: "{commits} commits in a single month. No drama.",
+        pt: "{commits} commits num mês só. Sem drama.",
+      },
+    },
+  },
   pet: {
     ask: { en: "Which animal\nare you?", pt: "Que bicho\ntu é?" },
+    // after the ones their projects are
+    too: { en: "And which\nare you?", pt: "E tu,\nque bicho é?" },
     answer: { en: "You’re {pet}", pt: "Tu é {pet}" },
     // the first word is the article, the rest is the name
     name: {
@@ -330,6 +405,11 @@ export default {
       rabbit: { en: "a rabbit", pt: "um coelho" },
       cat: { en: "a cat", pt: "um gato" },
       turtle: { en: "a turtle", pt: "uma tartaruga" },
+      // only a project can be one of these
+      ghost: { en: "a ghost", pt: "um fantasma" },
+      chick: { en: "a chick", pt: "um pintinho" },
+      bear: { en: "a bear", pt: "um urso" },
+      mouse: { en: "a mouse", pt: "um ratinho" },
     },
     text: {
       owl: {

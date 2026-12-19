@@ -10,6 +10,7 @@ import {
   wordOf,
 } from "@/lib/commits";
 import { failure, github, handleOf, KEEP, spare } from "@/lib/github";
+import { habitsOf } from "@/lib/pack";
 import { biggestDayOf, dateOf, daysSoFar, YEAR } from "@/lib/year";
 
 // The last commit of a branch is slow to find, so it's asked of ten
@@ -26,7 +27,8 @@ const HEADS = `query($login: String!, $from: DateTime!, $to: DateTime!) {
         repository {
           nameWithOwner
           isPrivate
-          primaryLanguage { color }
+          createdAt
+          primaryLanguage { name color }
           defaultBranchRef { target { oid } }
         }
       }
@@ -120,7 +122,8 @@ type ByRepository = {
   repository: {
     nameWithOwner: string;
     isPrivate: boolean;
-    primaryLanguage: { color: string | null } | null;
+    createdAt: string;
+    primaryLanguage: { name: string; color: string | null } | null;
     defaultBranchRef: { target: { oid: string } } | null;
   };
 };
@@ -175,6 +178,10 @@ export async function GET(
     .filter(({ repository }) => !repository.isPrivate)
     .map(({ contributions, repository }) => ({
       repo: repository.nameWithOwner,
+      born: repository.createdAt.startsWith(`${YEAR}-`)
+        ? new Date(repository.createdAt).getUTCMonth()
+        : null,
+      language: repository.primaryLanguage?.name ?? null,
       color: repository.primaryLanguage?.color ?? "#8b949e",
       commits: contributions.totalCount,
       oid: repository.defaultBranchRef?.target.oid,
@@ -244,10 +251,13 @@ export async function GET(
       ),
   );
 
+  const of = year.totalCommitContributions;
+  const race = raceOf(heads, months);
+  const habits = race && habitsOf(race, commits, of);
   const answer: Commits = {
     read: commits.length,
-    of: year.totalCommitContributions,
-    race: raceOf(heads, months),
+    of,
+    race: habits && race.map((racer, i) => ({ ...racer, habit: habits[i] })),
     hours: hoursOf(commits),
     peak,
     night: nightOf(commits),
