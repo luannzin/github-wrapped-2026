@@ -4,7 +4,7 @@ import { ImageResponse } from "next/og";
 import { type Locale, translations } from "@/i18n/generated";
 import type { PetName } from "@/lib/pet";
 import { daysSoFar, YEAR, type Year } from "@/lib/year";
-import { GRASS, INK, LAWN, PAPER } from "@/story/colors";
+import { GRASS, INK, LAWN, PAPER, sink } from "@/story/colors";
 import { type Cell, cellsOf } from "@/story/pets";
 import { columnOf, graph, number, rowOf, type Slot } from "@/story/shapes";
 
@@ -123,12 +123,15 @@ function Animal({ cells }: { cells: Cell[] }) {
       {at.map(({ x, y, color }) => (
         <rect
           key={`${x} ${y}`}
-          x={x + 0.5}
-          y={y + 0.5}
-          width={cell - 1}
-          height={cell - 1}
+          x={x + 1.25}
+          y={y + 1.25}
+          width={cell - 2.5}
+          height={cell - 2.5}
           rx="2.5"
           fill={color}
+          // a white animal on the white paper is still made of squares
+          stroke={sink(color, INK, 0.14)}
+          strokeWidth="1.5"
         />
       ))}
     </svg>
