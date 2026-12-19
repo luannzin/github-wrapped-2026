@@ -71,7 +71,7 @@ export function MuteToggle({
       type="button"
       className="-me-2 grid size-11 cursor-pointer place-items-center rounded-full"
       aria-label={label}
-      whileTap={reduce ? undefined : { scale: 0.88 }}
+      whileTap={{ scale: reduce ? 1 : 0.88 }} // always there: it sets the tabindex
       transition={SPRING_PRESS}
       onClick={onToggle}
     >

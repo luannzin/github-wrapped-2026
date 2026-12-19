@@ -58,13 +58,15 @@ function spotOf(event: MouseEvent) {
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 }
 
-const onButton = (event: { target: EventTarget }) =>
+const onButton = (event: { target: EventTarget | null }) =>
   (event.target as Element).closest("button:enabled") !== null;
 
 export function Story({ locale }: { locale: Locale }) {
   const { story: words, share: mine } = translations[locale];
   const asked = usePathname().slice(1); // the address is the handle
   const [scene, setScene] = useState<Scene>(asked ? "counting" : "door");
+  // The link had a handle in it, so the year on screen can be a friend's
+  const [linked, setLinked] = useState(asked !== "");
   const [handle, setHandle] = useState(asked);
   const [count] = useState(() => daysSoFar()); // squares, even past midnight
   const [attempt, setAttempt] = useState(0);
@@ -227,6 +229,19 @@ export function Story({ locale }: { locale: Locale }) {
     else show();
   });
 
+  // A tap makes the scene hurry, and so does a key that has no button to press
+  const running = scene === "race" || (scene === "fact" && !landed);
+  const hurry = () => stage.current?.pace(4);
+  useEffect(() => {
+    if (!running) return;
+    const press = (event: KeyboardEvent) => {
+      if ([" ", "Enter", "ArrowRight"].includes(event.key) && !onButton(event))
+        stage.current?.pace(4);
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [running]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` asks again
   useEffect(() => {
     if (squares === "coming") return;
@@ -312,7 +327,7 @@ export function Story({ locale }: { locale: Locale }) {
     closing.current = next === facts?.pet || next === facts?.finale;
     if (next === "languages") {
       flood(NIGHT, from.x, from.y);
-      stage.current?.collapse(from.x, from.y, NIGHT);
+      stage.current?.collapse(from.x, from.y, NIGHT, 0.7); // below the question
       setTold(at);
       return setScene("guess");
     }
@@ -323,7 +338,10 @@ export function Story({ locale }: { locale: Locale }) {
       setTold(at);
       setScene("fact");
     });
-    const done = () => setLanded(true);
+    const done = () => {
+      stage.current?.pace(1);
+      setLanded(true);
+    };
     if (!stage.current) return done();
     const counter = slot.current?.querySelector<HTMLElement>("[data-counter]");
     next.play(stage.current, {
@@ -413,7 +431,9 @@ export function Story({ locale }: { locale: Locale }) {
         };
       case "counting":
         return {
-          title: words.counting.title,
+          title: linked
+            ? words.counting.theirs({ handle })
+            : words.counting.title,
           text: late ? words.counting.slow : undefined,
         };
       case "missing":
@@ -427,7 +447,9 @@ export function Story({ locale }: { locale: Locale }) {
         const green = String(year?.days.filter(Boolean).length);
         const days = String(year?.days.length);
         return {
-          title: words.graph.title,
+          title: linked
+            ? words.graph.theirs({ handle: year?.login ?? handle })
+            : words.graph.title,
           text: year?.total
             ? words.graph.text({ green, days })
             : words.graph.none({ days }),
@@ -452,20 +474,24 @@ export function Story({ locale }: { locale: Locale }) {
         return { title: words.guess.title, text: words.guess.text };
       case "race":
         return { title: words.guess.race({ guess: runners[guess].name }) };
-      case "winner":
+      case "winner": {
+        const { name, share } = runners[guess];
+        const { right, close, wrong, far } = words.winner;
+        const near = share / winner.share;
         return {
           title: winner.name,
           text:
             runners[guess] === winner
-              ? words.winner.right({
+              ? right({
                   second: languages[1].name,
                   share: percent(languages[1].share),
                 })
-              : words.winner.wrong({
-                  guess: runners[guess].name,
-                  share: percent(runners[guess].share),
+              : (near > 0.75 ? close : near < 0.3 ? far : wrong)({
+                  guess: name,
+                  share: percent(share),
                 }),
         };
+      }
     }
   }
   const said = voice();
@@ -510,7 +536,11 @@ export function Story({ locale }: { locale: Locale }) {
   const post = postable();
   const last = told === chapters.length - 1;
 
-  const again = () => go("");
+  function again() {
+    if (linked) setHandle(""); // a friend's: the door waits for their own
+    setLinked(false);
+    go("");
+  }
   const next: Partial<
     Record<Scene, { label: string; run?: (event: MouseEvent) => void }>
   > = {
@@ -522,7 +552,7 @@ export function Story({ locale }: { locale: Locale }) {
     graph: { label: words.graph.go }, // a tap anywhere on the scene does it
   };
   const onward = {
-    label: last ? words.again : words.go,
+    label: !last ? words.go : linked ? words.mine : words.again,
     run: (event: MouseEvent) => visit(told + 1, event),
   };
   if (scene === "winner" || landed)
@@ -666,12 +696,13 @@ export function Story({ locale }: { locale: Locale }) {
                 ? "items-center"
                 : "short:grid short:grid-cols-2 short:grid-rows-[1fr_auto] short:gap-x-8"
             }`}
-            onClick={scene === "graph" ? knock : undefined}
+            onClick={scene === "graph" ? knock : running ? hurry : undefined}
           >
             <section
               aria-live="polite"
-              // the number's own words come below it
-              className={`w-full short:col-start-1 short:row-start-1 short:mt-0 short:self-center ${
+              // The number's own words come below it. All of them stand in front of
+              // the squares and their shadows, but for the rain on the door.
+              className={`w-full ${scene === "door" ? "" : "relative z-20"} short:col-start-1 short:row-start-1 short:mt-0 short:self-center ${
                 below
                   ? "order-1 mb-6 min-h-40 short:mb-0 short:min-h-0"
                   : "mt-[3vh] min-h-32"
@@ -735,7 +766,7 @@ export function Story({ locale }: { locale: Locale }) {
                     }}
                     // back for another one: the old handle waits to be typed over
                     // biome-ignore lint/a11y/noAutofocus: they just asked to type
-                    autoFocus={handle !== ""}
+                    autoFocus={handle !== "" || grounds.length > 1}
                     onFocus={(event) => event.target.select()}
                     required
                     autoCapitalize="none"
@@ -774,7 +805,8 @@ export function Story({ locale }: { locale: Locale }) {
                   ))}
                 {scene === "winner" && (
                   <p
-                    className="land relative z-20 m-auto max-w-64 text-balance font-bold text-(--ground) text-xl leading-tight"
+                    // written on the white squares, when there are any
+                    className={`land relative z-20 m-auto max-w-64 text-balance font-bold text-xl leading-tight ${squares === "none" ? "" : "text-(--ground)"}`}
                     style={{ "--late": "750ms" } as CSSProperties}
                   >
                     <span className="block font-black text-[min(9rem,35cqi,45cqb)] leading-none tracking-tight">

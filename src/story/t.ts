@@ -21,6 +21,11 @@ export default {
   },
   counting: {
     title: { en: "Gathering\nyour year", pt: "Juntando\nteu ano" },
+    // the link was opened with a handle in it: this can be a friend's year
+    theirs: {
+      en: "Gathering\n@{handle}’s year",
+      pt: "Juntando o ano\nde @{handle}",
+    },
     slow: {
       en: "GitHub can take about 10 seconds.",
       pt: "O GitHub pode levar uns 10 segundos.",
@@ -48,6 +53,10 @@ export default {
   },
   graph: {
     title: { en: "This is\nyour 2026", pt: "Esse é\no teu 2026" },
+    theirs: {
+      en: "This is\n@{handle}’s 2026",
+      pt: "Esse é o 2026\nde @{handle}",
+    },
     text: {
       en: "Green on {green} of {days} days.",
       pt: "Verde em {green} dos {days} dias.",
@@ -172,11 +181,16 @@ export default {
       pt: "Quantos anos\ntem teu código?",
     },
     title: {
-      en: "years old,\nyour code",
-      pt: "anos tem\no teu código",
+      en: "is how old\nyour code is",
+      pt: "anos\nnas costas",
     },
-    adult: { en: "Old enough to vote.", pt: "Já pode dirigir." },
     minor: { en: "Too young to vote.", pt: "Ainda não pode dirigir." },
+    adult: { en: "Old enough to vote.", pt: "Já pode dirigir." },
+    grown: {
+      en: "Old enough to rent a car.",
+      pt: "Já era pra ter saído de casa.",
+    },
+    sore: { en: "Its back already hurts.", pt: "A coluna já reclama." },
     old: { en: "Older than the web.", pt: "Mais velho que a web." },
     many: {
       en: "It’s the average of your languages: {oldest} is from {born}, {newest} from {last}.",
@@ -192,8 +206,8 @@ export default {
   about: { en: "About {share}", pt: "Uns {share}" },
   projects: {
     ask: {
-      en: "Which project\ntook your year?",
-      pt: "Que projeto\nlevou teu ano?",
+      en: "{count} projects,\none winner",
+      pt: "{count} projetos,\num ganha",
     },
     passed: {
       en: "{commits} commits. {before} was winning until {month}.",
@@ -206,6 +220,7 @@ export default {
   },
   night: {
     ask: { en: "How late\ndid you go?", pt: "Até que horas\ntu já foi?" },
+    bed: { en: "Go to bed,\nplease", pt: "Vai dormir,\ncriatura" }, // past midnight
     evening: { en: "p.m. on\n{day}", pt: "da noite de\n{day}" },
     small: { en: "a.m. on\n{day}", pt: "da madrugada\nde {day}" },
     morning: { en: "a.m. on\n{day}", pt: "da manhã de\n{day}" },
@@ -219,29 +234,60 @@ export default {
     },
   },
   word: {
-    ask: {
-      en: "Which word did\nyou type most?",
-      pt: "Que palavra tu\nmais escreveu?",
-    },
+    ask: { en: "You repeat\nyourself", pt: "Tu te repete,\nsabia?" },
     title: { en: "in {count}\ncommits", pt: "em {count}\ncommits" },
-    fix: { en: "At least you fix it.", pt: "Pelo menos tu conserta." },
-    tied: { en: "“{word}” tied with it.", pt: "Empatou com “{word}”." },
-    next: {
-      en: "“{second}” and “{third}” came next.",
-      pt: "Depois vieram “{second}” e “{third}”.",
+    often: {
+      en: "in 1 of every {of}\ncommits I read",
+      pt: "em 1 de cada {of}\ncommits que eu li",
+    },
+    // what there is to say about the word: facts.tsx knows which one it is
+    quip: {
+      any: {
+        en: "Bet you never noticed.",
+        pt: "Aposto que tu nem percebeu.",
+      },
+      fix: { en: "At least you fix it.", pt: "Pelo menos tu conserta." },
+      better: {
+        en: "Never good enough for you, is it?",
+        pt: "Pra ti nunca tá bom, né?",
+      },
+      refactor: { en: "It worked before, too.", pt: "Antes já funcionava." },
+      test: {
+        en: "So somebody does write them.",
+        pt: "Então alguém escreve mesmo.",
+      },
+      remove: {
+        en: "Somebody has to take out the trash.",
+        pt: "Alguém tem que tirar o lixo.",
+      },
+      start: {
+        en: "Starting is the fun part.",
+        pt: "Começar é a parte boa.",
+      },
+      docs: {
+        en: "Somebody will read it. Maybe.",
+        pt: "Alguém vai ler. Talvez.",
+      },
+      bug: { en: "They know you by name.", pt: "Eles já te conhecem." },
+      wip: { en: "You’ll finish one day.", pt: "Um dia tu termina." },
     },
   },
   feat: {
-    ask: { en: "And who was\nwith you?", pt: "E quem tava\ncontigo?" },
+    ask: { en: "You had\ncompany", pt: "Tinha alguém\ncontigo" },
     title: { en: "feat.\n{name}", pt: "feat.\n{name}" },
+    signed: {
+      en: "Signed {count} commits with you.",
+      pt: "Assinou {count} commits contigo.",
+    },
+    often: {
+      en: "Signed 1 of every {of} commits I read.",
+      pt: "Assinou 1 de cada {of} commits que eu li.",
+    },
     ai: {
-      en: "Signed {count} commits with you. It really likes signing.",
-      pt: "Assinou {count} commits contigo. Fez questão de botar o nome.",
+      en: "Made sure you’d know.",
+      pt: "Fez questão de botar o nome.",
     },
-    person: {
-      en: "Signed {count} commits with you this year.",
-      pt: "Assinou {count} commits contigo esse ano.",
-    },
+    person: { en: "Send them this.", pt: "Manda isso pra essa pessoa." },
   },
   pet: {
     ask: { en: "Which animal\nare you?", pt: "Que bicho\ntu é?" },
@@ -259,12 +305,12 @@ export default {
     },
     text: {
       owl: {
-        en: "{share} of your public commits came after midnight.",
-        pt: "{share} dos teus commits públicos saíram depois da meia-noite.",
+        en: "Who needs sleep? {share} of your public commits came after midnight.",
+        pt: "Dormir pra quê? {share} dos teus commits públicos saíram depois da meia-noite.",
       },
       rooster: {
-        en: "{share} of your public commits came between 5 and 9 in the morning.",
-        pt: "{share} dos teus commits públicos saíram entre 5 e 9 da manhã.",
+        en: "Commit first, coffee later. {share} of your public commits came between 5 and 9 in the morning.",
+        pt: "Commit primeiro, café depois. {share} dos teus commits públicos saíram entre 5 e 9 da manhã.",
       },
       dog: {
         en: "You picked one and stayed: {share} of your commits went to {repo}.",
@@ -290,10 +336,6 @@ export default {
         en: "Slow and steady: you were there in {seen} of {of} months.",
         pt: "Devagar e sempre: tu tava lá em {seen} dos {of} meses.",
       },
-    },
-    scarf: {
-      en: "The scarf is in {language}’s color.",
-      pt: "O cachecol é da cor de {language}.",
     },
   },
   card: {
@@ -329,12 +371,21 @@ export default {
       en: "You called it. {second} came second, with {share}.",
       pt: "Tu acertou. Em segundo veio {second}, com {share}.",
     },
+    close: {
+      en: "So close: {guess} got {share}.",
+      pt: "Foi por pouco: {guess} ficou com {share}.",
+    },
     wrong: {
       en: "You guessed {guess}, which got {share}.",
       pt: "Tu chutou {guess}, que ficou com {share}.",
     },
+    far: {
+      en: "Not even close: {guess} got {share}.",
+      pt: "Nem perto: {guess} ficou com {share}.",
+    },
   },
   again: { en: "Try another @", pt: "Ver outro @" },
+  mine: { en: "Do mine", pt: "Fazer o meu" }, // they came to see a friend's
   bar: {
     back: { en: "Back one screen", pt: "Voltar uma tela" },
     step: { en: "Screen {at} of {of}", pt: "Tela {at} de {of}" },

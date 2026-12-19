@@ -85,6 +85,19 @@ function breakName(name: string) {
 
 const nameOf = (repo: string) => repo.slice(repo.indexOf("/") + 1);
 
+/** The words there is a joke for, as the squares spell them. */
+const QUIPS = {
+  fix: /^(HOT)?FIX(ED|ES|ING)?$|^(CORRIG|CORRECAO|CONSERT|ARRUM|AJUST)/,
+  better: /^(IMPROV|ENHANC|POLISH|BETTER$|MELHOR|APRIMOR)/,
+  refactor: /^(REFACT|REFATOR)/,
+  test: /^TEST/,
+  remove: /^(REMOV|DELET|CLEAN|LIMP|DROP)/,
+  start: /^(INIT|INICI|FIRST$)/,
+  docs: /^(DOCS?|README)$/,
+  bug: /^(BUGS?|ERRORS?|ERROS?)$/,
+  wip: /^WIP$/,
+};
+
 /** A name on the page, once the last scene has left it. The one that wins lights
  *  up. */
 const badge =
@@ -121,6 +134,11 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
   const partial = commits !== null && commits.read < commits.of;
   const atLeast = (count: number) =>
     partial ? words.least({ count: write(count) }) : write(count);
+  // so how often says it better: once in how many. Null when it's nearly always
+  const onceIn = (count: number) => {
+    const of = partial ? Math.round(commits.read / count) : 0;
+    return of > 1 ? String(of) : null;
+  };
 
   function biggest(): Fact | null {
     const found = biggestDayOf(year.days);
@@ -214,22 +232,23 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
         ? { title: told.stands, text: told.since(values) }
         : { title: told.fell, text: told.from(values) },
       row: [days, labels.streak],
-      after: alive ? undefined : 2.4, // it has yet to fall
+      after: alive ? undefined : 1.2, // what fell is still rolling
       card: {
         title: mine.streak.title(values),
         text: alive ? mine.streak.textAlive(values) : mine.streak.text(values),
         figure: { kind: "tower", first, length, stands: alive },
         post: alive ? mine.streak.postAlive(values) : mine.streak.post(values),
       },
-      page: () => (
-        // the number stands high: the tower falls to its side of the floor
+      page: (landed) => (
+        // the number stands high: the tower falls to its side of the floor, and
+        // then the middle is free
         <div
           aria-hidden
           className="m-auto flex size-full max-w-2xl items-start"
         >
           <div
             data-counter
-            className="min-w-0 flex-1 pt-[6cqb] font-black leading-none tracking-tighter"
+            className={`min-w-0 flex-1 pt-[6cqb] font-black leading-none tracking-tighter transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${landed && !alive ? "translate-x-[28.125%]" : ""}`}
           >
             <p
               style={{
@@ -321,6 +340,16 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       last: String(newest.born),
     };
     const why = languages.length > 1 ? told.many(values) : told.one(values);
+    const joke =
+      age < 18
+        ? told.minor
+        : age < 25
+          ? told.adult
+          : age < 30
+            ? told.grown
+            : age < 38 // the web was proposed in March 1989
+              ? told.sore
+              : told.old;
     return {
       id: "age",
       ground: PAPER,
@@ -329,8 +358,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       answer: {
         small: true,
         title: told.title,
-        // the web was proposed in March 1989
-        text: `${age < 18 ? told.minor : age > 37 ? told.old : told.adult} ${why}`,
+        text: `${joke} ${why}`,
       },
       row: [String(age), labels.age],
       card: {
@@ -385,7 +413,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     return {
       id: "projects",
       ground: STAR,
-      ask: { title: told.ask },
+      ask: { title: told.ask({ count: String(race.length) }) },
       answer: {
         title: breakName(values.repo),
         text: before
@@ -407,8 +435,15 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       page: (landed) => (
         <div
           aria-hidden
-          className="relative m-auto flex size-full max-w-3xl flex-col justify-center gap-3 text-start"
+          className="relative m-auto flex size-full max-w-3xl flex-col justify-center gap-3 text-start [@container_(max-height:20rem)]:gap-1"
         >
+          <div
+            data-counter
+            // a low box has no room for a line of its own
+            className={`self-end font-black text-[min(14cqb,3.5rem)] leading-none tracking-tight transition-opacity duration-300 [@container_(max-height:20rem)]:absolute [@container_(max-height:20rem)]:top-0 [@container_(max-height:20rem)]:text-2xl ${landed ? "opacity-0" : ""}`}
+          >
+            <p className="min-h-[1em]" />
+          </div>
           {racers.map((racer) => (
             <div
               key={racer.repo}
@@ -433,12 +468,6 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
               <div data-lane className="min-h-0 w-full flex-1" />
             </div>
           ))}
-          <div
-            data-counter
-            className="absolute end-0 bottom-0 font-black text-[color-mix(in_oklab,var(--ink)_18%,var(--ground))] text-[min(45cqb,38cqi)] leading-none tracking-tighter"
-          >
-            <p />
-          </div>
         </div>
       ),
       play: (stage, { lanes, count, done }) =>
@@ -475,10 +504,8 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       clock(tick < 8 ? Math.round((awake * tick) / 40) * 5 : awake),
     );
     const when = { day: someWeekday(day) };
-    const said =
-      message && message.length > 64
-        ? `${message.slice(0, 60).trimEnd()}…`
-        : message;
+    // a short one is funny at that hour, a long one is only long
+    const said = message && message.length <= 40 ? message : null;
     const values = { repo: nameOf(repo), message: said ?? "" };
     const title =
       awake < 2 * 60
@@ -489,14 +516,20 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     return {
       id: "night",
       ground: NIGHT,
-      ask: { title: told.ask },
+      ask: { title: awake < 2 * 60 ? told.ask : told.bed },
       figure: ticks[8],
       answer: {
         small: true,
         title,
         text: said ? told.said(values) : told.where(values),
       },
-      row: [ticks[8], labels.night],
+      row: [
+        // beside the other numbers, "5:22" alone could be anything
+        locale === "en"
+          ? `${ticks[8]} ${hour < 12 ? "a.m." : "p.m."}`
+          : ticks[8],
+        labels.night,
+      ],
       card: {
         under: true,
         title,
@@ -514,9 +547,11 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
 
   function word(): Fact | null {
     if (!commits?.word) return null;
-    const { word: said, letters, count, next } = commits.word;
+    const { word: said, letters, count } = commits.word;
     const told = words.word;
-    const [second, third] = next;
+    const of = onceIn(count);
+    const quips = Object.keys(QUIPS) as (keyof typeof QUIPS)[];
+    const quip = quips.find((name) => QUIPS[name].test(letters)) ?? "any";
     return {
       id: "word",
       ground: DELETED,
@@ -524,13 +559,8 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       figure: said,
       answer: {
         small: true,
-        title: told.title({ count: atLeast(count) }),
-        text:
-          letters === "FIX"
-            ? told.fix
-            : second?.count === count
-              ? told.tied({ word: second.word })
-              : third && told.next({ second: second.word, third: third.word }),
+        title: of ? told.often({ of }) : told.title({ count: atLeast(count) }),
+        text: told.quip[quip],
       },
       row: [said, labels.word],
       card: {
@@ -545,8 +575,9 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
 
   function feat(): Fact | null {
     if (!commits?.feat) return null;
-    const { name, ai, commits: signed, of } = commits.feat;
+    const { name, ai, commits: signed, of: read } = commits.feat;
     const told = words.feat;
+    const of = onceIn(signed);
     const [first] = name.split(" ");
     const values = { name: first, count: atLeast(signed) };
     return {
@@ -555,7 +586,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       ask: { title: told.ask },
       answer: {
         title: told.title(values),
-        text: ai ? told.ai(values) : told.person(values),
+        text: `${of ? told.often({ of }) : told.signed(values)} ${ai ? told.ai : told.person}`,
       },
       row: [first, labels.feat],
       card: {
@@ -581,7 +612,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       play: (stage, { from, lanes, done }) =>
         stage.duet(
           lanes,
-          Math.min(0.92, Math.max(0.5, Math.sqrt(signed / of) * 1.35)),
+          Math.min(0.92, Math.max(0.5, Math.sqrt(signed / read) * 1.35)),
           name === "Claude" ? "#d97757" : SPONSOR,
           from,
           LINK,
@@ -617,7 +648,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       ask: { title: told.ask },
       answer: {
         title: inTwo(told.answer({ pet: name })),
-        text: top ? `${why} ${told.scarf({ language: top.name })}` : why,
+        text: why,
       },
       row: [capital(name.slice(name.indexOf(" ") + 1)), labels.pet],
       card: {

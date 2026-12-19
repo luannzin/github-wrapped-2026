@@ -142,6 +142,7 @@ export function createStage(
   let height = 1;
   let distance = 1; // from the camera to the middle of the tray
   let time = 0;
+  let haste = 1; // a tap makes a scene hurry
   let frozen = 0;
   let trauma = 0;
   let tasks: { at: number; run: () => void }[] = [];
@@ -302,9 +303,9 @@ export function createStage(
   };
 
   /** Everyone to the floor first, so that what comes next grows out of the pile. */
-  function scatter() {
+  function scatter(size = 0.62) {
     for (let i = 0; i < count; i++) {
-      sizeTo[i] = 0.62;
+      sizeTo[i] = size;
       tumble(i, 12);
       if (!calm) release(i, (Math.random() - 0.5) * 8, 4 + Math.random() * 6);
     }
@@ -320,18 +321,10 @@ export function createStage(
     });
   }
 
-  /** One group jumps and the others fade into the ground. */
-  function single(groups: number[][], winner: number, ground: string) {
-    const faded = sink(shadesOn(ground)[4], ground, 0.6);
-    groups.forEach((group, g) => {
-      for (const i of group) {
-        if (loose[i]) continue;
-        if (g !== winner) paint(i, faded);
-        else if (!calm) velocity[i * 3 + 2] += 16;
-      }
-    });
-    trauma = 0.5;
-    sound.chord([0, 2, 4, 7]);
+  /** The ones that stand in a group jump towards the visitor. */
+  function jump(group: number[], force: number) {
+    if (calm) return;
+    for (const i of group) if (!loose[i]) velocity[i * 3 + 2] += force;
   }
 
   /** The graph lies flat on the page: on the back wall, drawn to look as big
@@ -361,6 +354,7 @@ export function createStage(
     } else sheet?.leave();
     shape = () => [];
     slots = [];
+    haste = 1;
     sound.charge(null);
     physics.obstacle(null);
   }
@@ -608,9 +602,10 @@ export function createStage(
     if (frozen > 0) frozen -= real;
     else {
       // a late frame is made of small steps, so the springs never blow up
-      const steps = Math.ceil(real * 40);
-      for (let step = 0; step < steps; step++) advance(real / steps);
-      write(real);
+      const passed = real * haste;
+      const steps = Math.ceil(passed * 40);
+      for (let step = 0; step < steps; step++) advance(passed / steps);
+      write(passed);
     }
     look(real);
     renderer.render(scene, camera);
@@ -790,14 +785,20 @@ export function createStage(
       later(start + weeks * 0.042 + 0.25, onDone);
     },
 
-    /** What was standing lets go, from the point that was hit outwards. */
-    collapse(x: number, y: number, ground = PAPER, sizeOf = weight) {
+    /** How many times faster than life the scene goes, until the next one. */
+    pace(times: number) {
+      haste = times;
+    },
+
+    /** What was standing lets go, from the point that was hit outwards. With a
+     *  small `scale` the pile it makes is a low one. */
+    collapse(x: number, y: number, ground = PAPER, scale = 1) {
       begin();
       dress(ground);
       if (calm) {
         // straight to the pile it would have made
         for (let i = 0; i < count; i++) {
-          place(i, above(sizeOf(i)));
+          place(i, above(weight(i) * scale));
           tumble(i, 8);
           release(i);
         }
@@ -825,7 +826,7 @@ export function createStage(
         });
         // each day takes its weight in the air, once there is room around it
         later(far * 0.035 + 0.35 + Math.random() * 0.25, () => {
-          sizeTo[i] = sizeOf(i);
+          sizeTo[i] = weight(i) * scale;
         });
       }
     },
@@ -1014,7 +1015,12 @@ export function createStage(
         at += 0.26 + place * 0.07; // the last ones take longer to give in
       });
       later(at + 0.2, () => {
-        single(groups, best, ground);
+        const faded = sink(PAPER, ground, 0.6);
+        jump(groups[best], 16);
+        for (const i of groups.toSpliced(best, 1).flat())
+          if (!loose[i]) paint(i, faded);
+        trauma = 0.5;
+        sound.chord([0, 2, 4, 7]);
         onDone();
       });
       if (calm) settle();
@@ -1043,27 +1049,68 @@ export function createStage(
       const parts = deal(totals, count);
       const groups = split(parts);
       build(() => bars(parts, lanesOf(elements, true)).flat());
-      scatter();
-      const start = 0.9;
-      const month = 0.46;
+      scatter(0.45); // a low pile: the bars start in front of it
+      // who is in front at the end of each month; a tie is the winner's
+      const winner = totals.indexOf(Math.max(...totals));
+      const leaders = soFar[0].map((_, m) => {
+        const now = soFar.map((sums) => sums[m]);
+        const most = Math.max(...now);
+        return now[winner] === most ? winner : now.indexOf(most);
+      });
+      // Nobody watches empty months: it starts on the first one with a commit. The
+      // last change of leader takes twice as long.
+      const first = soFar[0].findIndex((_, m) => soFar.some((sums) => sums[m]));
+      const turn = leaders.findLastIndex((who) => who !== winner) + 1;
+      const beats = leaders.map((_, m): number =>
+        m < first ? 0 : m === turn ? 2 : 1,
+      );
+      const month = Math.min(0.7, 4 / beats.reduce((a, b) => a + b));
+      let end = 0.8;
+      const starts = beats.map((beat) => {
+        end += beat * month;
+        return end - beat * month;
+      });
       groups.forEach((group, g) => {
         group.forEach((i, place) => {
           const needed = ((place + 1) / group.length) * totals[g];
-          const when = soFar[g].findIndex((sum) => sum >= needed - 1e-6);
-          later(start + (when + Math.random() * 0.8) * month, () =>
-            hold(i, 200, 0.72, place % 9 ? -1 : Math.floor(when * 1.1)),
+          const m = soFar[g].findIndex((sum) => sum >= needed - 1e-6);
+          const into = Math.random() * 0.8 * beats[m] * month;
+          later(starts[m] + into, () =>
+            hold(i, 200, 0.72, place % 9 ? -1 : Math.floor(m * 1.1)),
           );
         });
       });
-      const last = racers[0].length;
-      for (let m = 0; m < last; m++)
-        later(start + m * month, () => {
-          const now = soFar.map((sums) => sums[m]);
-          onMonth(m, now.indexOf(Math.max(...now, 1)));
+      // whoever is in front wears the ink of the page
+      const light = shadesOn(ground, PAPER);
+      const dark = shadesOn(ground, INK);
+      const lead = (front: number) => {
+        groups.forEach((group, g) => {
+          for (const i of group)
+            paint(i, (g === front ? dark : light)[levels[i]]);
+        });
+      };
+      lead(-1);
+      leaders.forEach((front, m) => {
+        if (m < first) return;
+        const before = m > first ? leaders[m - 1] : -1;
+        later(starts[m], () => {
+          onMonth(m, before);
           sound.knock(1, 0.35, 0);
         });
-      later(start + last * month + 0.5, () => {
-        single(groups, totals.indexOf(Math.max(...totals)), ground);
+        if (front === before) return;
+        later(starts[m] + beats[m] * month * 0.6, () => {
+          onMonth(m, front);
+          lead(front);
+          if (before < 0) return;
+          sound.boom(0.4, 1.4);
+          trauma = Math.max(trauma, 0.4);
+          jump(groups[front], 12);
+        });
+      });
+      later(end + 0.5, () => {
+        trauma = 0.5;
+        sound.chord([0, 2, 4, 7]);
+        jump(groups[winner], 16);
         onDone();
       });
       if (calm) settle();
@@ -1127,27 +1174,41 @@ export function createStage(
       });
     },
 
-    /** A word is stamped on the page, letter by letter. */
+    /** A word is stamped on the page, first letter by letter and then whole, again
+     *  and again. */
     stamp(letters: string, ground: string, onDone: () => void) {
       begin();
       dress(ground);
-      build(() => word(letters, count, boxOf(home)));
+      build(() => word(letters, count, boxOf(home)).slots);
       scatter();
-      const beat = Math.min(0.3, 2.4 / letters.length);
-      for (let i = 0; i < count; i++)
+      const { times } = word(letters, count, boxOf(home));
+      const beat = Math.min(0.28, 1.6 / letters.length);
+      const once = 0.9 + letters.length * beat;
+      /** Faster every time. */
+      const when = (time: number) => once + (time - 1) ** 0.75 * 0.42;
+      for (let i = 0; i < count; i++) {
+        const read = (i / count) * times;
         later(
-          0.9 +
-            Math.floor((i / count) * letters.length) * beat +
+          (read < 1
+            ? 0.9 + Math.floor(read * letters.length) * beat
+            : when(Math.floor(read))) +
             Math.random() * 0.08,
           () => hold(i, 240, 0.62),
         );
+      }
       for (let letter = 0; letter < letters.length; letter++)
         later(0.98 + letter * beat, () => {
           sound.boom(0.35, 1.5 + (letter % 2) * 0.15);
           sound.note(letter, 0.2);
           trauma = Math.max(trauma, 0.35);
         });
-      later(1.3 + letters.length * beat, () => {
+      for (let time = 1; time < times; time++)
+        later(when(time) + 0.1, () => {
+          sound.boom(0.6, 1.3 + time * 0.08);
+          sound.note(letters.length + time, 0.24);
+          trauma = Math.max(trauma, 0.55);
+        });
+      later(when(times) + 0.1, () => {
         sound.chord([0, 2, 4, 7]);
         trauma = 0.5;
         if (!calm)
@@ -1170,7 +1231,7 @@ export function createStage(
       onDone: () => void,
     ) {
       // the others shrink to a low dance floor
-      this.collapse(from.x, from.y, ground, () => 0.5);
+      this.collapse(from.x, from.y, ground, 0.6);
       const [you, them, ...eyes] = [0, 1, 2, 3, 4, 5];
       paint(you, PAPER);
       paint(them, PAPER);
@@ -1238,7 +1299,8 @@ export function createStage(
           sound.note([0, 4, 2, 5][hops % 4], 0.14, hops % 2 ? 0.4 : -0.4);
           this.hop();
         }
-        // solid all the way up: nobody lands on the dancers
+        // solid all the way up, once the others are down: nobody sits on them
+        if (now < awake - 0.4) return;
         const [a, b] = pair.map((i) => i * 3);
         physics.obstacle({
           x: (position[a] + position[b]) / 2,
@@ -1364,21 +1426,29 @@ export function createStage(
           goal[i * 3] = slot.x + lean * ((slot.y - y) / h + 0.5) ** 2;
         }
       };
-      later(end, () => {
-        if (stands) sound.chord([0, 2, 4, 5, 7]);
-        onDone();
-      });
-      if (!stands)
+      if (stands)
+        later(end, () => {
+          sound.chord([0, 2, 4, 5, 7]);
+          onDone();
+        });
+      else {
         later(end + 0.5, () => {
           script = null;
-          sound.boom(0.8);
-          trauma = 0.6;
           for (const i of streak) {
             sizeTo[i] = weight(i) * 0.75;
             tumble(i, 14);
             release(i, heightOf(i) ** 2 * -15, 1);
           }
         });
+        // nobody says it fell before it hits the floor
+        later(end + 1.05, () => {
+          sound.boom(1);
+          trauma = 0.9;
+          navigator.vibrate?.(40);
+          this.hop();
+          onDone();
+        });
+      }
       if (calm) settle();
     },
 

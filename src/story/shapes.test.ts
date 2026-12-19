@@ -55,7 +55,7 @@ test("every word fits its box, whole, be the box tall or wide", () => {
   const boxes = [box, { x: 0, y: 0, w: 9, h: 14 }, { x: 0, y: 0, w: 30, h: 9 }];
   for (const text of ["UI", "FIX", "ENHANCE", "ABCDEFGHIJ", "KLMNOPQRST", "WM"])
     for (const shape of boxes) {
-      const slots = word(text, 353, shape);
+      const { slots } = word(text, 353, shape);
       inside(slots, shape);
       // every cell has a square at the front, so no letter has holes
       const spots = slots.map((s) => `${s.x},${s.y}`);
@@ -65,16 +65,23 @@ test("every word fits its box, whole, be the box tall or wide", () => {
     }
 });
 
-test("a word stays on one line until it would be tiny", () => {
+test("a word is said again and again, each time with as many squares", () => {
   const phone: Box = { x: 0, y: 0, w: 342, h: 500 };
-  const gapOf = (text: string) => {
-    const rows = [...new Set(word(text, 353, phone).map((s) => s.y))].sort(
-      (a, b) => a - b,
-    );
-    return Math.max(...rows.slice(1).map((y, i) => y - rows[i])) / rows.length;
+  // the squares don't reach for three long ones
+  for (const [text, least] of Object.entries({ UI: 3, FIX: 3, ENHANCE: 2 })) {
+    const { slots, times } = word(text, 353, phone);
+    expect(times).toBeGreaterThanOrEqual(least);
+    // the second time starts beside the first one, or a line down
+    const second = slots[Math.ceil(353 / times)];
+    expect(second.x > slots[0].x || second.y < slots[0].y).toBe(true);
+  }
+  // a long one climbs a tall box, and lies down in a wide one
+  const tall = (shape: Box) => {
+    const ys = word("ENHANCE", 353, shape).slots.map(({ y }) => y);
+    return Math.max(...ys) - Math.min(...ys);
   };
-  // two lines leave a gap of four rows between them
-  expect(gapOf("ENHANCE")).toBeLessThan(gapOf("ABCDEFGHIJ"));
+  expect(tall(phone)).toBeGreaterThan(phone.h * 0.9);
+  expect(tall({ ...phone, w: 900 })).toBeLessThan(phone.h * 0.9);
 });
 
 test("the winner's block fits its box whatever its size", () => {
