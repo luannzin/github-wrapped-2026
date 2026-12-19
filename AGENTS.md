@@ -32,7 +32,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## Ownership
 
 - `src/lib/year.ts`: the `Year` and the facts read from it, pure, shared by server and client. `HANDLE` is the one check of a handle
-- `src/app/api/year/[handle]/route.ts`: the only code that talks to GitHub and the only reader of `GITHUB_TOKEN`
+- `src/lib/commits.ts`: the facts read from the commits themselves, pure. `sayable` decides what somebody else wrote can go on a screen
+- `src/lib/github.ts`: the only code that talks to GitHub and the only reader of `GITHUB_TOKEN`
+- `src/app/api/year/[handle]/route.ts`: the `Year`, in one query. `src/app/api/commits/[handle]/route.ts`: the `Commits`, asked for while the first screens play. No email leaves either
 - `src/app/page.tsx`, `src/app/[handle]/page.tsx`: both render `Story`; the address is the handle
 - `src/story/story.tsx`: the scenes, their words and buttons. `words.tsx` is the one big voice
 - `src/story/stage.ts`: the squares and the scenes they play. `physics.ts` (Rapier) moves the loose ones, `shapes.ts` (pure) says where the held ones go, `sound.ts` makes every sound

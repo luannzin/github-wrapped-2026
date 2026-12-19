@@ -62,19 +62,26 @@ A story with nothing true to say is skipped: no languages, no guess; no co-autho
 
 ## 4. Data: what a handle gives us
 
-Measured with the GitHub API on 2026-12-19, on three accounts, one run each:
+Measured with the GitHub API on 2026-12-19, on a handful of accounts, a few runs each:
 
 | Need | Result |
 | --- | --- |
 | Calendar, totals, commits per repository, languages | One query, 1 point, 2.3 to 10 s |
-| Commit messages, local hour, co-authors | One query per repository: 1 point each, six in parallel in 1.7 s |
-| The same in one big query | 11 s, then `502`. Never do this |
+| Last year's total over the same days | In the same query, for free |
+| Commits per repository and month | One query, 1 point, 1.3 to 4.8 s |
+| Commit messages, local hour, co-authors | One query per hundred commits of a repository: 1 point each, eight in parallel in under a second |
+| The same in one big query | 11 s, then `502`. Never do this. The last commit of a branch asked for a hundred repositories does it too |
 | Commit search (REST) | Hit the secondary limit within seconds. Never use it |
-| Local time of each commit | `author { date }` keeps the offset (`-03:00`), so "3 am" is the person's own 3 am |
+| Local time of each commit | `author { date }` keeps the offset (`-03:00`), so "3 am" is the person's own 3 am. A server's commit says UTC, and only counts for people who live near it |
+| Who signed a commit | `authors` reads the `Co-authored-by` lines and finds the account behind each address |
+| Private work | The owner's own token gets the total a stranger sees on the profile (luannzin: 5,742 on both), and no private repository in any list |
+| The profile's total against ours | The API counts fewer pull request reviews than the profile page, so a heavy reviewer reads up to 1.5% less here (gaearon: 959 against 972) |
 
-The calendar costs 1 point per handle and per day, and it alone tells stories 1 to 7. The commits cost up to 8 more and are read while the person plays the first ones, so nobody waits for them.
+The calendar costs 1 point per handle and per day, and it alone tells stories 1 to 7. The commits cost up to 10 more and are read while the person plays the first ones, so nobody waits for them: 1.8 to 4.8 s in all.
 
-**This, not Vercel, is the ceiling.** [GitHub allows](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api) 5,000 points an hour, about 550 whole stories, and 60 seconds of GraphQL CPU per minute, which may be tighter. Sharing tokens to get past the limit is out (confirm the wording in GitHub's Terms, section H). What we do instead:
+Eight hundred commits are read at most, spread over the year, with the biggest repositories first. Somebody with more gets their night, word and feat from those, and the route says how many it read out of how many.
+
+**This, not Vercel, is the ceiling.** [GitHub allows](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api) 5,000 points an hour, about 450 whole stories, and 60 seconds of GraphQL CPU per minute, which may be tighter. Sharing tokens to get past the limit is out (confirm the wording in GitHub's Terms, section H). What we do instead:
 
 1. **A year is read once** and served from cache after that.
 2. **Under load, the story ships with the calendar query alone**: 1 point, about 5,000 an hour. The screens that need commits are skipped.
