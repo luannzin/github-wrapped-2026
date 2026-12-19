@@ -850,6 +850,129 @@ export function createStage(
       if (calm) settle();
     },
 
+    /** Draws the squares on a poster, with this camera and this light: the shape
+     *  built again to fill `box`, and the loose ones at the foot, piled no
+     *  higher than `brim`. All in the poster's pixels. Says where the shape
+     *  went, or null when every square is loose. */
+    picture(poster: CanvasRenderingContext2D, box: DOMRect, brim: number) {
+      const { width: w, height: h } = poster.canvas;
+      const { clientWidth, clientHeight } = canvas;
+      const screen = { unit, width, height, distance, home };
+      const poses = [position, rotation, size, color];
+      const kept = poses.map((values) => values.slice());
+      const frame = (shown: typeof screen, ratio: number) => {
+        ({ unit, width, height, distance, home } = shown);
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(
+          Math.round(width * unit),
+          Math.round(height * unit),
+          false,
+        );
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        floor.position.y = -height / 2;
+      };
+
+      const scale = Math.sqrt((w * h) / AREA);
+      frame(
+        {
+          unit: scale,
+          width: w / scale,
+          height: h / scale,
+          distance: (screen.distance * h) / scale / screen.height,
+          // what the shape measures instead of the page
+          home: {
+            getBoundingClientRect: () =>
+              new DOMRect(
+                box.x + (clientWidth - w) / 2,
+                box.y + (clientHeight - h) / 2,
+                box.width,
+                box.height,
+              ),
+          } as Element,
+        },
+        1,
+      );
+
+      // Some shapes stand on the page's lanes and not on `home`, so what comes
+      // out is fitted to the box as it will be seen
+      const places = shape();
+      const nearer = (z: number) => 1 - z / distance;
+      const edges = [Infinity, Infinity, -Infinity, -Infinity];
+      const ground = -screen.height / 2;
+      const grown = Math.max(1, width / screen.width);
+      const tops: number[] = [];
+      for (let i = 0; i < count; i++) {
+        const slot = places[i];
+        if (loose[i])
+          tops.push(
+            (position[i * 3 + 1] + size[i] / 2 - ground) * grown - height / 2,
+          );
+        else if (slot) {
+          const half = slot.s / 2;
+          const near = nearer(slot.z);
+          edges[0] = Math.min(edges[0], (slot.x - half) / near);
+          edges[1] = Math.min(edges[1], (slot.y - half) / near);
+          edges[2] = Math.max(edges[2], (slot.x + half) / near);
+          edges[3] = Math.max(edges[3], (slot.y + half) / near);
+        }
+      }
+      const [left, bottom, right, top] = edges;
+      const fit = Math.min(
+        box.width / unit / (right - left),
+        box.height / unit / (top - bottom),
+      );
+      const { x, y } = boxOf(home);
+      // one square on its way down doesn't make the pile any higher
+      tops.sort((a, b) => a - b);
+      const highest = tops[Math.floor(tops.length * 0.95)] ?? -Infinity;
+      const sunk = Math.max(0, highest - (height / 2 - brim / unit));
+      floor.position.y -= sunk;
+
+      for (let i = 0; i < count; i++) {
+        const p = i * 3;
+        const slot = places[i];
+        if (!loose[i] && slot) {
+          const near = nearer(slot.z);
+          position[p] = slot.x * fit + (x - ((left + right) / 2) * fit) * near;
+          position[p + 1] =
+            slot.y * fit + (y - ((bottom + top) / 2) * fit) * near;
+          position[p + 2] = slot.z;
+          size[i] = slot.s * fit;
+          rotation.set(goalTurn.subarray(i * 4, i * 4 + 4), i * 4);
+        } else {
+          position[p] *= grown;
+          position[p + 1] =
+            (position[p + 1] - ground) * grown - height / 2 - sunk;
+          position[p + 2] *= grown;
+          size[i] *= grown;
+        }
+      }
+      camera.position.set(0, 0, distance);
+      camera.rotation.set(0, 0, 0);
+      write(9); // long enough for every colour to arrive
+      renderer.render(scene, camera);
+      poster.drawImage(canvas, 0, 0);
+      const wide = (right - left) * fit * unit;
+      const tall = (top - bottom) * fit * unit;
+
+      // and the screen is as it was, before anybody sees it
+      poses.forEach((values, i) => {
+        values.set(kept[i]);
+      });
+      frame(screen, pixels);
+      write(0);
+      look(0);
+      renderer.render(scene, camera);
+      if (left > right) return null;
+      return new DOMRect(
+        box.x + (box.width - wide) / 2,
+        box.y + (box.height - tall) / 2,
+        wide,
+        tall,
+      );
+    },
+
     destroy() {
       renderer.setAnimationLoop(null);
       observer.disconnect();
