@@ -627,6 +627,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const of = onceIn(signed);
     const [first] = name.split(" ");
     const size = Math.min(0.92, Math.max(0.5, Math.sqrt(signed / read) * 1.35));
+    const color = name === "Claude" ? "#d97757" : SPONSOR;
     const values = { name: first, count: atLeast(signed) };
     return {
       id: "feat",
@@ -639,11 +640,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       row: [first, labels.feat],
       card: {
         id: "feat",
-        figure: {
-          kind: "duo",
-          size,
-          color: name === "Claude" ? "#d97757" : SPONSOR,
-        },
+        figure: { kind: "duo", size, color },
         quiet: true,
         title: told.title(values),
         text: mine.feat.text({ commits: ofMine(signed) }),
@@ -679,13 +676,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
         </div>
       ),
       play: (stage, { from, lanes, done }) =>
-        stage.duet(
-          lanes,
-          name === "Claude" ? "#d97757" : SPONSOR,
-          from,
-          LINK,
-          done,
-        ),
+        stage.duet(lanes, color, from, LINK, done),
     };
   }
 

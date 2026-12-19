@@ -164,7 +164,7 @@ const QUIET = 96;
  *  one, and all of them no taller than `high`. */
 function lockup(
   pen: Pen,
-  { title, quiet }: Pick<Card, "title" | "quiet">,
+  { title, quiet }: Card,
   wide: number,
   high: number,
   largest = 400,
@@ -550,7 +550,7 @@ export function layers(card: Card, stage: Stage | null): Layers {
 }
 
 /** The title of a poster with no squares, and in it what they would have said. */
-function spelled({ title, under, face, figure }: Card) {
+export function spelled({ title, under, face, figure }: Card) {
   const built =
     figure?.kind === "digits"
       ? figure.text
@@ -566,7 +566,7 @@ function boxOf({ kind }: Figure, from: number): Spot {
   const left = HEIGHT - from;
   switch (kind) {
     case "giant":
-      return { x: 60, y: from, w: WIDTH - 120, h: left + 70 };
+      return { x: 60, y: from, w: WIDTH - 120, h: left + 90 };
     case "tower":
       return { x: 612, y: from + 90, w: 474, h: left - 60 };
     case "columns":

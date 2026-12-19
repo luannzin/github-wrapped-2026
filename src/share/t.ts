@@ -124,7 +124,7 @@ export default {
     },
   },
   word: {
-    title: { en: "my word\nof 2026", pt: "minha palavra\nde 2026" },
+    title: { en: "My word\nof 2026", pt: "Minha palavra\nde 2026" },
     text: { en: "It’s in {commits}.", pt: "Tá em {commits}." },
     post: {
       en: "My word of 2026 is “{word}”. It’s in {commits}. What’s yours?",

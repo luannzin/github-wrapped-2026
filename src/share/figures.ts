@@ -111,7 +111,7 @@ function giant(day: number, times: number, count: number, box: Box): Built {
     ? Math.min(box.w, box.h, 290 / shrunk)
     : box.w / (1 + shrunk) - 20;
   const small = big * shrunk;
-  const floor = box.y - box.h / 2 + (on ? 0 : 340);
+  const floor = box.y - box.h / 2 + (on ? 0 : 360);
   const pair: Pose[] = [
     {
       x: on ? box.x : box.x - box.w / 2 + big / 2,
@@ -244,6 +244,7 @@ function bubble(
   best: number,
   count: number,
   box: Box,
+  shade: string,
 ): Built {
   const dealt = deal(shares, count); // the same days it has on the screen
   const first = dealt.slice(0, best).reduce((a, b) => a + b, 0);
@@ -256,6 +257,7 @@ function bubble(
     y: box.y + (y - whole.y) * fit,
     z: z * fit,
     s: s * fit,
+    shade, // all of them, or the words on it would read worse here and there
   }));
   const poses: Built["poses"] = Array(count);
   placed.forEach((slot, i) => {
@@ -440,7 +442,7 @@ export function build(
     case "columns":
       return columns(figure.totals, figure.best, count, box, dim);
     case "bubble":
-      return bubble(figure.shares, figure.best, count, box);
+      return bubble(figure.shares, figure.best, count, box, ink);
     case "cake":
       return cake(figure.age, figure.shares, figure.colors, count, box);
     case "flag":

@@ -10,6 +10,7 @@ import { columnOf, graph, number, rowOf, type Slot } from "@/story/shapes";
 // seen at the size of a thumb, so it has one number, one graph and one face.
 
 const SHADE = "#06491e"; // under every square
+const SIDE = "#a9ccb3"; // of a white one, with the ground on it
 /** GitHub's five shades, lit for a green ground: the busier, the whiter. */
 const SHADES = ["#2a9350", "#7fcf97", "#b4ebc3", "#e0f8e6", "#ffffff"];
 
@@ -117,7 +118,7 @@ function Me({ size, scarf }: { size: number; scarf?: string }) {
           width="100"
           height="100"
           rx="11"
-          fill="#a9ccb3"
+          fill={SIDE}
         />
       ))}
       <rect width="100" height="100" rx="11" fill={PAPER} />
