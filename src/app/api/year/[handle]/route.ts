@@ -1,3 +1,4 @@
+import { failure, github, KEEP } from "@/lib/github";
 import { daysSoFar, HANDLE, languagesOf, YEAR, type Year } from "@/lib/year";
 
 const QUERY = `query($login: String!, $from: DateTime!, $to: DateTime!, $lastFrom: DateTime!, $lastTo: DateTime!) {
@@ -36,48 +37,25 @@ const LEVELS = [
   "FOURTH_QUARTILE",
 ];
 
-const failure = (error: "missing" | "busy", status: number) =>
-  Response.json(
-    { error },
-    { status, headers: { "Cache-Control": "no-store" } },
-  );
-
-// One GitHub point per handle and per day: the CDN holds the answer, so a
-// shared link never reaches GitHub twice.
 export async function GET(
   _request: Request,
   { params }: RouteContext<"/api/year/[handle]">,
 ) {
   const { handle } = await params;
-  if (!HANDLE.test(handle)) return failure("missing", 404);
+  if (!HANDLE.test(handle)) return failure("missing");
 
   const soFar = daysSoFar();
   // as many days of last year, and never a day of this one
   const lastTo = Date.UTC(YEAR - 1, 0, Math.min(365, soFar), 23, 59, 59);
-  const answer = await fetch("https://api.github.com/graphql", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` },
-    body: JSON.stringify({
-      query: QUERY,
-      variables: {
-        login: handle,
-        from: `${YEAR}-01-01T00:00:00Z`,
-        to: `${YEAR}-12-31T23:59:59Z`,
-        lastFrom: `${YEAR - 1}-01-01T00:00:00Z`,
-        lastTo: new Date(lastTo).toISOString(),
-      },
-    }),
-    // GitHub gives up at 10 seconds
-    signal: AbortSignal.timeout(12_000),
-  }).catch(() => null);
-  if (!answer?.ok) return failure("busy", 503);
-
-  const { data, errors } = await answer.json();
+  const { data, missing } = await github(QUERY, {
+    login: handle,
+    from: `${YEAR}-01-01T00:00:00Z`,
+    to: `${YEAR}-12-31T23:59:59Z`,
+    lastFrom: `${YEAR - 1}-01-01T00:00:00Z`,
+    lastTo: new Date(lastTo).toISOString(),
+  });
   const user = data?.user;
-  if (!user)
-    return errors?.[0]?.type === "NOT_FOUND"
-      ? failure("missing", 404)
-      : failure("busy", 503);
+  if (!user) return failure(missing ? "missing" : "busy");
 
   const { contributionCalendar, commitContributionsByRepository, ...totals } =
     user.contributionsCollection;
@@ -107,10 +85,5 @@ export async function GET(
     ),
     languages: languagesOf(commitContributionsByRepository).slice(0, 4),
   };
-  return Response.json(year, {
-    headers: {
-      "Cache-Control":
-        "public, s-maxage=86400, stale-while-revalidate=604800, max-age=300",
-    },
-  });
+  return Response.json(year, { headers: KEEP });
 }
