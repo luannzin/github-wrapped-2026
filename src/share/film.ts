@@ -1,0 +1,901 @@
+import * as THREE from "three";
+import { columnOf } from "@/story/shapes";
+import type { Crowd, Shot } from "@/story/stage";
+import { BACK, createStudio, FRONT, unitOf } from "@/story/studio";
+import { HEIGHT, WIDTH } from "./picture";
+import { BAR, BEAT, FILL, framesOf, STAMPS, weekAt } from "./tune";
+
+// The film of the year: every poster of it, and the same little squares going
+// from what they are in one to what they are in the next. Each poster has a bar
+// of the music and lands on its first beat. It knows nothing about what a poster
+// says or where: it finds the lines by looking at the picture.
+
+/** A poster in the layers the film moves apart from each other. */
+export type Plate = {
+  ground: string;
+  /** Over the ground and under the squares, if it has anything there. */
+  under?: ImageBitmap;
+  words: ImageBitmap;
+  /** Written on the squares. */
+  marks: ImageBitmap;
+  /** Where the squares are. A second one is the graph at its foot. */
+  shots: Shot[];
+  /** The card that sums the year up: everything before it opens as it. */
+  last: boolean;
+};
+
+const UNIT = unitOf(WIDTH, HEIGHT);
+const WIDE = WIDTH / UNIT;
+const HIGH = HEIGHT / UNIT;
+/** Frames before the beat a poster lands on that the last one starts to go. */
+const LEAD = 18;
+const CELL = 60; // pixels of a square of the ground
+
+const clamp = THREE.MathUtils.clamp;
+const lerp = THREE.MathUtils.lerp;
+/** How far along from one frame to another, from 0 to 1. */
+const along = (now: number, from: number, to: number) =>
+  clamp((now - from) / (to - from), 0, 1);
+const arch = (u: number) => Math.sin(Math.PI * u);
+/** What something does after it hits: out, back and out again, less each time. */
+const ring = (since: number, fade = 0.26, speed = 0.75) =>
+  since > 0 ? Math.exp(-since * fade) * Math.sin(since * speed) : 0;
+/** Always the same luck for the same square. */
+const dice = (i: number, throwing = 0) => {
+  const wild = Math.sin(i * 127.1 + throwing * 311.7 + 1) * 43758.5453;
+  return wild - Math.floor(wild);
+};
+
+// ---- the ground: the next one arrives in little squares, from a point
+
+const FLOOD = /* glsl */ `
+  uniform vec4 uFlood; // from where, and how near and how far the page is
+  uniform float uDone;
+  float own(vec2 cell) {
+    return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+  }
+  /** How much of its square the next ground has filled, and if it is here. */
+  vec2 flood() {
+    vec2 at = vec2(gl_FragCoord.x, ${HEIGHT}.0 - gl_FragCoord.y);
+    vec2 cell = floor(at / ${CELL}.0);
+    vec2 off = abs(at - (cell + 0.5) * ${CELL}.0);
+    float away = distance((cell + 0.5) * ${CELL}.0, uFlood.xy);
+    float far = (away - uFlood.z) / (uFlood.w - uFlood.z) + own(cell) * 0.14;
+    float grown = clamp((uDone * 1.44 - far) / 0.3, 0.0, 1.0);
+    float edge = grown * ${CELL / 2 + 1}.0;
+    return vec2(grown, smoothstep(edge + 0.5, edge - 0.5, max(off.x, off.y)));
+  }
+`;
+
+const GROUND = /* glsl */ `
+  uniform vec3 uOld;
+  uniform vec3 uNew;
+  uniform vec3 uCrest;
+  ${FLOOD}
+  void main() {
+    vec2 here = flood();
+    vec3 next = mix(uCrest, uNew, smoothstep(0.55, 1.0, here.x));
+    gl_FragColor = vec4(mix(uOld, next, here.y), 1.0);
+  }
+`;
+
+/** A piece of a poster is only seen over its own ground, so what the last one
+ *  said is eaten by the next one's, and what doesn't change changes colour. */
+const PIECE = /* glsl */ `
+  uniform sampler2D uPage;
+  uniform float uSeen;
+  uniform float uSheen;
+  uniform bool uNext;
+  varying vec2 vUv;
+  ${FLOOD}
+  void main() {
+    vec4 ink = texture2D(uPage, vUv);
+    float band = dot(vUv - vec2(0.5), vec2(0.8, 0.6)) - uSheen;
+    ink.rgb += ink.rgb * exp(-band * band * 60.0) * 0.4;
+    float here = flood().y;
+    gl_FragColor = ink * uSeen * (uNext ? here : 1.0 - here);
+  }
+`;
+
+type Rect = { x: number; y: number; w: number; h: number };
+type Piece = Rect & {
+  mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  z: number;
+  /** When it lands, from the beat of its poster. */
+  at: number;
+  how: "slam" | "rise" | "pop" | "card";
+  /** The same in the next poster, or in the last. */
+  stays: boolean;
+  stayed: boolean;
+  /** What it looks like from far away. */
+  shape: Uint8ClampedArray;
+};
+
+/** The same thing in the same place. Not to the pixel: a light letter comes out
+ *  a hair thinner than a dark one. */
+const alike = (a: Piece, b: Piece) =>
+  (["x", "y", "w", "h"] as const).every(
+    (side) => Math.abs(a[side] - b[side]) <= GRAIN * 2,
+  ) &&
+  a.shape.reduce((sum, alpha, i) => sum + Math.abs(alpha - b.shape[i]), 0) <
+    a.shape.length * 16;
+
+const GRAIN = 6; // pixels: how closely a layer is looked at
+const BIG = 76; // pixels: the height of a line that is shouted
+
+/** Where there is something on a picture: its lines from top to bottom, or each
+ *  thing on its own. What is at most this `near` is one, in grains. */
+function partsOf(page: ImageBitmap, near: number, apart = false): Rect[] {
+  const [w, h] = [WIDTH / GRAIN, HEIGHT / GRAIN];
+  const small = new OffscreenCanvas(w, h);
+  const pen = small.getContext("2d", {
+    willReadFrequently: true,
+  }) as OffscreenCanvasRenderingContext2D;
+  pen.drawImage(page, 0, 0, w, h);
+  const { data } = pen.getImageData(0, 0, w, h);
+  const inked = (x: number, y: number) => data[(y * w + x) * 4 + 3] > 6;
+  const found: { l: number; r: number; t: number; b: number }[] = [];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!inked(x, y)) continue;
+      const on = found.filter(
+        ({ l, r, b }) =>
+          y - b <= near && (!apart || (x >= l - near && x <= r + near)),
+      );
+      const [one = { l: x, r: x, t: y, b: y }, ...rest] = on;
+      if (!on.length) found.push(one);
+      for (const other of [...rest, { l: x, r: x, t: y, b: y }]) {
+        one.l = Math.min(one.l, other.l);
+        one.r = Math.max(one.r, other.r);
+        one.t = Math.min(one.t, other.t);
+        one.b = Math.max(one.b, other.b);
+      }
+      for (const other of rest) found.splice(found.indexOf(other), 1);
+    }
+  return found
+    .sort((a, b) => a.t - b.t || a.l - b.l)
+    .map(({ l, r, t, b }) => {
+      // a little air, so nothing is cut
+      const [x, y] = [Math.max(0, l - 1) * GRAIN, Math.max(0, t - 1) * GRAIN];
+      return {
+        x,
+        y,
+        w: Math.min(WIDTH, (r + 2) * GRAIN) - x,
+        h: Math.min(HEIGHT, (b + 2) * GRAIN) - y,
+      };
+    });
+}
+
+// ---- how the squares go from a poster to the next
+
+type Move = {
+  /** Who goes first and who lands first, the lowest. */
+  leaves: (a: THREE.Vector3, i: number) => number;
+  lands: (b: THREE.Vector3, i: number) => number;
+  /** Frames between the first and the last, leaving and landing. */
+  spread: [leaving: number, landing: number];
+  path: (
+    at: THREE.Vector3,
+    a: THREE.Vector3,
+    b: THREE.Vector3,
+    u: number,
+    i: number,
+  ) => void;
+  turns: number;
+  /** Where the next ground comes from, in pixels. */
+  from: [x: number, y: number];
+  /** Where the words are thrown, in pixels. */
+  exit: [x: number, y: number];
+  /** What the camera does on the way, at most: aside, up, back, and a roll. */
+  camera: [x: number, y: number, back: number, roll: number];
+};
+
+const far = new THREE.Vector3();
+const MOVES: Move[] = [
+  // blown up, and called back
+  {
+    leaves: (a) => Math.hypot(a.x, a.y),
+    lands: (_, i) => dice(i, 4),
+    spread: [4, 6],
+    path(at, a, b, u, i) {
+      const way = Math.atan2(a.y, a.x) + (dice(i) - 0.5) * 1.6;
+      const reach = (4 + 7 * dice(i, 1)) * (1 - (1 - along(u, 0, 0.5)) ** 3);
+      far.set(
+        a.x + Math.cos(way) * reach * 0.7,
+        a.y + Math.sin(way) * reach,
+        a.z + reach * (0.6 + dice(i, 2)),
+      );
+      at.lerpVectors(far, b, along(u, 0.3, 1) ** 2.6);
+    },
+    turns: 1,
+    from: [WIDTH / 2, HEIGHT * 0.6],
+    exit: [0, -900],
+    camera: [0, 0, 5, 0.05],
+  },
+  // one after the other, in the order of the year, down the same road
+  {
+    leaves: (_, i) => i,
+    lands: (_, i) => i,
+    spread: [10, 14],
+    path(at, a, b, u, i) {
+      const e = u ** 1.25;
+      const v = 1 - e;
+      const [p, q, r, s] = [v ** 3, 3 * v * v * e, 3 * v * e * e, e ** 3];
+      const aside = (dice(i) - 0.5) * 1.6;
+      at.set(
+        a.x * p + (8 + aside) * q + (-9 + aside) * r + b.x * s,
+        a.y * p + (7 - aside) * q + (3 + aside) * r + b.y * s,
+        a.z * p + 9 * q + 11 * r + b.z * s,
+      );
+    },
+    turns: 1,
+    from: [WIDTH * 1.1, HEIGHT * 0.1],
+    exit: [-1300, 0],
+    camera: [3, 1, 0, -0.04],
+  },
+  // the floor opens, and it rains
+  {
+    leaves: (a) => a.y,
+    lands: (b) => b.y,
+    spread: [6, 8],
+    path(at, a, b, u, i) {
+      const down = along(u, 0, 0.5);
+      if (u < 0.5) return at.set(a.x, a.y - down * down * HIGH * 1.25, a.z);
+      const left = 1 - along(u, 0.5, 1) ** 1.7;
+      at.set(b.x, b.y + left * HIGH * (1 + dice(i) * 0.3), b.z);
+    },
+    turns: 0,
+    from: [WIDTH / 2, -HEIGHT * 2],
+    exit: [0, 1500],
+    camera: [0, 4, 0, 0],
+  },
+  // a whole turn around the middle
+  {
+    leaves: (a) => -Math.hypot(a.x, a.y),
+    lands: (b) => Math.hypot(b.x, b.y),
+    spread: [5, 6],
+    path(at, a, b, u, i) {
+      const e = u ** 1.7;
+      at.lerpVectors(a, b, e);
+      const spin = Math.PI * 2 * e;
+      const wide = 1 + arch(u) * 0.35;
+      const { x, y } = at;
+      at.x = (x * Math.cos(spin) - y * Math.sin(spin)) * wide;
+      at.y = (x * Math.sin(spin) + y * Math.cos(spin)) * wide;
+      at.z += arch(u) * (3 + dice(i) * 8);
+    },
+    turns: 1,
+    from: [WIDTH / 2, HEIGHT / 2],
+    exit: [900, 500],
+    camera: [0, 0, 3, 0.16],
+  },
+  // past the camera, and the next ones come from far away
+  {
+    leaves: (a) => Math.hypot(a.x, a.y),
+    lands: (b) => Math.hypot(b.x, b.y),
+    spread: [6, 8],
+    path(at, a, b, u, i) {
+      const out = along(u, 0, 0.5) ** 2;
+      if (u < 0.5)
+        return at.set(a.x * (1 + out), a.y * (1 + out), lerp(a.z, 46, out));
+      const left = 1 - along(u, 0.5, 1) ** 1.5;
+      at.set(
+        b.x * (1 + left * 2) + (dice(i) - 0.5) * left * 24,
+        b.y * (1 + left * 2) + (dice(i, 1) - 0.5) * left * 40,
+        b.z - left * 70,
+      );
+    },
+    turns: 1,
+    from: [WIDTH / 2, HEIGHT * 0.45],
+    exit: [0, -300],
+    camera: [0, 0, -7, 0],
+  },
+  // a wave that turns them over, from one side to the other
+  {
+    leaves: (a) => a.x,
+    lands: (b) => b.x,
+    spread: [9, 10],
+    path(at, a, b, u, i) {
+      at.lerpVectors(a, b, u * u * (3 - 2 * u) * 0.6 + u ** 3 * 0.4);
+      at.z += arch(u) * (7 + dice(i) * 5);
+      at.y += arch(u) * (dice(i, 1) - 0.3) * 5;
+    },
+    turns: 1,
+    from: [-HEIGHT * 2, HEIGHT / 2],
+    exit: [1300, 0],
+    camera: [-4, 0, 1, 0.03],
+  },
+];
+
+/** The last one: they all become one, which opens as the card, and then each day
+ *  jumps to its place on it. */
+const GONE = -6; // the frame they are one
+const BLAST = 9; // frames of them in the air when it opens
+const JUMP = 14; // and when each one goes to its place, from under the floor
+const ENDING: Move = {
+  leaves: (a) => -Math.hypot(a.x, a.y),
+  lands: (_, i) => i,
+  spread: [4, 34],
+  path() {}, // see `pour`
+  turns: 1,
+  from: [WIDTH / 2, HEIGHT / 2],
+  exit: [0, -700],
+  camera: [0, 0, 6, -0.1],
+};
+
+function pour(
+  at: THREE.Vector3,
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+  now: number,
+  leaves: number,
+  lands: number,
+  i: number,
+) {
+  if (now < GONE) {
+    const e = along(now, leaves, GONE) ** 2;
+    const spin = e * Math.PI * 1.5;
+    const [x, y] = [a.x * (1 - e), a.y * (1 - e)];
+    at.set(
+      x * Math.cos(spin) - y * Math.sin(spin),
+      x * Math.sin(spin) + y * Math.cos(spin),
+      lerp(a.z, 6, e),
+    );
+    return lerp(1, 5, e ** 3);
+  }
+  const u = along(now, lands - JUMP, lands);
+  if (!u) {
+    const out = along(now, -1, BLAST);
+    const way = dice(i) * Math.PI * 2;
+    const reach = (1 - (1 - out) ** 2) * HIGH * (0.7 + dice(i, 1) * 0.5);
+    at.set(Math.cos(way) * reach * 0.7, Math.sin(way) * reach, 4 + out * 12);
+    return now < 0 ? (now < -2 ? 5 : 0) : out < 0.7 ? 3 : 0;
+  }
+  at.set(
+    b.x + (1 - u) * (dice(i) - 0.5) * 7,
+    lerp(-HIGH * 0.6, b.y, u ** 0.8) + arch(u) * (2 + dice(i, 1) * 2.5),
+    b.z + arch(u) * 6,
+  );
+  return 1 + arch(u) * 2;
+}
+
+type Flight = { move: Move; leaves: Float32Array; lands: Float32Array };
+
+const nobody = (count: number): Crowd => ({
+  at: new Float32Array(count * 3),
+  turn: new Float32Array(count * 4).map((_, i) => (i % 4 === 3 ? 1 : 0)),
+  size: new Float32Array(count * 3),
+  color: new Float32Array(count * 3),
+});
+
+const matter = (
+  fragmentShader: string,
+  uniforms: THREE.ShaderMaterial["uniforms"],
+) =>
+  new THREE.ShaderMaterial({
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader,
+    uniforms,
+  });
+
+export function createFilm(canvas: OffscreenCanvas, count: number) {
+  // the days, the graph at the foot, the eyes and the animal, one after the other
+  const EYES = 14;
+  const ANIMAL = 220;
+  const most = count * 2 + EYES + ANIMAL;
+  const studio = createStudio(canvas, most);
+  const { renderer, scene, camera, squares, floor } = studio;
+  renderer.setPixelRatio(1);
+  renderer.setSize(WIDTH, HEIGHT, false);
+  renderer.autoClear = false;
+  renderer.setClearColor(0, 0);
+  const distance = studio.fit(WIDE, HIGH);
+
+  const [page, pen] = (() => {
+    const page = new OffscreenCanvas(WIDTH, HEIGHT);
+    return [page, page.getContext("2d") as OffscreenCanvasRenderingContext2D];
+  })();
+
+  // ---- the ground has a scene of its own, behind everything
+
+  const uFlood = { value: new THREE.Vector4(0, 0, 0, 1) };
+  const uDone = { value: 1 };
+  const colors = {
+    uOld: raw("#000000"),
+    uNew: raw("#000000"),
+    uCrest: raw("#000000"),
+  };
+  const backdrop = new THREE.Scene();
+  const screen = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, -1, 1);
+  const sheet = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    matter(GROUND, { uFlood, uDone, ...colors }),
+  );
+  sheet.material.depthTest = false;
+  sheet.material.depthWrite = false;
+  backdrop.add(sheet);
+
+  /** A colour as the page has it: what is flat isn't lit. */
+  function raw(hex: string) {
+    return {
+      value: new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace),
+    };
+  }
+
+  // ---- the posters, as they arrive
+
+  const grounds: string[] = [];
+  const casts: { crowd: Crowd; floor: number }[] = [];
+  const pieces: Piece[][] = [];
+  const flights: (Flight | null)[] = [null];
+
+  function pieceOf(
+    layer: ImageBitmap,
+    part: Rect,
+    z: number,
+    how: Piece["how"],
+  ): Piece {
+    const cut = new OffscreenCanvas(part.w, part.h);
+    const ink = cut.getContext("2d") as OffscreenCanvasRenderingContext2D;
+    ink.drawImage(layer, -part.x, -part.y);
+    const small = new OffscreenCanvas(24, 12);
+    const look = small.getContext("2d") as OffscreenCanvasRenderingContext2D;
+    look.drawImage(cut, 0, 0, 24, 12);
+    const { data } = look.getImageData(0, 0, 24, 12);
+    const shape = data.filter((_, i) => i % 4 === 3);
+    const map = new THREE.CanvasTexture(cut);
+    map.premultiplyAlpha = true;
+    map.generateMipmaps = false;
+    map.minFilter = THREE.LinearFilter;
+    const material = matter(PIECE, {
+      uPage: { value: map },
+      uSeen: { value: 0 },
+      uSheen: { value: 9 },
+      uNext: { value: true },
+      uFlood,
+      uDone,
+    });
+    material.transparent = how !== "card"; // the card goes under the squares
+    material.blending = THREE.CustomBlending;
+    material.blendSrc = THREE.OneFactor;
+    material.blendDst = THREE.OneMinusSrcAlphaFactor;
+    material.depthTest = false;
+    material.depthWrite = false;
+    material.side = THREE.DoubleSide;
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(part.w, part.h),
+      material,
+    );
+    mesh.renderOrder = how === "card" ? -1 : how === "pop" ? 1 : 2;
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    scene.add(mesh);
+    return { ...part, mesh, z, at: 0, how, stays: false, stayed: false, shape };
+  }
+
+  function castOf(shots: Shot[]): (typeof casts)[number] {
+    const [{ days, eyes, animal, floor }, foot] = shots;
+    const crowd = nobody(most);
+    const sit = (from: number, some: Crowd | null | undefined) => {
+      if (!some) return;
+      crowd.at.set(some.at, from * 3);
+      crowd.turn.set(some.turn, from * 4);
+      crowd.size.set(some.size, from * 3);
+      crowd.color.set(some.color, from * 3);
+    };
+    sit(0, days);
+    sit(count, foot?.days);
+    sit(count * 2, eyes);
+    sit(count * 2 + EYES, animal);
+    return { crowd, floor };
+  }
+
+  const [a, b, at, axis] = Array.from({ length: 4 }, () => new THREE.Vector3());
+
+  function flightTo(to: number, last: boolean): Flight {
+    const move = last ? ENDING : MOVES[(to - 1) % MOVES.length];
+    const [from, next] = [casts[to - 1].crowd, casts[to].crowd];
+    const evenly = (key: (i: number) => number) => {
+      const keys = Float32Array.from({ length: count }, (_, i) => key(i));
+      const [low, high] = [Math.min(...keys), Math.max(...keys)];
+      return keys.map((value) => (value - low) / (high - low || 1));
+    };
+    const [leaving, landing] = move.spread;
+    const leaves = evenly((i) => move.leaves(a.fromArray(from.at, i * 3), i));
+    const lands = evenly((i) => move.lands(b.fromArray(next.at, i * 3), i));
+    // the biggest one is the beat itself
+    const big = next.size.reduce(
+      (best, size, i) => (i < count * 3 && size > next.size[best] ? i : best),
+      0,
+    );
+    const only = next.size[big] > 4 ? Math.floor(big / 3) : -1;
+    return {
+      move,
+      leaves: leaves.map((share) => share * leaving - LEAD),
+      lands: lands.map((share, i) =>
+        last
+          ? BLAST + JUMP + share * landing
+          : i === only
+            ? 0
+            : share * landing - 3,
+      ),
+    };
+  }
+
+  // ---- a frame
+
+  const [one, two, spun] = Array.from(
+    { length: 3 },
+    () => new THREE.Quaternion(),
+  );
+  const matrix = new THREE.Matrix4();
+  const size = new THREE.Vector3();
+  const matrices = squares.instanceMatrix.array as Float32Array;
+  const color = squares.instanceColor?.array as Float32Array;
+  const last = () => casts.length - 1;
+
+  /** Everything where it is in the film, `to` being the poster that is there or
+   *  on its way and `now` the frames since its beat. */
+  function pose(to: number, now: number) {
+    const next = casts[to];
+    const from = casts[to - 1] ?? next;
+    const flight = flights[to];
+    const ending = to === last();
+    const frame = to * BAR + now;
+    const week = weekAt(frame, casts.length, columnOf(count - 1) + 1);
+    const since = now % BEAT;
+    floor.position.y = lerp(from.floor, next.floor, along(now, -9, -8));
+
+    for (let i = 0; i < most; i++) {
+      const [p, q] = [i * 3, i * 4];
+      a.fromArray(from.crowd.at, p);
+      b.fromArray(next.crowd.at, p);
+      const [before, after] = [from.crowd.size[p], next.crowd.size[p]];
+      let grow = 1; // of what it is
+      let blend = 1; // from what it was to what it is
+      let [wide, tall] = [1, 1];
+      let light = 0;
+      spun.identity();
+
+      if (i < count) {
+        // ---- a day
+        // nobody there: it comes from under the floor, or goes there
+        if (!before) a.set((dice(i) - 0.5) * WIDE, -HIGH * 0.62, 0);
+        if (!after) b.set((dice(i) - 0.5) * WIDE, -HIGH * 0.62, 0);
+        at.copy(b);
+        if (flight) {
+          const { move, leaves, lands } = flight;
+          const u = along(now, leaves[i], lands[i]);
+          blend = along(u, 0.25, 0.8);
+          if (ending) {
+            blend = now < -1 ? 0 : 1;
+            grow = pour(at, a, b, now, leaves[i], lands[i], i);
+          } else if (u < 1) {
+            move.path(at, a, b, u, i);
+            // the small ones and the big ones meet halfway: none is lost
+            grow = 1 + arch(u) * 0.25;
+          }
+          const turning = ending ? along(now, lands[i] - JUMP, lands[i]) : u;
+          axis.set(dice(i, 5) - 0.5, dice(i, 6) - 0.5, dice(i, 7) - 0.5);
+          if (turning < 1 && move.turns)
+            spun.setFromAxisAngle(
+              axis.normalize(),
+              turning * move.turns * Math.PI * 2,
+            );
+          const hit = ring(now - lands[i]);
+          grow *= 1 + hit * 0.3;
+          at.z += Math.max(0, hit) * Math.min(1, after) * 0.6;
+        } else {
+          // the year fills in, week by week
+          const on = (columnOf(i) / (columnOf(count - 1) + 1)) * FILL;
+          const hit = now - on + 1;
+          grow = Math.min(1, 0.6 + Math.max(0, hit) * 0.2) + ring(hit) * 0.75;
+          at.z += Math.max(0, ring(hit)) * 2.5;
+          light = hit > 0 ? Math.exp(-hit * 0.3) * 0.6 : 0;
+        }
+      } else if (i < count * 2) {
+        // ---- the graph at the foot: a wave along the year
+        at.copy(after ? b : a);
+        const share = (i - count) / count;
+        const comes = ring(now - 4 - share * 12 + 2, 0.3, 0.5) * 0.9;
+        const there = along(now, 4 + share * 12, 8 + share * 12);
+        const gone = along(now, share * 8 - LEAD, share * 8 - LEAD + 4);
+        if (before && after)
+          blend = along(now, -12 + share * 8, -8 + share * 8);
+        else if (after) grow = there ? there + comes : 0;
+        else {
+          blend = 0;
+          grow = 1 - gone;
+        }
+      } else if (i < count * 2 + EYES) {
+        // ---- eyes: shut before anybody leaves, open when all have landed
+        const opens = now < -LEAD + 4 ? 0 : 1;
+        at.copy(opens ? b : a);
+        blend = opens;
+        const blinks = now % 41 > 37;
+        tall = opens
+          ? along(now, 9, 13) * (blinks ? 0.15 : 1)
+          : 1 - along(now, -LEAD, -LEAD + 3);
+        if (!tall || !(opens ? after : before)) wide = 0;
+      } else {
+        // ---- the animal comes down on the second bar, and dances
+        at.copy(b);
+        const ground = casts[to].crowd.at[(count * 2 + EYES) * 3 + 1];
+        const fall = 1 - along(now, BAR - 9, BAR) ** 2;
+        const beats = (now - BAR) / BEAT;
+        const hop = beats > 1 ? arch(beats % 1) ** 0.8 : 0;
+        const hit =
+          now < BAR ? 0 : ring(beats > 2 ? since : now - BAR, 0.3, 0.6);
+        const squash = 1 - hit * 0.3 + hop * 0.05;
+        at.y = ground + (at.y - ground) * squash + hop * 0.9 + fall * HIGH;
+        tall = squash;
+        grow = now < BAR - 10 ? 0 : 1;
+        light = 0;
+      }
+
+      // ---- the week that is sounding
+      if (
+        week !== null &&
+        i < count * 2 &&
+        to > 0 &&
+        now > 2 &&
+        after < 2 &&
+        columnOf(i % count) === week
+      ) {
+        const hit = Math.exp(-since * 0.2);
+        grow *= 1 + hit * (i < count ? 0.35 : 0.6);
+        light = hit * 0.5;
+        at.z += hit * after;
+      }
+
+      for (const [s, side] of [wide, tall, wide].entries()) {
+        const [x, y] = [from.crowd.size[p + s], next.crowd.size[p + s]];
+        const full = Math.exp(
+          lerp(Math.log(x || y || 1), Math.log(y || x || 1), blend),
+        );
+        size.setComponent(s, x || y ? full * grow * side : 0);
+      }
+      one
+        .fromArray(from.crowd.turn, q)
+        .slerp(two.fromArray(next.crowd.turn, q), blend);
+      matrix.compose(at, one.premultiply(spun), size).toArray(matrices, i * 16);
+      for (let c = 0; c < 3; c++) {
+        const shade = lerp(
+          (before ? from : next).crowd.color[p + c],
+          (after ? next : from).crowd.color[p + c],
+          blend,
+        );
+        color[p + c] = shade + (1 - shade) * light;
+      }
+    }
+    squares.instanceMatrix.needsUpdate = true;
+    if (squares.instanceColor) squares.instanceColor.needsUpdate = true;
+  }
+
+  /** What is written, on its way in or out. */
+  function say(to: number, now: number) {
+    for (const [poster, some] of pieces.entries())
+      for (const piece of some) {
+        const { mesh, x, y, w, h, z, how, stays, stayed } = piece;
+        const leaving = poster === to - 1;
+        mesh.visible = leaving || poster === to;
+        if (!mesh.visible) continue;
+        const { uSeen, uNext, uSheen } = mesh.material.uniforms;
+        uNext.value = !leaving;
+        let [seen, grow, aside, up, lean] = [1, 1, 0, 0, 0];
+        const t = now - piece.at;
+        mesh.rotation.set(0, 0, 0);
+        if (leaving && !stays) {
+          const [dx, dy] = flights[to]?.move.exit ?? [0, 0];
+          const order = some.indexOf(piece);
+          const goes = order * 0.7 - LEAD;
+          const e = along(now, goes, goes + 8);
+          aside = dx * e * e;
+          up = dy * e * e;
+          lean = e * e * (order % 2 ? 0.1 : -0.1);
+          seen = how === "pop" ? 1 - e * 2 : 1 - e ** 3;
+          if (how === "pop") grow = 1 - e * 0.4;
+        } else if (!leaving && !stayed) {
+          if (how === "slam") {
+            const e = along(t, -6, 0);
+            seen = along(t, -6, -3);
+            grow = 1 + (1 - e ** 2) * 1.1 - ring(t, 0.35, 0.8) * 0.09;
+            lean = (1 - e) * (some.indexOf(piece) % 2 ? 0.12 : -0.12);
+          } else if (how === "rise") {
+            const e = 1 - (1 - along(t, 0, 9)) ** 3;
+            seen = e;
+            up = (1 - e) * 46;
+          } else if (how === "pop") {
+            seen = along(t, 0, 2);
+            grow = along(t, 0, 4) * 1 + ring(t - 2, 0.35, 0.7) * 0.5;
+          } else if (to === last()) {
+            // the card: all of them were one, and this is what was in it
+            const e = along(now, GONE, 0);
+            seen = e ? 1 : 0;
+            grow = Math.max(0.02, e ** 1.6) + ring(now, 0.3, 0.7) * 0.03;
+            mesh.rotation.set((1 - e) * 0.9, (1 - e ** 1.3) * Math.PI * 2, 0);
+            // light goes over it, once it can be looked at
+            uSheen.value = ((now - BAR - 20) % 74) / 26 - 1;
+          }
+        }
+        const near = (1 - z / distance) / UNIT;
+        mesh.position.set(
+          (x + w / 2 + aside - WIDTH / 2) * near,
+          (HEIGHT / 2 - y - h / 2 - up) * near,
+          z,
+        );
+        mesh.scale.setScalar(near * grow);
+        mesh.rotation.z = lean;
+        uSeen.value = clamp(seen, 0, 1);
+      }
+  }
+
+  function look(to: number, now: number) {
+    const frame = to * BAR + now;
+    const [x, y, back, roll] = flights[to]?.move.camera ?? [0, 0, 0, 0];
+    const trip = arch(along(now, -LEAD, 1)) ** 1.5;
+    // it drifts while there is something to read, and the beat pushes it
+    const slams = pieces[to].filter(({ how }) => how === "slam");
+    const shake = [0, ...slams.map((line) => line.at)].reduce(
+      (sum, when, i) =>
+        sum +
+        (now > when ? Math.exp((when - now) * 0.4) * (i ? 0.16 : 0.5) : 0),
+      0,
+    );
+    const hard = to ? shake : 0;
+    const push = along(now, 0, to === last() ? BAR * 3 : BAR - LEAD) * 0.035;
+    const pulled = 1 - (now < 0 ? 0.035 * (1 - along(now, -LEAD, 0)) : push);
+    camera.position.set(
+      Math.sin(frame / 37) * 1.1 + x * trip + Math.sin(now * 2.6) * hard * 0.5,
+      Math.sin(frame / 53 + 1) * 0.6 +
+        y * trip +
+        Math.sin(now * 3.1 + 1) * hard * 0.5,
+      (distance + back * trip) * pulled - hard * 0.8,
+    );
+    camera.lookAt(0, 0, 0);
+    camera.rotateZ(roll * trip + Math.sin(now * 2.2) * hard * 0.012);
+
+    const [fx, fy] = flights[to]?.move.from ?? [0, 0];
+    const corners = [0, WIDTH].flatMap((cx) =>
+      [0, HEIGHT].map((cy) => Math.hypot(cx - fx, cy - fy)),
+    );
+    const out = fx < 0 || fx > WIDTH || fy < 0 || fy > HEIGHT;
+    // a far away point makes a straight front, that starts where the page does
+    uFlood.value.set(
+      fx,
+      fy,
+      out ? Math.min(...corners) : 0,
+      Math.max(...corners),
+    );
+    uDone.value = to ? along(now, -LEAD + 3, 2) : 1;
+  }
+
+  /** The film at a moment, in frames. */
+  function shoot(moment: number) {
+    const to = Math.min(last(), Math.max(0, Math.floor((moment + LEAD) / BAR)));
+    const now = moment - to * BAR;
+    pose(to, now);
+    say(to, now);
+    look(to, now);
+    colors.uOld.value.copy(raw(grounds[Math.max(0, to - 1)]).value);
+    colors.uNew.value.copy(raw(grounds[to]).value);
+    colors.uCrest.value
+      .copy(colors.uNew.value)
+      .lerp(new THREE.Color(1, 1, 1), 0.45);
+    renderer.clear();
+    renderer.render(backdrop, screen);
+    renderer.render(scene, camera);
+  }
+
+  return {
+    page,
+
+    /** Takes a poster, gives back its picture and keeps what moves. */
+    async add(plate: Plate): Promise<Blob> {
+      const { ground, under, words, marks, shots, last: sums } = plate;
+      const cast = castOf(shots);
+      casts.push(cast);
+      grounds.push(ground);
+      const at = casts.length - 1;
+
+      // as it is on paper
+      matrices.fill(0);
+      for (let i = 0; i < most; i++) {
+        matrix.compose(
+          b.fromArray(cast.crowd.at, i * 3),
+          one.fromArray(cast.crowd.turn, i * 4),
+          size.fromArray(cast.crowd.size, i * 3),
+        );
+        matrix.toArray(matrices, i * 16);
+      }
+      color.set(cast.crowd.color);
+      squares.instanceMatrix.needsUpdate = true;
+      if (squares.instanceColor) squares.instanceColor.needsUpdate = true;
+      floor.position.y = cast.floor;
+      for (const piece of pieces.flat()) piece.mesh.visible = false;
+      camera.position.set(0, 0, distance);
+      camera.rotation.set(0, 0, 0);
+      renderer.clear();
+      renderer.render(scene, camera);
+      pen.globalAlpha = 1;
+      pen.fillStyle = ground;
+      pen.fillRect(0, 0, WIDTH, HEIGHT);
+      for (const layer of [under, canvas, marks, words])
+        if (layer) pen.drawImage(layer, 0, 0);
+      const still = await page.convertToBlob({ type: "image/png" });
+
+      // what is on the card lies on it, at the back
+      const deep = sums ? BACK : 0;
+      // a value of the card and what it is come together
+      const said = partsOf(words, sums ? 3 : 1);
+      // the first big lines in a row are the title
+      const title = said.findIndex(({ h }) => h > BIG);
+      const rest = said.findIndex(({ h }, i) => i > title && h <= BIG);
+      const lines = said.map((part, i) => {
+        const loud = i >= title && (rest < 0 || i < rest);
+        return pieceOf(words, part, deep, sums || loud ? "slam" : "rise");
+      });
+      const before = pieces[at - 1] ?? [];
+      for (const line of lines) {
+        // what opens the film is there from the first frame, its cover
+        if (!at) line.stayed = true;
+        const same = before.find((piece) => alike(piece, line));
+        if (!same) continue;
+        same.stays = true;
+        line.stayed = true;
+      }
+      const loud = lines.filter(({ how, stayed }) => how === "slam" && !stayed);
+      loud.forEach((line, i) => {
+        line.at = sums
+          ? (STAMPS[i] ?? STAMPS[3] + (i - 3) * 4)
+          : i * (loud.length > 3 ? BEAT / 4 : BEAT / 2);
+      });
+      const quiet = lines.filter(
+        ({ how, stayed }) => how === "rise" && !stayed,
+      );
+      quiet.forEach((line, i) => {
+        line.at = 6 + i * 2;
+      });
+      const written = partsOf(marks, 5, true)
+        .map((part) => pieceOf(marks, part, FRONT + 0.1, "pop"))
+        .sort((a, b) => b.w * b.h - a.w * a.h);
+      written.forEach((mark, i) => {
+        mark.at = 6 + i * 2;
+      });
+      const whole = { x: 0, y: 0, w: WIDTH, h: HEIGHT };
+      pieces.push([
+        ...(under ? [pieceOf(under, whole, deep, "card")] : []),
+        ...lines,
+        ...written,
+      ]);
+      if (at) flights.push(flightTo(at, sums));
+      for (const layer of [under, words, marks]) layer?.close();
+      return still;
+    },
+
+    frames: () => framesOf(casts.length),
+
+    /** Draws a frame on `page`. What goes fast leaves a trail, as it would in
+     *  front of a real camera. */
+    draw(frame: number) {
+      const since = ((frame + LEAD) % BAR) - LEAD;
+      const ended = frame >= (casts.length - 1) * BAR + BAR;
+      const takes = !ended && frame > 4 && since < 10 ? 9 : 1;
+      for (let take = 0; take < takes; take++) {
+        // one shadow for all of them: nobody sees it
+        renderer.shadowMap.autoUpdate = take === takes >> 1 || !take;
+        shoot(frame + (takes > 1 ? (take / takes - 0.5) * 0.7 : 0));
+        pen.globalAlpha = 1 / (take + 1);
+        pen.drawImage(canvas, 0, 0);
+      }
+    },
+  };
+}
+
+export type Film = ReturnType<typeof createFilm>;

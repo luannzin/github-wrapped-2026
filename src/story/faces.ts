@@ -46,6 +46,8 @@ export function createFaces(scene: THREE.Scene) {
   scene.add(eyes);
 
   return {
+    eyes,
+
     /** A picture can be of something that has no face. */
     show(shown: boolean) {
       eyes.visible = shown;

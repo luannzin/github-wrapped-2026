@@ -17,6 +17,7 @@ import { TiltCard } from "@/beui/tilt-card";
 import { type Locale, translations } from "@/i18n/generated";
 import type { Stage } from "@/story/stage";
 import { type Card, picture } from "./picture";
+import type { Reel } from "./reel";
 
 /** A phone whose own share sheet takes a picture. Elsewhere, the panel. */
 const hasSheet = () =>
@@ -48,6 +49,7 @@ export function Share({
   locale,
   after = 0.9,
   main = false,
+  reel,
 }: {
   card: Card;
   /** Where the code on the panel takes the phone. */
@@ -58,6 +60,8 @@ export function Share({
   after?: number;
   /** The one thing to do on this screen, and not the second. */
   main?: boolean;
+  /** The whole year, on the last screen: null until it begins to be made. */
+  reel?: Reel | null;
 }) {
   const words = translations[locale].share;
   const [shot, setShot] = useState<Shot | null>(null);

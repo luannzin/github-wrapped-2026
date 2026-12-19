@@ -38,6 +38,12 @@ export type Card = {
   };
 };
 
+/** What a poster asks of whoever has the squares. */
+export type Easel = Pick<Stage, "count" | "levels" | "picture">;
+export type Layers = Record<"squares" | "words", HTMLCanvasElement> & {
+  under?: HTMLCanvasElement;
+};
+
 type Summary = Card & Required<Pick<Card, "sheet">>;
 const isSummary = (card: Card): card is Summary => card.sheet !== undefined;
 
@@ -322,8 +328,8 @@ function reverse({ sheet: { shades }, ground }: Summary) {
   return page;
 }
 
-function summary(card: Summary, stage: Stage | null): HTMLCanvasElement {
-  const [page, pen] = blank();
+function summary(card: Summary, stage: Easel | null): Layers {
+  const [squares, pen] = blank();
   const { front, rows } = print(card);
   if (stage) stage.picture(pen, WINDOW, HEIGHT);
   else {
@@ -343,15 +349,14 @@ function summary(card: Summary, stage: Stage | null): HTMLCanvasElement {
       pen.fillRect(day.x - day.s / 2, -day.y - day.s / 2, day.s, day.s);
     });
   }
-  pen.globalCompositeOperation = "destination-over";
-  pen.drawImage(rows, 0, 0);
-  pen.drawImage(front, 0, 0);
-  return page;
+  return { under: front, squares, words: rows };
 }
 
 // ---- every other screen
 
-function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
+/** What a poster is made of, from the back to the front, over its ground. The
+ *  squares carry what is written on them. */
+export function layers(card: Card, stage: Easel | null): Layers {
   if (isSummary(card)) return summary(card, stage);
   const [words, pen] = blank();
   pen.fillStyle = card.ink;
@@ -384,7 +389,7 @@ function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
   link.draw(top + said + 48);
   const from = top + said + 48 + link.height;
 
-  const [page, squares] = blank();
+  const [drawn, squares] = blank();
   if (below) {
     const room = { x: LEFT, y: start + 16, w: WIDE, h: top - start - 90 };
     stage.picture(squares, room, HEIGHT);
@@ -418,12 +423,7 @@ function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
     stage.picture(squares, room, HEIGHT - 150);
   }
 
-  // the words go over the shadows of the squares, and the ground under all
-  squares.drawImage(words, 0, 0);
-  squares.globalCompositeOperation = "destination-over";
-  squares.fillStyle = card.ground;
-  squares.fillRect(0, 0, WIDTH, HEIGHT);
-  return page;
+  return { squares: drawn, words };
 }
 
 /** The room of a figure under the words, which end at `from`. What has words on
@@ -445,20 +445,29 @@ function boxOf({ kind }: Figure, from: number): Spot {
   }
 }
 
+/** A canvas doesn't wait for a font: it writes with whatever is there. */
+export function typeset(card: Card) {
+  const { fontFamily } = getComputedStyle(document.body);
+  const said = `${card.title}${card.text ?? ""}${card.face ?? ""}${card.sheet?.rows ?? ""}${card.names ?? ""}@${card.handle}`;
+  return Promise.all(
+    [900, 700, 500].map((weight) =>
+      document.fonts.load(`${weight} 40px ${fontFamily}`, said),
+    ),
+  );
+}
+
 /**
  * A 9:16 poster of the screen: its colour, its words and its squares, in the
  * light of the stage. Without a stage (no WebGL) it is made of words.
  */
 export async function picture(card: Card, stage: Stage | null): Promise<File> {
-  // a canvas doesn't wait for a font: it writes with whatever is there
-  const { fontFamily } = getComputedStyle(document.body);
-  const said = `${card.title}${card.text ?? ""}${card.face ?? ""}${card.sheet?.rows ?? ""}${card.names ?? ""}@${card.handle}`;
-  await Promise.all(
-    [900, 700, 500].map((weight) =>
-      document.fonts.load(`${weight} 40px ${fontFamily}`, said),
-    ),
-  );
-  const page = poster(card, stage);
+  await typeset(card);
+  const [page, pen] = blank();
+  pen.fillStyle = card.ground;
+  pen.fillRect(0, 0, WIDTH, HEIGHT);
+  const { under, squares, words } = layers(card, stage);
+  for (const layer of [under, squares, words])
+    if (layer) pen.drawImage(layer, 0, 0);
   const blob = await new Promise<Blob | null>((done) =>
     page.toBlob(done, "image/png"),
   );

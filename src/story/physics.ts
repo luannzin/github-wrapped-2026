@@ -1,4 +1,5 @@
 import RAPIER from "@dimforge/rapier3d-simd";
+import { BACK, FRONT } from "./studio";
 
 // The squares while nobody holds them: real boxes in a shallow tray the size
 // of the screen. Poses live in the stage's arrays; this reads and writes them.
@@ -14,8 +15,6 @@ type Poses = {
 type Hit = (square: number, force: number) => void;
 
 const GRAVITY = -44;
-export const FRONT = 1.3;
-export const BACK = -2.8;
 
 export function createPhysics(poses: Poses) {
   const { position, velocity, rotation, spin, size } = poses;

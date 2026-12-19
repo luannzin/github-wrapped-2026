@@ -192,6 +192,16 @@ export default {
       pt: "Meu 2026 no GitHub: {total} contribuições, e descobri que eu sou {pet}. Me mostra o teu:",
     },
   },
+  film: {
+    // whoever scrolls past it asks what these squares are
+    opening: {
+      title: { en: "My 2026\non GitHub", pt: "Meu 2026\nno GitHub" },
+      text: {
+        en: "Every little square is a day. The greener, the busier.",
+        pt: "Cada quadradinho é um dia. Quanto mais verde, mais eu fiz.",
+      },
+    },
+  },
   link: {
     title: {
       en: "@{handle}’s 2026 on GitHub",

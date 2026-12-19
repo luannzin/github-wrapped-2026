@@ -1,12 +1,10 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { Pose } from "@/share/figures";
-import type { Print, Spot } from "@/share/picture";
+import { HEIGHT, type Print, type Spot, WIDTH } from "@/share/picture";
 import { FLAME, GRASS, INK, inkOn, PAPER, shadesOn, sink } from "./colors";
 import { createFaces, type Face, type Front } from "./faces";
 import type { Cell } from "./pets";
-import { BACK, createPhysics, FRONT } from "./physics";
+import { createPhysics } from "./physics";
 import {
   around,
   type Box,
@@ -24,6 +22,7 @@ import {
 } from "./shapes";
 import { createSheet, type Finger, type Sheet } from "./sheet";
 import type { Sound } from "./sound";
+import { BACK, createStudio, FRONT, unitOf } from "./studio";
 
 // The one actor of the story: a little square per day of the year. A square is
 // either loose, and physics moves it, or held, and a spring pulls it to its
@@ -32,8 +31,6 @@ import type { Sound } from "./sound";
 /** What rains on the door's bright lawn. */
 const RAIN = ["#ffffff", "#c9f5d2", "#30a14e", "#216e39", "#0d4a22"];
 
-const FIELD_OF_VIEW = 30;
-const AREA = 269; // squares' worth of screen: how big one looks
 /** The most room the pile takes, about a quarter of the screen: the words stand
  *  above it. */
 const HEAP = 175;
@@ -58,9 +55,53 @@ function symmetries(): THREE.Quaternion[] {
   return found;
 }
 
+/** Where some squares are in the world, how they turn, their three sides and
+ *  their colour, one after the other. */
+export type Crowd = {
+  at: Float32Array;
+  turn: Float32Array;
+  size: Float32Array;
+  color: Float32Array;
+};
+
+function crowdOf(mesh: THREE.InstancedMesh): Crowd {
+  const { count, instanceColor } = mesh;
+  const crowd = {
+    at: new Float32Array(count * 3),
+    turn: new Float32Array(count * 4),
+    size: new Float32Array(count * 3),
+    color: Float32Array.from(instanceColor?.array ?? []),
+  };
+  const matrix = new THREE.Matrix4();
+  const [at, size] = [new THREE.Vector3(), new THREE.Vector3()];
+  const turn = new THREE.Quaternion();
+  mesh.updateWorldMatrix(true, false);
+  for (let i = 0; i < count; i++) {
+    mesh.getMatrixAt(i, matrix);
+    matrix.premultiply(mesh.matrixWorld).decompose(at, turn, size);
+    // three gives a size of one to what has none
+    if (!matrix.determinant()) size.setScalar(0);
+    at.toArray(crowd.at, i * 3);
+    turn.toArray(crowd.turn, i * 4);
+    size.toArray(crowd.size, i * 3);
+  }
+  return crowd;
+}
+
 export function createStage(
   canvas: HTMLCanvasElement,
-  { count, calm, sound }: { count: number; calm: boolean; sound: Sound },
+  {
+    count,
+    calm,
+    sound,
+    blind = false,
+  }: {
+    count: number;
+    calm: boolean;
+    sound: Sound;
+    /** Nobody looks at it: it draws nothing and is asked for its shots. */
+    blind?: boolean;
+  },
 ) {
   const position = new Float32Array(count * 3);
   const velocity = new Float32Array(count * 3);
@@ -69,7 +110,11 @@ export function createStage(
   const size = new Float32Array(count);
   const sizeTo = new Float32Array(count);
   const sizeSpeed = new Float32Array(count);
-  const color = new Float32Array(count * 3);
+  const studio = createStudio(canvas, count, blind);
+  const { renderer, scene, camera, squares, floor } = studio;
+  const color = squares.instanceColor?.array as Float32Array;
+  const matrices = squares.instanceMatrix.array as Float32Array;
+  const faces = createFaces(scene);
   const colorTo = new Float32Array(count * 3);
   const goal = new Float32Array(count * 3);
   const goalTurn = new Float32Array(count * 4);
@@ -91,54 +136,6 @@ export function createStage(
     spin,
     size,
   });
-
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    alpha: true,
-    antialias: true,
-  });
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 1, 200);
-  const room = new RoomEnvironment();
-  const blur = new THREE.PMREMGenerator(renderer);
-  scene.environment = blur.fromScene(room, 0.04).texture;
-  scene.environmentIntensity = 0.26;
-  blur.dispose();
-
-  // Together the lights add up to one on a square seen from the front, so
-  // GitHub's greens come out as GitHub's greens
-  const sun = new THREE.DirectionalLight("#ffffff", 1.75);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.radius = 5;
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.03;
-  scene.add(sun, sun.target, new THREE.AmbientLight("#ffffff", 0.45));
-
-  // The page itself catches the shadows, words included
-  const paper = new THREE.ShadowMaterial({ opacity: 0.2 });
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), paper);
-  wall.position.z = BACK;
-  wall.receiveShadow = true;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 40), paper);
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(wall, floor);
-
-  const squares = new THREE.InstancedMesh(
-    new RoundedBoxGeometry(1, 1, 1, 3, 0.11),
-    new THREE.MeshStandardMaterial({ roughness: 0.5 }),
-    count,
-  );
-  squares.castShadow = true;
-  squares.receiveShadow = true;
-  squares.frustumCulled = false;
-  squares.instanceColor = new THREE.InstancedBufferAttribute(color, 3);
-  scene.add(squares);
-  const matrices = squares.instanceMatrix.array as Float32Array;
-  const faces = createFaces(scene);
 
   let unit = 1; // pixels per stage unit
   let width = 1;
@@ -280,6 +277,9 @@ export function createStage(
     physics.release(i);
   }
 
+  const fall = () => physics.step(1 / 60, loose, () => {});
+  let falling = 0; // steps that a blind stage still owes
+
   /** For those who asked for less motion: the fall is over before it is seen. */
   function settle() {
     for (let i = 0; i < count; i++) {
@@ -287,9 +287,13 @@ export function createStage(
       size[i] = sizeTo[i];
       physics.resizeSquare(i);
     }
-    for (let step = 0; step < 240; step++)
-      physics.step(1 / 60, loose, () => {});
+    falling = 240;
+    if (!blind) while (falling--) fall();
   }
+
+  /** In the hand. Less motion is also this one. */
+  const buzz = (milliseconds: number) =>
+    !calm && navigator.vibrate?.(milliseconds);
 
   /** Anywhere over the screen, to come down from. */
   const above = (s: number): Slot => ({
@@ -583,7 +587,7 @@ export function createStage(
     trauma = Math.max(trauma, eager * 0.28);
     if (charge.progress === 1) {
       if (was < 1) {
-        navigator.vibrate?.(25); // the finger is on the button, it can feel it
+        buzz(25); // the finger is on the button, it can feel it
         charge.onFull();
       }
       charge.full += dt;
@@ -710,25 +714,12 @@ export function createStage(
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return;
-    unit = Math.sqrt((w * h) / AREA);
+    unit = unitOf(w, h);
     width = w / unit;
     height = h / unit;
-    distance =
-      height / 2 / Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
+    distance = studio.fit(width, height);
     renderer.setPixelRatio(pixels);
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    floor.position.y = -height / 2;
-    sun.position.set(-width * 0.45, height * 0.65, 24);
-    const { camera: eye } = sun.shadow;
-    const reach = Math.max(width, height) * 0.62;
-    eye.left = -reach;
-    eye.right = reach;
-    eye.top = reach;
-    eye.bottom = -reach;
-    eye.far = 80;
-    eye.updateProjectionMatrix();
     physics.resize(width, height);
     arrange();
     look(0);
@@ -974,7 +965,7 @@ export function createStage(
         frozen = 0.09;
         trauma = 1;
         sound.boom();
-        navigator.vibrate?.(60);
+        buzz(60);
       }
       dress(GRASS);
       for (let i = 0; i < count; i++) {
@@ -1500,7 +1491,7 @@ export function createStage(
           else aim(day);
           trauma = Math.max(trauma, 0.2 + beat * 0.1);
           sound.boom(0.2 + beat * 0.12, 1.9 - beat * 0.18);
-          navigator.vibrate?.(10 + beat * 5);
+          buzz(10 + beat * 5);
         });
       });
       script = () => {
@@ -1627,7 +1618,7 @@ export function createStage(
         later(end + 1.05, () => {
           sound.boom(1);
           trauma = 0.9;
-          navigator.vibrate?.(40);
+          buzz(40);
           this.hop();
           onDone();
         });
@@ -1841,7 +1832,7 @@ export function createStage(
         slam() {
           sound.boom(0.9);
           trauma = 0.8;
-          navigator.vibrate?.(30);
+          buzz(30);
           for (let i = 0; i < count; i++)
             if (loose[i]) physics.kick(i, 0, 4 + Math.random() * 10, 0);
         },
@@ -1849,7 +1840,7 @@ export function createStage(
           sound.boom(0.3, 1.9 - line * 0.05);
           sound.note(line + 2, 0.24, line % 2 ? 0.4 : -0.4);
           trauma = Math.max(trauma, 0.3);
-          navigator.vibrate?.(8);
+          buzz(8);
         },
         land(hard) {
           sound.boom(hard, 1.9 - hard);
@@ -1930,42 +1921,80 @@ export function createStage(
       });
     },
 
-    /** Draws the squares on a poster, with this camera and this light: the shape
-     *  built again to fill `box`, or the `figure` that says where each one goes,
-     *  and the loose ones at the foot, piled no higher than `brim`. All in the
-     *  poster's pixels, the figure's with y up. */
+    /** Draws the squares on a poster, as `pose` puts them. */
     picture(
       poster: CanvasRenderingContext2D,
+      ...where: [box: Spot, brim: number, figure?: (Pose | undefined)[]]
+    ) {
+      this.pose(
+        () => {
+          renderer.render(scene, camera);
+          poster.drawImage(canvas, 0, 0);
+        },
+        ...where,
+      );
+    },
+
+    /** The same, as where everything is and not as a picture: the film takes it
+     *  from there. `floor` is where they stand. */
+    shot(box: Spot, brim: number, figure?: (Pose | undefined)[]) {
+      return this.pose(
+        () => ({
+          days: crowdOf(squares),
+          eyes: figure ? null : crowdOf(faces.eyes),
+          animal: sheet && !figure ? crowdOf(sheet.animal) : null,
+          floor: floor.position.y,
+        }),
+        box,
+        brim,
+        figure,
+      );
+    },
+
+    /** What a blind stage let go comes to rest, a little on every frame of
+     *  whoever is being looked at. */
+    async rest() {
+      while (falling > 0) {
+        await new Promise(requestAnimationFrame);
+        const until = performance.now() + 3;
+        while (falling-- > 0 && performance.now() < until) fall();
+      }
+    },
+
+    /** Puts the squares where a poster wants them, for as long as `take` takes,
+     *  with this camera and this light: the shape built again to fill `box`, or
+     *  the `figure` that says where each one goes, and the loose ones at the
+     *  foot, piled no higher than `brim`. All in the poster's pixels, the
+     *  figure's with y up. */
+    pose<T>(
+      take: () => T,
       box: Spot,
       brim: number,
       figure?: (Pose | undefined)[],
-    ) {
-      const { width: w, height: h } = poster.canvas;
+    ): T {
+      const [w, h] = [WIDTH, HEIGHT];
       const { clientWidth, clientHeight } = canvas;
       const view = canvas.getBoundingClientRect();
-      const screen = { unit, width, height, distance, home };
+      const screen = { unit, width, height, home };
       const poses = [position, rotation, size, color, colorTo];
       const kept = poses.map((values) => values.slice());
       const frame = (shown: typeof screen, ratio: number) => {
-        ({ unit, width, height, distance, home } = shown);
+        ({ unit, width, height, home } = shown);
+        distance = studio.fit(width, height);
         renderer.setPixelRatio(ratio);
         renderer.setSize(
           Math.round(width * unit),
           Math.round(height * unit),
           false,
         );
-        camera.aspect = width / height;
-        camera.updateProjectionMatrix();
-        floor.position.y = -height / 2;
       };
 
-      const scale = Math.sqrt((w * h) / AREA);
+      const scale = unitOf(w, h);
       frame(
         {
           unit: scale,
           width: w / scale,
           height: h / scale,
-          distance: (screen.distance * h) / scale / screen.height,
           // what the shape measures instead of the page
           home: {
             getBoundingClientRect: () =>
@@ -2086,8 +2115,7 @@ export function createStage(
       // a figure has its own, drawn over it
       faces.show(!figure);
       faces.step(9, 1, null);
-      renderer.render(scene, camera);
-      poster.drawImage(canvas, 0, 0);
+      const taken = take();
 
       // and the screen is as it was, before anybody sees it
       poses.forEach((values, i) => {
@@ -2101,6 +2129,7 @@ export function createStage(
       write(0);
       look(0);
       renderer.render(scene, camera);
+      return taken;
     },
 
     destroy() {
@@ -2111,12 +2140,10 @@ export function createStage(
       listening.abort();
       sound.charge(null);
       physics.destroy();
-      squares.geometry.dispose();
-      squares.material.dispose();
-      scene.environment?.dispose();
-      renderer.dispose();
+      studio.destroy();
     },
   };
 }
 
 export type Stage = ReturnType<typeof createStage>;
+export type Shot = ReturnType<Stage["shot"]>;
