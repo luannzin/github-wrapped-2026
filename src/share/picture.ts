@@ -19,8 +19,8 @@ export type Card = {
   face?: [string, string];
 };
 
-export const WIDTH = 1080;
-export const HEIGHT = 1920;
+const WIDTH = 1080;
+const HEIGHT = 1920;
 
 // Instagram and TikTok write over the top 250 pixels, the bottom 340 and, down
 // the right side, the last 120. Squares can go there, words can't.
@@ -120,11 +120,7 @@ function address(pen: Pen, { handle, ink, ground }: Card, y: number) {
   pen.fillText(handle, x, top + middle);
 }
 
-/**
- * A 9:16 poster of the screen: its colour, its words and its squares, lit and
- * piled as they are right now. Without a stage (no WebGL) it is made of words.
- */
-export function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
+function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
   const page = document.createElement("canvas");
   page.width = WIDTH;
   page.height = HEIGHT;
@@ -179,6 +175,10 @@ export function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
   return page;
 }
 
+/**
+ * A 9:16 poster of the screen: its colour, its words and its squares, lit and
+ * piled as they are right now. Without a stage (no WebGL) it is made of words.
+ */
 export async function picture(card: Card, stage: Stage | null): Promise<File> {
   // a canvas doesn't wait for a font: it writes with whatever is there
   const { fontFamily } = getComputedStyle(document.body);

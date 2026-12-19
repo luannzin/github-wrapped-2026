@@ -113,9 +113,9 @@ export function Share({
           type="button"
           aria-label={words.button.more}
           onClick={unfold}
-          className="key grid min-h-14 w-14 cursor-pointer place-items-center rounded-2xl bg-(--ink) text-(--ground)"
+          className="key grid min-h-14 w-14 cursor-pointer select-none place-items-center rounded-2xl bg-(--ink) text-(--ground) text-sm tracking-wide"
         >
-          <Icon d="M5 12h.01M12 12h.01M19 12h.01" heavy />
+          •••
         </button>
       )}
       <Panel
@@ -426,12 +426,12 @@ function Post({
   );
 }
 
-function Icon({ d, heavy }: { d: string; heavy?: boolean }) {
+function Icon({ d }: { d: string }) {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      className={`size-5 fill-none stroke-current ${heavy ? "stroke-[3.5]" : "stroke-[2.25]"}`}
+      className="size-5 fill-none stroke-[2.25] stroke-current"
       strokeLinecap="round"
       strokeLinejoin="round"
     >

@@ -6,9 +6,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { EASE_OUT } from "./ease";
 import { TextMorph } from "./text-morph";
 
-const EXIT = { duration: 0.12, ease: EASE_OUT } as const;
-// Faces fade in fast so the swap never shows an empty slot.
-const FADE_IN = { duration: 0.12, ease: EASE_OUT } as const;
+// So fast that the swap never shows an empty slot.
+const FADE = { duration: 0.12, ease: EASE_OUT } as const;
 // The check's stroke draws a beat after it starts to appear.
 const DRAW = { duration: 0.28, ease: EASE_OUT, delay: 0.06 } as const;
 
@@ -25,7 +24,7 @@ const ICON_VARIANTS = {
     opacity: 0,
     scale: reduce ? 1 : 0.25,
     filter: reduce ? "blur(0px)" : "blur(4px)",
-    transition: EXIT,
+    transition: FADE,
   }),
 };
 
@@ -86,7 +85,7 @@ export function DoneButton({
                 type: "spring",
                 duration: 0.3,
                 bounce: 0,
-                opacity: FADE_IN,
+                opacity: FADE,
               }}
               className="absolute inset-0"
             >
