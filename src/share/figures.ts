@@ -80,12 +80,7 @@ const luck = (i: number, throwing: number) =>
  *  side to side and never over `top`: what doesn't fit is out of the picture. Two
  *  deep, laid like bricks so that none goes into another, and as tall for a few
  *  big ones as for a lot of small ones. */
-function heap(
-  poses: Built["poses"],
-  count: number,
-  top: number,
-  shade?: (i: number) => string,
-) {
+function heap(poses: Built["poses"], count: number, top: number) {
   const rest = order(count).filter((day) => !poses[day]);
   const many = rest.length;
   const room = Math.max(0, 1920 + top);
@@ -111,7 +106,6 @@ function heap(
       z: -behind * s * 1.1 + ((at * 2 + row) % 3) * s * 0.3,
       s,
       turn: (c - 0.5) * (last ? 1.4 : 0.7),
-      shade: shade?.(i),
     };
   });
 }
