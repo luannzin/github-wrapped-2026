@@ -14,7 +14,7 @@ type Poses = {
 type Hit = (square: number, force: number) => void;
 
 const GRAVITY = -44;
-const FRONT = 1.3;
+export const FRONT = 1.3;
 export const BACK = -2.8;
 
 export function createPhysics(poses: Poses) {

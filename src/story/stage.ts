@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { GRASS, INK, inkOn, PAPER, shadesOn, sink } from "./colors";
-import { BACK, createPhysics } from "./physics";
+import type { Cell } from "./pets";
+import { BACK, createPhysics, FRONT } from "./physics";
 import {
   type Box,
   bars,
@@ -259,7 +260,7 @@ export function createStage(
     const clamp = THREE.MathUtils.clamp;
     position[p] = clamp(position[p], half - width / 2, width / 2 - half);
     position[p + 1] = Math.max(position[p + 1], half - height / 2);
-    position[p + 2] = clamp(position[p + 2], BACK + half, 1.3 - half);
+    position[p + 2] = clamp(position[p + 2], BACK + half, FRONT - half);
     loose[i] = 1;
     physics.release(i);
   }
@@ -326,8 +327,8 @@ export function createStage(
 
   /** The graph lies flat on the page: on the back wall, drawn to look as big
    *  as its box. */
-  const flat = () =>
-    graph(count, boxOf(home)).map(({ x, y, s }) => {
+  const flat = (element = home) =>
+    graph(count, boxOf(element)).map(({ x, y, s }) => {
       const z = BACK + s / 2;
       const nearer = 1 - z / distance;
       return { x: x * nearer, y: y * nearer, z, s: s * nearer };
@@ -649,6 +650,19 @@ export function createStage(
       h: box.height / unit,
     };
   };
+  /** Where each group stands. A poster has no page to measure: there they share
+   *  its box, side by side, or one over the other with room for a name. */
+  const lanesOf = (elements: Element[], down = false): Box[] => {
+    if (home instanceof Element) return elements.map(boxOf);
+    const { x, y, w, h } = boxOf(home);
+    const of = elements.length;
+    return elements.map((_, i) => {
+      const along = (i + 0.5) / of - 0.5;
+      return down
+        ? { x, y: y - along * h, w, h: (h / of) * 0.56 }
+        : { x: x + along * w, y, w: (w / of) * 0.84, h };
+    });
+  };
   const follow = (event: PointerEvent) => {
     if (event.pointerType === "mouse" || event.buttons)
       finger = at(event.clientX, event.clientY);
@@ -936,7 +950,7 @@ export function createStage(
           .sort((a, b) => counts[b] - counts[a]),
       );
       const parts = groups.map((group) => group.length);
-      build(() => seat(groups, towers(parts, elements.map(boxOf), 1)));
+      build(() => seat(groups, towers(parts, lanesOf(elements), 1)));
       for (let i = 0; i < count; i++)
         later((i / count) * 0.7 + Math.random() * 0.1, () =>
           hold(i, 130, 0.7, i % 24 ? -1 : Math.floor((i / count) * 8)),
@@ -993,7 +1007,7 @@ export function createStage(
       const totals = soFar.map((sums) => sums[sums.length - 1]);
       const parts = deal(totals, count);
       const groups = split(parts);
-      build(() => bars(parts, elements.map(boxOf)).flat());
+      build(() => bars(parts, lanesOf(elements, true)).flat());
       scatter();
       const start = 0.9;
       const month = 0.46;
@@ -1141,7 +1155,7 @@ export function createStage(
         const faces = elements.map((element, who) => {
           const { x, y, w, h } = boxOf(element);
           const s = Math.min(w * 0.82, h * 0.6) * (who ? share : 1) * grown;
-          return { x, y: y - h / 2 + s / 2, z: 1.3 - s / 2, s };
+          return { x, y: y - h / 2 + s / 2, z: FRONT - s / 2, s };
         });
         return seat([pair, eyes], [faces, faces.flatMap((s, i) => gaze(i, s))]);
       });
@@ -1228,7 +1242,7 @@ export function createStage(
         full = Math.min(w * 0.74, h * 0.8);
         const s = full * share;
         // its face stays at the front of the tray however big it gets
-        return seat([[day]], [[{ x, y, z: 1.3 - s / 2, s }]]);
+        return seat([[day]], [[{ x, y, z: FRONT - s / 2, s }]]);
       });
       beats.forEach((next, beat) => {
         later(1.4 + beat * 0.44, () => {
@@ -1361,6 +1375,131 @@ export function createStage(
       });
     },
 
+    /** An animal is built from its feet up, on a lawn of the days left over. It
+     *  opens its eyes, breathes, leans towards the finger and jumps if poked. */
+    creature(cells: Cell[], onDone: () => void) {
+      begin();
+      const body = cells.slice(0, count);
+      const tall = body[body.length - 1].y + 1;
+      const frame = () => {
+        const { x, y, w, h } = boxOf(home);
+        return { x, feet: y - h / 2, cell: Math.min(w / 16, h / tall) };
+      };
+      build(() => {
+        const { x, feet, cell } = frame();
+        return body.map((at) => ({
+          x: x + (at.x - 7.5) * cell,
+          y: feet + (at.y + 0.5) * cell,
+          z: at.lid ? cell * 0.3 : 0,
+          s: cell * 0.98,
+        }));
+      });
+      scatter();
+      for (let i = body.length; i < count; i++) {
+        paint(i, RAIN[2 + (i % 3)]);
+        sizeTo[i] = 0.75;
+        // to both sides, out of the animal's way
+        if (loose[i])
+          physics.kick(i, (i % 2 ? 1 : -1) * (6 + Math.random() * 12), 4, 0);
+        else release(i);
+      }
+      body.forEach((at, i) => {
+        const up = i / body.length;
+        later(0.9 + up * 1.7 + Math.random() * 0.1, () => {
+          paint(i, at.lid ?? at.color);
+          hold(i, 200, 0.66, i % 12 ? -1 : Math.floor(up * 12));
+        });
+      });
+
+      const eyes = body.flatMap(({ lid }, i) => (lid ? [i] : []));
+      const look = (shut: boolean) => {
+        for (const i of eyes)
+          paint(i, (shut && body[i].lid) || body[i].color, true);
+      };
+      const awake = 2.9;
+      const flight = 0.46; // seconds in the air
+      const began = time;
+      let jumped = Number.NEGATIVE_INFINITY;
+      let flying = false;
+      let poked = false;
+      let shut = false;
+      const jump = () => {
+        if (time - jumped < flight) return;
+        jumped = time;
+        flying = true;
+        sound.note(7, 0.26);
+        later(0.09, () => sound.note(9, 0.26));
+      };
+      later(awake, () => {
+        look(false);
+        if (!calm) jump();
+      });
+      later(awake + 0.55, () => {
+        sound.chord([0, 2, 4, 5, 7]);
+        onDone();
+      });
+      script = () => {
+        const now = time - began;
+        if (calm || now < awake) return;
+        const { x, feet, cell } = frame();
+        const inside =
+          finger !== null &&
+          Math.abs(finger.x - x) < cell * 8 &&
+          Math.abs(finger.y - feet - (tall * cell) / 2) < (tall * cell) / 2;
+        if ((inside && !poked) || time - jumped > 5) jump();
+        poked = inside;
+        const blinks = now % 3.1 < 0.13;
+        if (blinks !== shut) look(blinks);
+        shut = blinks;
+
+        const since = time - jumped;
+        if (flying && since >= flight) {
+          flying = false;
+          trauma = Math.max(trauma, 0.3);
+          sound.knock(1.8, 0.6, 0);
+          this.hop();
+        }
+        const up = flying ? 1 - ((since / flight) * 2 - 1) ** 2 : 0;
+        const crouch = flying ? 0 : Math.exp((flight - since) * 9) * 0.16;
+        const stretch = 1 + Math.sin(now * 2.4) * 0.012 + up * 0.06 - crouch;
+        const lean = finger
+          ? THREE.MathUtils.clamp((finger.x - x) / (width / 2), -1, 1)
+          : Math.sin(now * 0.9) * 0.3;
+        body.forEach((at, i) => {
+          const slot = slots[i];
+          if (!slot) return;
+          const high = (slot.y - feet) / (tall * cell);
+          const glance = at.lid ? 0.35 : 0;
+          goal[i * 3] = slot.x + lean * cell * (high ** 1.5 * 1.8 + glance);
+          goal[i * 3 + 1] = feet + (slot.y - feet) * stretch + up * cell * 3.2;
+        });
+      };
+      if (calm) settle();
+    },
+
+    /** The whole year goes back to the graph it came from, inside `element`. */
+    finale(element: Element, ground: string, onDone: () => void) {
+      begin();
+      dress(ground);
+      // a poster brings a box of its own
+      build(() => flat(home instanceof Element ? element : home));
+      for (let i = 0; i < count; i++)
+        later((i / count) * 1.1 + Math.random() * 0.15, () =>
+          hold(i, 120, 0.66, i % 16 ? -1 : Math.floor((i / count) * 14)),
+        );
+      later(1.8, () => {
+        trauma = 0.5;
+        sound.boom(0.6);
+        sound.chord([0, 2, 4, 5, 7, 9]);
+        if (!calm)
+          for (let i = 0; i < count; i++)
+            later((position[i * 3] / width + 0.5) * 0.5, () => {
+              velocity[i * 3 + 2] += 12;
+            });
+        onDone();
+      });
+    },
+
     /** Draws the squares on a poster, with this camera and this light: the shape
      *  built again to fill `box`, and the loose ones at the foot, piled no
      *  higher than `brim`. All in the poster's pixels. Says where the shape
@@ -1434,9 +1573,9 @@ export function createStage(
         box.height / unit / (top - bottom),
       );
       const { x, y } = boxOf(home);
-      // one square on its way down doesn't make the pile any higher
+      // a few squares on their way down don't make the pile any higher
       tops.sort((a, b) => a - b);
-      const highest = tops[Math.floor(tops.length * 0.95)] ?? -Infinity;
+      const highest = tops[Math.floor(tops.length * 0.985)] ?? -Infinity;
       const sunk = Math.max(0, highest - (height / 2 - brim / unit));
       floor.position.y -= sunk;
 
@@ -1444,12 +1583,21 @@ export function createStage(
         const p = i * 3;
         const slot = places[i];
         if (!loose[i] && slot) {
-          const near = nearer(slot.z);
-          position[p] = slot.x * fit + (x - ((left + right) / 2) * fit) * near;
+          // It grows towards the back, with its front where it was: what stands
+          // on a face still does. The wall stops it, unless it is too big to
+          // fit between the two.
+          const s = slot.s * fit;
+          const z = Math.max(
+            Math.min(BACK, FRONT - s) + s / 2,
+            FRONT + (slot.z - FRONT) * fit,
+          );
+          const near = nearer(z);
+          const grow = (fit * near) / nearer(slot.z);
+          position[p] = slot.x * grow + (x - ((left + right) / 2) * fit) * near;
           position[p + 1] =
-            slot.y * fit + (y - ((bottom + top) / 2) * fit) * near;
-          position[p + 2] = slot.z;
-          size[i] = slot.s * fit;
+            slot.y * grow + (y - ((bottom + top) / 2) * fit) * near;
+          position[p + 2] = z;
+          size[i] = s;
           rotation.set(goalTurn.subarray(i * 4, i * 4 + 4), i * 4);
         } else {
           position[p] *= grown;

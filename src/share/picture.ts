@@ -1,4 +1,5 @@
 import { YEAR } from "@/lib/year";
+import type { Cell } from "@/story/pets";
 import type { Stage } from "@/story/stage";
 
 /** A screen of the story, as somebody would post it. */
@@ -17,6 +18,13 @@ export type Card = {
   under?: boolean;
   /** Written on the squares in the ground's colour: a big line and a small one. */
   face?: [string, string];
+  /** Who each group of squares is, the best one lit: written under columns, or
+   *  over bars that lie down. */
+  lanes?: { names: string[]; best: number; down?: boolean };
+  /** A value and what it is, in two columns at the foot. */
+  rows?: [string, string][];
+  /** The animal of the year, beside the title. */
+  pet?: Cell[];
 };
 
 const WIDTH = 1080;
@@ -120,6 +128,61 @@ function address(pen: Pen, { handle, ink, ground }: Card, y: number) {
   pen.fillText(handle, x, top + middle);
 }
 
+/** The names the stage left room for, when it split the room between lanes. */
+function label(pen: Pen, card: Card, room: DOMRect, shape: DOMRect) {
+  if (!card.lanes) return;
+  const { names, best, down } = card.lanes;
+  const part = (down ? room.height : room.width) / names.length;
+  names.forEach((name, i) => {
+    const block = set(pen, name, BOLD, down ? 38 : 46, 1);
+    const long = widest(pen, block.lines);
+    const y = down
+      ? shape.y + i * part - block.height - 8
+      : shape.y + shape.height + 24;
+    const x = down ? LEFT : room.x + (i + 0.5) * part - long / 2;
+    if (i === best) {
+      const aside = Math.max(down ? 18 : 0, (block.height - long) / 2 + 4);
+      pen.beginPath();
+      pen.roundRect(x - aside, y, long + aside * 2, block.height, 99);
+      pen.fill();
+      pen.fillStyle = card.ground;
+    }
+    write(pen, block, x, y);
+    pen.fillStyle = card.ink;
+  });
+}
+
+const LINE = 116; // a line of the table: a value over what it is
+
+function table(pen: Pen, rows: [string, string][], y: number) {
+  const wide = (WIDE - 36) / 2;
+  rows.forEach(([value, label], i) => {
+    const x = LEFT + (i % 2) * (wide + 36);
+    const top = y + Math.floor(i / 2) * LINE;
+    const big = set(pen, value, LOUD, 64, 1, wide);
+    // a long name is set smaller, and still stands on the same line
+    write(pen, big, x, top + 63 - big.height);
+    write(pen, set(pen, label, PLAIN, 33, 1, wide), x, top + 61);
+  });
+}
+
+/** Stands on `foot`, against the right edge. */
+function portrait(pen: Pen, cells: Cell[], foot: number, tall: number) {
+  const cell = tall / (Math.max(...cells.map(({ y }) => y)) + 1);
+  for (const { x, y, color } of cells) {
+    pen.fillStyle = color;
+    pen.beginPath();
+    pen.roundRect(
+      WIDTH - LEFT - (16 - x) * cell,
+      foot - (y + 1) * cell,
+      cell - 1.5,
+      cell - 1.5,
+      cell * 0.16,
+    );
+    pen.fill();
+  }
+}
+
 function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
   const page = document.createElement("canvas");
   page.width = WIDTH;
@@ -129,15 +192,21 @@ function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
   const what = set(pen, `GitHub ${YEAR}`, PLAIN, 44, 1);
   const who = set(pen, `@${card.handle}`, BOLD, 44, 1, 600);
   const hand = card.title.split("\n").length;
-  const loud = set(pen, card.title, LOUD, 196, Math.max(2, hand));
+  const wide = card.pet ? WIDE / 2 : WIDE; // the animal takes the other half
+  const loud = set(pen, card.title, LOUD, 196, Math.max(2, hand), wide);
   const plain = card.text ? set(pen, card.text, PLAIN, 50, 3, 860) : null;
   const words = loud.height + (plain ? plain.height + 28 : 0);
 
+  const rows = card.rows ?? [];
   const start = TOP + what.height + 40;
-  const end = FOOT - ROW - 76; // the address and the air over it
+  // the table, the address and the air over them
+  const end = FOOT - ROW - 76 - Math.ceil(rows.length / 2) * LINE;
   const room = card.under
     ? new DOMRect(LEFT, start + 16, WIDE, end - words - start - 76)
-    : new DOMRect(LEFT, start + words + 64, WIDE, end - words - start - 64);
+    : rows.length
+      ? new DOMRect(LEFT, start + words + 44, WIDE, end - words - start - 88)
+      : new DOMRect(LEFT, start + words + 64, WIDE, end - words - start - 64);
+  if (card.lanes && !card.lanes.down) room.height -= 70; // for the names
 
   // With nothing but a pile, or no squares at all, the address follows the
   // words and the pile gets what is left
@@ -160,7 +229,11 @@ function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
   const y = card.under && shape ? end - words : start;
   write(pen, loud, LEFT, y);
   if (plain) write(pen, plain, LEFT, y + loud.height + 28);
+  table(pen, rows, end);
   address(pen, card, foot);
+  if (card.pet) portrait(pen, card.pet, y + loud.height, loud.height);
+  pen.fillStyle = card.ink;
+  if (shape) label(pen, card, room, shape);
 
   if (card.face && shape) {
     pen.fillStyle = card.ground;
@@ -182,7 +255,7 @@ function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
 export async function picture(card: Card, stage: Stage | null): Promise<File> {
   // a canvas doesn't wait for a font: it writes with whatever is there
   const { fontFamily } = getComputedStyle(document.body);
-  const said = `${card.title}${card.text ?? ""}${card.face ?? ""}@${card.handle}`;
+  const said = `${card.title}${card.text ?? ""}${card.face ?? ""}${card.rows ?? ""}${card.lanes?.names ?? ""}@${card.handle}`;
   await Promise.all(
     [900, 700, 500].map((weight) =>
       document.fonts.load(`${weight} 40px ${fontFamily}`, said),

@@ -43,6 +43,7 @@ const SHADES: Record<string, string[]> = {
   [PAPER]: ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"],
   [NIGHT]: ["#2b333d", "#0e6630", "#1d8c3f", "#2bb04c", "#39d353"],
   [GRASS]: ["#a9ebb8", "#c9f5d2", "#e6fbea", "#ffffff", "#ffffff"],
+  [LAWN]: ["#5ddb72", "#8ee79d", "#b6f0c0", "#dbf8e0", "#ffffff"],
   [STAR]: ["#57606a", "#484f58", "#3a4149", "#2f353c", "#24292f"],
 };
 

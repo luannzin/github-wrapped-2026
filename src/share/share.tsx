@@ -13,12 +13,10 @@ import {
 import { DoneButton } from "@/beui/done-button";
 import { EASE_OUT, SPRING_LAYOUT, SPRING_PRESS } from "@/beui/ease";
 import { QrCode } from "@/beui/qr-code";
+import { TiltCard } from "@/beui/tilt-card";
 import { type Locale, translations } from "@/i18n/generated";
 import type { Stage } from "@/story/stage";
 import { type Card, picture } from "./picture";
-
-/** How long the last squares take to land after the words do. */
-const SETTLE = 900;
 
 /** A phone whose own share sheet takes a picture. Elsewhere, the panel. */
 const hasSheet = () =>
@@ -47,10 +45,16 @@ export function Share({
   card,
   stage,
   locale,
+  after = 0.9,
+  main = false,
 }: {
   card: Card;
   stage: RefObject<Stage | null>;
   locale: Locale;
+  /** Seconds the last squares take to land after the words do. */
+  after?: number;
+  /** The one thing to do on this screen, and not the second. */
+  main?: boolean;
 }) {
   const words = translations[locale].share;
   const [shot, setShot] = useState<Shot | null>(null);
@@ -69,14 +73,14 @@ export function Share({
       if (gone) return;
       url = URL.createObjectURL(file);
       setShot({ file, url });
-    }, SETTLE);
+    }, after * 1000);
     return () => {
       gone = true;
       clearTimeout(timer);
       URL.revokeObjectURL(url);
       setShot(null);
     };
-  }, [drawn, stage]);
+  }, [drawn, stage, after]);
 
   function unfold() {
     // open before what goes inside exists, so nothing in there measures zero
@@ -99,25 +103,19 @@ export function Share({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: nothing to press here, it keeps a tap on the buttons from reaching the scene behind them
     // biome-ignore lint/a11y/useKeyWithClickEvents: same as above
-    <div className="flex gap-2" onClick={(event) => event.stopPropagation()}>
+    <div className="land" onClick={(event) => event.stopPropagation()}>
       <button
         type="button"
         onClick={share}
-        className="key group flex min-h-14 cursor-pointer select-none items-center gap-3 rounded-2xl bg-(--ink) ps-5 pe-6 font-bold text-(--ground) text-lg"
+        className={`key group flex min-h-14 cursor-pointer select-none items-center gap-3 rounded-2xl ps-4 pe-5 font-bold sm:ps-5 sm:pe-6 sm:text-lg ${
+          main
+            ? "bg-(--ink) text-(--ground)"
+            : "border-2 border-(--ink) bg-(--ground) text-(--ink)"
+        }`}
       >
         <Print shot={shot} id={poster} />
-        {words.button.share}
+        {words.button}
       </button>
-      {sheet && (
-        <button
-          type="button"
-          aria-label={words.button.more}
-          onClick={unfold}
-          className="key grid min-h-14 w-14 cursor-pointer select-none place-items-center rounded-2xl bg-(--ink) text-(--ground) text-sm tracking-wide"
-        >
-          •••
-        </button>
-      )}
       <Panel
         dialog={dialog}
         open={open}
@@ -278,17 +276,19 @@ function Panel({
               {/* above the buttons, because it flies in over them */}
               <div className="relative z-10 aspect-9/16 h-[min(36dvh,20rem)] sm:h-[min(80dvh,35rem)]">
                 {shot && (
-                  // biome-ignore lint/performance/noImgElement: drawn here a moment ago, there is nothing to optimize
-                  <motion.img
-                    layoutId={reduce ? undefined : id}
-                    layoutCrossfade={false}
-                    src={shot.url}
-                    alt={words.picture({
-                      title: card.title.replace("\n", " "),
-                    })}
-                    className="size-full rounded-xl"
-                    transition={SPRING_LAYOUT}
-                  />
+                  <TiltCard>
+                    {/* biome-ignore lint/performance/noImgElement: drawn here a moment ago, there is nothing to optimize */}
+                    <motion.img
+                      layoutId={reduce ? undefined : id}
+                      layoutCrossfade={false}
+                      src={shot.url}
+                      alt={words.picture({
+                        title: card.title.replace("\n", " "),
+                      })}
+                      className="size-full rounded-xl"
+                      transition={SPRING_LAYOUT}
+                    />
+                  </TiltCard>
                 )}
               </div>
               <div className="flex w-full flex-col gap-2 sm:w-80 sm:pt-12">

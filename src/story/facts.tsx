@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
-import type { Locale, translations } from "@/i18n/generated";
+import type { CSSProperties, ReactNode } from "react";
+import { type Locale, translations } from "@/i18n/generated";
 import type { Commits } from "@/lib/commits";
+import { petOf } from "@/lib/pet";
 import {
   biggestDayOf,
   codeAgeOf,
@@ -10,9 +11,11 @@ import {
   weekdayOf,
   type Year,
 } from "@/lib/year";
+import type { Card } from "@/share/picture";
 import {
   DELETED,
   INK,
+  LAWN,
   LINK,
   MERGED,
   NIGHT,
@@ -21,9 +24,16 @@ import {
   STAR,
   WARNING,
 } from "./colors";
+import { type Cell, cellsOf } from "./pets";
 import { deal } from "./shapes";
 import type { Stage } from "./stage";
 import type { Voice } from "./words";
+
+export const percent = (share: number) =>
+  share && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`;
+
+/** A value and what it is. */
+type Row = [value: string, label: string];
 
 /** One true thing about the year, on a screen of its own: first the question,
  *  while the squares work it out, then the answer. */
@@ -34,6 +44,12 @@ export type Fact = {
   answer: Voice;
   /** What only the squares say, for those who can't see them. */
   figure?: string;
+  /** The same thing said by the person, on the picture they post. */
+  card: Omit<Card, "ground" | "ink" | "handle">;
+  /** Seconds the squares still move after the answer, before that picture. */
+  after?: number;
+  /** Its line on the card that sums the year up. */
+  row?: Row;
   /** What the page shows among the squares. `data-lane` marks the boxes the
    *  squares fill, `data-counter` what `count` writes on. */
   page?: (landed: boolean) => ReactNode;
@@ -70,12 +86,9 @@ const lit = "bg-(--ink) text-(--ground)";
 
 /** What a year has to tell, null where it has nothing to say. `commits` can
  *  arrive later than the year, or never. */
-export function factsOf(
-  year: Year,
-  commits: Commits | null,
-  locale: Locale,
-  words: (typeof translations)[Locale]["story"],
-) {
+export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
+  const { story: words, share: mine } = translations[locale];
+  const labels = words.card;
   const language = locale === "pt" ? "pt-BR" : "en-US";
   const digits = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
   const write = (value: number) =>
@@ -85,6 +98,9 @@ export function factsOf(
       dateOf(day),
     );
   const dayOf = (day: number) => date(day, { day: "numeric", month: "long" });
+  // on a picture, "11 de dezembro" stays on one line
+  const tied = (text: string) => text.replaceAll(" ", "\u00a0");
+  const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
   // 4 January 2026 was a Sunday
   const weekdayName = (weekday: number, length: "long" | "narrow" = "long") =>
     date(3 + weekday, { weekday: length }).replace("-feira", "");
@@ -99,11 +115,23 @@ export function factsOf(
     const { day, count, normal, times } = found;
     const told = words.biggest;
     const length = write(count).length;
+    const values = {
+      date: tied(dayOf(day)),
+      count: write(count),
+      normal: write(normal),
+    };
     return {
       id: "biggest",
       ground: SPONSOR,
       ask: { title: told.ask },
       figure: write(count),
+      row: [write(count), labels.biggest],
+      card: {
+        title: mine.biggest.title,
+        text: mine.biggest.text(values),
+        face: [write(count), mine.biggest.face],
+        post: mine.biggest.post(values),
+      },
       answer: {
         title: inTwo(dayOf(day)),
         text: told.answer({ normal: write(normal), times: write(times) }),
@@ -140,20 +168,26 @@ export function factsOf(
     if (!found) return null;
     const { first, last, length, alive } = found;
     const told = words.streak;
-    const days = String(length);
+    const values = {
+      days: String(length),
+      first: tied(dayOf(first)),
+      last: tied(dayOf(last)),
+    };
+    const { days } = values;
     return {
       id: "streak",
       ground: WARNING,
       ask: { title: told.ask },
       answer: alive
-        ? {
-            title: told.stands,
-            text: told.since({ days, first: dayOf(first) }),
-          }
-        : {
-            title: told.fell,
-            text: told.from({ days, first: dayOf(first), last: dayOf(last) }),
-          },
+        ? { title: told.stands, text: told.since(values) }
+        : { title: told.fell, text: told.from(values) },
+      row: [days, labels.streak],
+      after: alive ? undefined : 2.4, // it has yet to fall
+      card: {
+        title: mine.streak.title(values),
+        text: alive ? mine.streak.textAlive(values) : mine.streak.text(values),
+        post: alive ? mine.streak.postAlive(values) : mine.streak.post(values),
+      },
       page: () => (
         // the number stands high: the tower falls to its side of the floor
         <div
@@ -202,12 +236,22 @@ export function factsOf(
       ground: MERGED,
       ask: { title: told.ask },
       answer: {
-        title: title[0].toUpperCase() + title.slice(1),
+        title: capital(title),
         text: !weekends.worked
           ? told.never(values)
           : weekends.worked / weekends.of > 0.85
             ? told.always(values)
             : told.some(values),
+      },
+      row: [capital(title), labels.weekday],
+      card: {
+        title: mine.weekday.title({ day: title }),
+        text: mine.weekday.text(values),
+        lanes: {
+          names: totals.map((_, at) => weekdayName(at, "narrow")),
+          best,
+        },
+        post: mine.weekday.post({ ...values, day: title }),
       },
       page: (landed) => (
         <div aria-hidden className="m-auto flex size-full max-w-2xl gap-1">
@@ -256,6 +300,13 @@ export function factsOf(
         title: told.title,
         text: `${age < 18 ? told.minor : told.adult} ${why}`,
       },
+      row: [String(age), labels.age],
+      card: {
+        under: true,
+        title: mine.age.title,
+        text: mine.age.text,
+        post: mine.age.post({ age: String(age) }),
+      },
       play: (stage, { done }) =>
         stage.digits(
           String(age),
@@ -286,7 +337,11 @@ export function factsOf(
     });
     const since = leaders.findLastIndex((leader) => leader !== winner) + 1;
     const before = leaders[since - 1];
-    const values = { commits: write(winner.commits), month: month(since) };
+    const values = {
+      repo: nameOf(winner.repo),
+      commits: write(winner.commits),
+      month: month(since),
+    };
     // in alphabetical order, so the lanes don't give the answer away
     const racers = race.toSorted((a, b) =>
       nameOf(a.repo).localeCompare(nameOf(b.repo)),
@@ -296,10 +351,21 @@ export function factsOf(
       ground: STAR,
       ask: { title: told.ask },
       answer: {
-        title: breakName(nameOf(winner.repo)),
+        title: breakName(values.repo),
         text: before
           ? told.passed({ ...values, before: nameOf(before.repo) })
           : told.led(values),
+      },
+      row: [values.repo, labels.project],
+      card: {
+        title: breakName(values.repo),
+        text: mine.projects.text(values),
+        lanes: {
+          names: racers.map(({ repo }) => nameOf(repo)),
+          best: racers.indexOf(winner),
+          down: true,
+        },
+        post: mine.projects.post(values),
       },
       page: (landed) => (
         <div
@@ -381,6 +447,12 @@ export function factsOf(
         ? `${message.slice(0, 60).trimEnd()}…`
         : message;
     const values = { repo: nameOf(repo), message: said ?? "" };
+    const title =
+      awake < 2 * 60
+        ? told.evening(when)
+        : awake < 7 * 60
+          ? told.small(when)
+          : told.morning(when);
     return {
       id: "night",
       ground: NIGHT,
@@ -388,13 +460,18 @@ export function factsOf(
       figure: ticks[8],
       answer: {
         small: true,
-        title:
-          awake < 2 * 60
-            ? told.evening(when)
-            : awake < 7 * 60
-              ? told.small(when)
-              : told.morning(when),
+        title,
         text: said ? told.said(values) : told.where(values),
+      },
+      row: [ticks[8], labels.night],
+      card: {
+        under: true,
+        title,
+        text: mine.night.text(values),
+        post: mine.night.post({
+          time: ticks[8],
+          when: title.replace("\n", " "),
+        }),
       },
       play: (stage, { done }) => stage.clock(ticks, day, NIGHT, done),
     };
@@ -420,6 +497,13 @@ export function factsOf(
               ? told.tied({ word: second.word })
               : third && told.next({ second: second.word, third: third.word }),
       },
+      row: [said, labels.word],
+      card: {
+        under: true,
+        title: mine.word.title,
+        text: mine.word.text({ count: atLeast(count) }),
+        post: mine.word.post({ word: said, count: atLeast(count) }),
+      },
       play: (stage, { done }) => stage.stamp(letters, DELETED, done),
     };
   }
@@ -428,14 +512,21 @@ export function factsOf(
     if (!commits?.feat) return null;
     const { name, ai, commits: signed, of } = commits.feat;
     const told = words.feat;
-    const values = { count: atLeast(signed) };
+    const [first] = name.split(" ");
+    const values = { name: first, count: atLeast(signed) };
     return {
       id: "feat",
       ground: LINK,
       ask: { title: told.ask },
       answer: {
-        title: told.title({ name: name.split(" ")[0] }),
+        title: told.title(values),
         text: ai ? told.ai(values) : told.person(values),
+      },
+      row: [first, labels.feat],
+      card: {
+        title: told.title(values),
+        text: mine.feat.text(values),
+        post: mine.feat.post(values),
       },
       page: (landed) => (
         <div aria-hidden className="m-auto flex size-full max-w-2xl gap-2">
@@ -464,7 +555,43 @@ export function factsOf(
     };
   }
 
-  return {
+  function pet(): (Fact & { cells: Cell[]; name: string }) | null {
+    const found = petOf(year, commits);
+    if (!found) return null;
+    const told = words.pet;
+    const name = told.name[found.name];
+    const [top] = year.languages;
+    const values = {
+      share: percent(found.share ?? 0),
+      repo: nameOf(found.repo ?? ""),
+      times: write(found.times ?? 0),
+      seen: String(found.seen),
+      of: String(found.of),
+    };
+    const why = told.text[found.name](values);
+    const said = mine.pet.text[found.name](values);
+    const cells = cellsOf(found.name, top?.color ?? LAWN);
+    return {
+      cells,
+      name,
+      id: "pet",
+      ground: SPONSOR,
+      ask: { title: told.ask },
+      answer: {
+        title: inTwo(told.answer({ pet: name })),
+        text: top ? `${why} ${told.scarf({ language: top.name })}` : why,
+      },
+      row: [capital(name.slice(name.indexOf(" ") + 1)), labels.pet],
+      card: {
+        title: inTwo(mine.pet.title({ pet: name })),
+        text: said,
+        post: mine.pet.post({ pet: name, why: said }),
+      },
+      play: (stage, { done }) => stage.creature(cells, done),
+    };
+  }
+
+  const told = {
     biggest: biggest(),
     streak: streak(),
     weekday: weekday(),
@@ -473,5 +600,70 @@ export function factsOf(
     night: night(),
     word: word(),
     feat: feat(),
+    pet: pet(),
   };
+
+  /** Everything on one card, the eight best lines of it at most. */
+  function finale(): Fact | null {
+    if (!told.pet) return null; // a year with nothing in it
+    const total = digits.format(year.total);
+    const [top] = year.languages;
+    const all: (Row | undefined)[] = [
+      [total, labels.total],
+      told.pet.row,
+      top && [top.name, labels.language],
+      told.projects?.row,
+      told.streak?.row,
+      told.night?.row,
+      told.word?.row,
+      told.feat?.row,
+      told.weekday?.row,
+      told.biggest?.row,
+      told.age?.row,
+    ];
+    const known = all.filter((row) => row !== undefined);
+    const rows = known.slice(0, Math.min(8, known.length & ~1)); // in pairs
+    return {
+      id: "card",
+      ground: LAWN,
+      ask: { title: labels.title },
+      answer: { title: labels.title },
+      card: {
+        title: mine.card.title,
+        rows,
+        pet: told.pet.cells,
+        post: mine.card.post({ total, pet: told.pet.name }),
+      },
+      page: (landed) => (
+        <div className="m-auto flex size-full max-w-4xl flex-col gap-5">
+          <div data-lane aria-hidden className="min-h-0 w-full flex-1" />
+          <dl
+            className={`relative z-20 grid grid-cols-2 gap-x-5 gap-y-2.5 text-start sm:grid-cols-4 sm:gap-y-6 short:grid-cols-2 short:gap-y-1.5 ${landed ? "" : "invisible"}`}
+          >
+            {rows.map(([value, label], i) => (
+              <div
+                key={label}
+                // a low screen keeps four of them: the graph needs its room
+                className={`@container flex flex-col-reverse [@container(height<23rem)]:nth-[n+5]:hidden ${landed ? "land" : ""}`}
+                style={{ "--late": `${i * 80}ms` } as CSSProperties}
+              >
+                <dt className="truncate font-medium text-sm">{label}</dt>
+                <dd
+                  className="font-black leading-tight tracking-tight"
+                  style={{
+                    fontSize: `min(1.75rem, ${100 / (0.66 * value.length)}cqi)`,
+                  }}
+                >
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ),
+      play: (stage, { lanes, done }) => stage.finale(lanes[0], LAWN, done),
+    };
+  }
+
+  return { ...told, finale: finale() };
 }

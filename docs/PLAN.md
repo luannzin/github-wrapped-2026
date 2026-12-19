@@ -15,7 +15,7 @@ Four rules that decide every argument:
 3. **Everything on screen is true.** A fact we can't measure doesn't get a joke, it gets cut.
 4. **Nobody gets a sad year.** Twelve commits is "no rush", not a low score.
 
-Dropped on the way here, so nobody proposes them again without something new: a clay movie trailer (passive, and twelve genres are twelve templates, not one film per person), and a pet as the centre (fine as a detail, never the point).
+Dropped on the way here, so nobody proposes them again without something new: a clay movie trailer (passive, and twelve genres are twelve templates, not one film per person), and a pet as the centre (it is one screen near the end, never the point).
 
 Others who did a year on GitHub, checked on 2026-12-19: [GitBlend](https://gitblend.com/wrapped) (story, 3D city, video), [Git City](https://raw.githubusercontent.com/srizzon/git-city/main/README.md) (a building per profile), [Git Wrapped 3D](https://github.com/IagoPorto/git-wrapped-3d) (a star per day), [git-wrapped.com](https://git-wrapped.com) (a card in four styles). An idea somebody already had is welcome here when ours is better.
 
@@ -27,19 +27,22 @@ Each one answers a question the person already has in their head when they get t
 | --- | --- | --- | --- | --- |
 | 1 | The graph | "Is this really me?" | The year fills in week by week, as a tune. A tap knocks it all down from where the finger hit | Calendar |
 | 2 | The number | "How much did I do? Is that a lot? More than last year?" | Hold: the days fly up one by one into a ball while the count rises. Let go: it bursts and lands as the total | Calendar, and 2025's total |
-| 3 | Your day of the week | "When am I at my best?" | Every day drops into its weekday's column, and one grows past the others | Calendar |
-| 4 | The biggest day | "What on earth happened that day?" | The day's square grows until it fills the screen | Calendar |
-| 5 | The streak | "How long did I keep it up?" | The longest run of days stands in a line and falls like dominoes | Calendar |
+| 3 | The biggest day | "What on earth happened that day?" | The day's square grows beat by beat and shoves the others aside | Calendar |
+| 4 | The streak | "How long did I keep it up?" | The days stack into a tower that sways. A streak that ended falls; one that is still going stands | Calendar |
+| 5 | Your day of the week | "When am I at my best?" | Seven equal columns, then each sheds its quiet days until one is left taller | Calendar |
 | 6 | Languages | "What do I really write?" | "Guess your number 1." Four towers rise out of the pile; the last two slow down | Commits per public repository, languages by size |
-| 7 | The age of your code | "What does that say about me?" | The squares are the candles and the number on the cake | Each language's birth year, weighed by its share |
+| 7 | The age of your code | "What does that say about me?" | The squares become the number, in each language's colour | Each language's birth year, weighed by its share |
 | 8 | The repo race | "Where did my year go?" | Five repositories race month by month | Commits per repository and month |
-| 9 | The latest night | "Was I really up at that hour?" | The squares become the moon, then the clock | Local hour of each public commit |
-| 10 | The word of the year | "What do I keep saying?" | The squares spell the word | Public commit messages |
-| 11 | Feat. of the year | "Who was with me?" | The co-author with most commits signs in | `Co-authored-by` |
-| 12 | The card | "How do I show this to people?" | Everything above on one card, made of the same squares | All of it |
-| 13 | Your double | "Is there somebody like me?" | Somebody whose year has the same shape: country and language, never a name | Our own table of years |
+| 9 | The latest night | "Was I really up at that hour?" | The squares are a clock that runs through the night, and one is the moon | Local hour of each public commit |
+| 10 | The word of the year | "What do I keep saying?" | The squares stamp the word, letter by letter | Public commit messages |
+| 11 | Feat. of the year | "Who was with me?" | Two days grow big, open their eyes and dance; the second one shows its face last | `Co-authored-by` |
+| 12 | Your animal | "So what does all this make me?" | The squares build it from the feet up. It blinks, follows the finger and jumps when poked | The habit that stands out most: hours, weekends, one project or many, steady or in leaps |
+| 13 | The card | "How do I show this to people?" | They go back to being the graph, over everything the story told | All of it |
+| 14 | Your double | "Is there somebody like me?" | Somebody whose year has the same shape: country and language, never a name | Our own table of years |
 
 A story with nothing true to say is skipped: no languages, no guess; no co-author, no feat. So two people rarely see the same sequence.
+
+**The animal** is one of eight, and it is a fact, not a horoscope: the line under it carries the number that picked it. Each habit is measured against what is already a lot of it, and the furthest past wins. It wears a scarf in the colour of the person's number 1 language.
 
 ## 3. Look, sound and touch
 
@@ -77,7 +80,7 @@ Measured with the GitHub API on 2026-12-19, on a handful of accounts, a few runs
 | Private work | The owner's own token gets the total a stranger sees on the profile (luannzin: 5,742 on both), and no private repository in any list |
 | The profile's total against ours | The API counts fewer pull request reviews than the profile page, so a heavy reviewer reads up to 1.5% less here (gaearon: 959 against 972) |
 
-The calendar costs 1 point per handle and per day, and it alone tells stories 1 to 7. The commits cost up to 10 more and are read while the person plays the first ones, so nobody waits for them: 1.8 to 4.8 s in all.
+The calendar costs 1 point per handle and per day, and it alone tells stories 1 to 7, an animal and the card. The commits cost up to 10 more and are read while the person plays the first ones, so nobody waits for them: 1.8 to 4.8 s in all.
 
 Eight hundred commits are read at most, spread over the year, with the biggest repositories first. Somebody with more gets their night, word and feat from those, and the route says how many it read out of how many.
 
@@ -174,9 +177,9 @@ Tried on 2026-12-19 in desktop Chrome, recording the number scene live (canvas s
 Gates, not dates. Each checkpoint is committed and ends the same way: the `better-*` skills, `emil-design-eng`, `apple-design` and `ponytail-review`, every finding applied, the words read again as the person playing; then a subagent that didn't build it judges it, and whatever isn't great is redone.
 
 1. **The engine and the first three screens.** Real data, the door, the graph and its collapse, the number, the languages. *Built.*
-2. **A: the feel.** The button that fills while held, the new sound, letters and digits that move. In parallel: the data for the new stories, and the cards.
-3. **B: the new stories.** Weekday, biggest day, streak, the age of the code, then the ones that read commits: repo race, latest night, word of the year, feat.
-4. **C: the card and sharing.** A share button on every story, the final card, the link's own image. Gate: Luan posts it because they want to.
+2. **A: the feel.** The button that fills while held, the new sound, letters and digits that move. In parallel: the data for the new stories, and the cards. *Built.*
+3. **B: the new stories.** Biggest day, streak, weekday, the age of the code, then the ones that read commits: repo race, latest night, word of the year, feat. *Built.*
+4. **C: the card and sharing.** A share button on every story, the animal, the final card, the link's own image. *Built.* Gate: Luan posts it because they want to.
 5. **D: the double**, hosting and stock. Gate: survives a replayed traffic spike inside the free limits.
 
 ## 9. Decisions waiting on Luan

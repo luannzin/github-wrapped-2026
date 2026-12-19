@@ -2,17 +2,6 @@
 // says to everybody else, so all of them are about "me". `post` goes with the
 // link right under it.
 export default {
-  graph: {
-    title: { en: "This is\nmy 2026", pt: "Esse é\no meu 2026" },
-    text: {
-      en: "Green on {green} of {days} days.",
-      pt: "Verde em {green} dos {days} dias.",
-    },
-    post: {
-      en: "I was green on {green} of {days} days this year. All of them are here, one little square each:",
-      pt: "Fiquei verde em {green} dos {days} dias do ano. Tá tudo aqui, um quadradinho por dia:",
-    },
-  },
   number: {
     title: { en: "contributions\nin 2026", pt: "contribuições\nem 2026" },
     daily: {
@@ -109,12 +98,12 @@ export default {
   },
   night: {
     text: {
-      en: "My latest commit of the year.",
-      pt: "Meu commit mais tarde do ano.",
+      en: "And there I was, committing on {repo}.",
+      pt: "E eu lá, commitando no {repo}.",
     },
     post: {
-      en: "My latest commit of 2026: {time}. How late did you go?",
-      pt: "Meu commit mais tarde de 2026: {time}. E tu, já foi até que horas?",
+      en: "{time} {when} and I was still committing. How late did you go?",
+      pt: "{time} {when} e eu commitando. E tu, já foi até que horas?",
     },
   },
   word: {
@@ -129,7 +118,6 @@ export default {
     },
   },
   feat: {
-    title: { en: "feat.\n{name}", pt: "feat.\n{name}" },
     text: {
       en: "Signed {count} of my commits.",
       pt: "Assinou {count} dos meus commits.",
@@ -139,11 +127,52 @@ export default {
       pt: "Meu 2026 no GitHub, feat. {name}. A gente assinou {count} commits junto. Quem é o teu?",
     },
   },
-  card: {
-    title: { en: "My 2026\non GitHub", pt: "Meu 2026\nno GitHub" },
+  pet: {
+    text: {
+      owl: {
+        en: "{share} of my commits came after midnight.",
+        pt: "{share} dos meus commits saíram depois da meia-noite.",
+      },
+      rooster: {
+        en: "{share} of my commits came between 5 and 9 in the morning.",
+        pt: "{share} dos meus commits saíram entre 5 e 9 da manhã.",
+      },
+      dog: {
+        en: "I picked one and stayed: {share} of my commits went to {repo}.",
+        pt: "Escolhi um e não larguei: {share} dos meus commits foram pro {repo}.",
+      },
+      octopus: {
+        en: "One arm on every project. None got more than {share} of my commits.",
+        pt: "Um braço em cada projeto. Nenhum passou de {share} dos meus commits.",
+      },
+      bee: {
+        en: "I showed up to work on {seen} of {of} days.",
+        pt: "Bati ponto em {seen} dos {of} dias.",
+      },
+      rabbit: {
+        en: "I move in leaps: my biggest day was worth {times} normal ones.",
+        pt: "Vou de salto em salto: meu maior dia valeu por {times} normais.",
+      },
+      cat: {
+        en: "I only show up when I feel like it: {seen} of {of} days.",
+        pt: "Só apareço quando quero: {seen} dos {of} dias.",
+      },
+      turtle: {
+        en: "Slow and steady: I was there in {seen} of {of} months.",
+        pt: "Devagar e sempre: eu tava lá em {seen} dos {of} meses.",
+      },
+    },
+    title: { en: "I’m {pet}", pt: "Eu sou {pet}" },
     post: {
-      en: "My 2026 on GitHub, all on one card. Show me yours:",
-      pt: "Meu 2026 no GitHub, tudo num card só. Me mostra o teu:",
+      en: "On GitHub in 2026 I was {pet}. {why} Which animal are you?",
+      pt: "No GitHub, em 2026, eu fui {pet}. {why} E tu, que bicho é?",
+    },
+  },
+  card: {
+    title: { en: "My\n2026", pt: "Meu\n2026" },
+    post: {
+      en: "My 2026 on GitHub: {total} contributions, and it turns out I’m {pet}. Show me yours:",
+      pt: "Meu 2026 no GitHub: {total} contribuições, e descobri que eu sou {pet}. Me mostra o teu:",
     },
   },
   link: {
@@ -162,10 +191,7 @@ export default {
       pt: "Digita teu handle do GitHub e vê teu ano",
     },
   },
-  button: {
-    share: { en: "Share", pt: "Compartilhar" },
-    more: { en: "More ways to share", pt: "Mais jeitos de compartilhar" },
-  },
+  button: { en: "Share", pt: "Compartilhar" },
   panel: {
     name: { en: "Share this picture", pt: "Compartilhar essa imagem" },
     picture: { en: "The picture: {title}", pt: "A imagem: {title}" },

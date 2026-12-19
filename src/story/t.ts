@@ -220,6 +220,74 @@ export default {
       pt: "Assinou {count} commits contigo esse ano.",
     },
   },
+  pet: {
+    ask: { en: "Which animal\nare you?", pt: "Que bicho\ntu é?" },
+    answer: { en: "You’re {pet}", pt: "Tu é {pet}" },
+    // the first word is the article, the rest is the name
+    name: {
+      owl: { en: "an owl", pt: "uma coruja" },
+      rooster: { en: "a rooster", pt: "um galo" },
+      dog: { en: "a dog", pt: "um caramelo" },
+      octopus: { en: "an octopus", pt: "um polvo" },
+      bee: { en: "a bee", pt: "uma abelha" },
+      rabbit: { en: "a rabbit", pt: "um coelho" },
+      cat: { en: "a cat", pt: "um gato" },
+      turtle: { en: "a turtle", pt: "uma tartaruga" },
+    },
+    text: {
+      owl: {
+        en: "{share} of your commits came after midnight.",
+        pt: "{share} dos teus commits saíram depois da meia-noite.",
+      },
+      rooster: {
+        en: "{share} of your commits came between 5 and 9 in the morning.",
+        pt: "{share} dos teus commits saíram entre 5 e 9 da manhã.",
+      },
+      dog: {
+        en: "You picked one and stayed: {share} of your commits went to {repo}.",
+        pt: "Escolheu um e não largou: {share} dos teus commits foram pro {repo}.",
+      },
+      octopus: {
+        en: "One arm on every project. None got more than {share} of your commits.",
+        pt: "Um braço em cada projeto. Nenhum passou de {share} dos teus commits.",
+      },
+      bee: {
+        en: "You showed up to work on {seen} of {of} days.",
+        pt: "Bateu ponto em {seen} dos {of} dias.",
+      },
+      rabbit: {
+        en: "You move in leaps: your biggest day was worth {times} normal ones.",
+        pt: "Vai de salto em salto: teu maior dia valeu por {times} normais.",
+      },
+      cat: {
+        en: "You only show up when you feel like it: {seen} of {of} days.",
+        pt: "Só aparece quando quer: {seen} dos {of} dias.",
+      },
+      turtle: {
+        en: "Slow and steady: you were there in {seen} of {of} months.",
+        pt: "Devagar e sempre: tu tava lá em {seen} dos {of} meses.",
+      },
+    },
+    scarf: {
+      en: "The scarf is in {language}’s color.",
+      pt: "O cachecol é da cor de {language}.",
+    },
+  },
+  card: {
+    title: { en: "And that was\nyour 2026", pt: "E esse foi\no teu 2026" },
+    // what each number on the card is
+    total: { en: "contributions", pt: "contribuições" },
+    pet: { en: "animal of the year", pt: "bicho do ano" },
+    language: { en: "number 1 language", pt: "linguagem número 1" },
+    project: { en: "project of the year", pt: "projeto do ano" },
+    streak: { en: "days in a row", pt: "dias seguidos" },
+    night: { en: "latest commit", pt: "commit mais tarde" },
+    word: { en: "word of the year", pt: "palavra do ano" },
+    feat: { en: "feat. of the year", pt: "feat. do ano" },
+    weekday: { en: "strongest day", pt: "dia mais forte" },
+    biggest: { en: "in a single day", pt: "num dia só" },
+    age: { en: "years old, the code", pt: "anos tem o código" },
+  },
   guess: {
     title: { en: "Guess your\nnumber 1", pt: "Chuta tua\nnúmero 1" },
     text: {
@@ -238,9 +306,10 @@ export default {
       en: "You guessed {guess}, which got {share}.",
       pt: "Tu chutou {guess}, que ficou com {share}.",
     },
-    go: { en: "See another profile", pt: "Ver outro perfil" },
   },
+  again: { en: "Try another @", pt: "Ver outro @" },
   bar: {
+    step: { en: "Screen {at} of {of}", pt: "Tela {at} de {of}" },
     mute: { en: "Turn the sound off", pt: "Desligar o som" },
     unmute: { en: "Turn the sound on", pt: "Ligar o som" },
   },

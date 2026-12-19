@@ -36,8 +36,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/lib/github.ts`: the only code that talks to GitHub and the only reader of `GITHUB_TOKEN`
 - `src/app/api/year/[handle]/route.ts`: the `Year`, in one query. `src/app/api/commits/[handle]/route.ts`: the `Commits`, asked for while the first screens play. No email leaves either
 - `src/app/page.tsx`, `src/app/[handle]/page.tsx`: both render `Story`; the address is the handle
-- `src/story/story.tsx`: the scenes, their words and buttons. `words.tsx` is the one big voice
+- `src/lib/pet.ts`: which animal a year is and the number that decided it, pure
+- `src/story/story.tsx`: the door, the fixed screens and what comes after what. `words.tsx` is the one big voice
+- `src/story/facts.tsx`: the chapters in between, one object each: its question, its scene, its answer and its `card`. A new story starts here
 - `src/story/stage.ts`: the squares and the scenes they play. `physics.ts` (Rapier) moves the loose ones, `shapes.ts` (pure) says where the held ones go, `sound.ts` makes every sound
+- `src/story/colors.ts`: the grounds and what the squares wear on each. `glyphs.ts`: the letters they spell. `pets.ts`: the animals they build
 - `src/story/t.ts`: every string of the story, `en` and `pt`. `src/share/t.ts`: what the person says when they post it, so all of it is "me"
 - `src/share/share.tsx`: the share button and its panel. `picture.ts`: the 9:16 poster of a `Card`, with the squares drawn by the stage's own `picture`
 - `src/share/link-card.tsx`: the 1200x630 image of a pasted link, served by `src/app/api/card/[handle]/route.ts` and, for the front door, `src/app/opengraph-image.tsx`. `src/share/fonts/` has the typeface in fixed weights, because that renderer can't read the variable one
@@ -54,7 +57,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Everything on screen is true. A joke carries a real number; a screen with nothing true to say is skipped
 - Nothing private leaves the server: languages count public repositories only
 - The link's image reads the year from `/api/year/{handle}`, never from GitHub, so a pasted link costs no points
-- A picture is ready before the button is pressed, and `stage.picture` leaves the scene exactly as it was
+- A picture is ready before the button is pressed, and `stage.picture` leaves the scene exactly as it was. While it draws, `home` is a box and not an `Element`: a scene that stands on other elements asks `lanesOf`
+- Every screen with a fact has a `Card`, and the share button is on all of them
 
 ## Work Guidance
 
