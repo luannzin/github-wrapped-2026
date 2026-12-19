@@ -338,7 +338,8 @@ export default {
   },
   card: {
     making: { en: "Putting it\nall together", pt: "Juntando\ntudo" },
-    title: { en: "And that was\nyour 2026", pt: "E esse foi\no teu 2026" },
+    // true of a friend's year as well
+    title: { en: "And that’s\na wrap", pt: "E assim foi\n2026" },
     // what each number on the card is
     total: { en: "contributions on GitHub", pt: "contribuições no GitHub" },
     pet: { en: "animal of the year", pt: "bicho do ano" },

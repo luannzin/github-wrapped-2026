@@ -1,5 +1,5 @@
 import { YEAR } from "@/lib/year";
-import { INK } from "@/story/colors";
+import { INK, NIGHT, shadesOn, sink } from "@/story/colors";
 import type { Cell } from "@/story/pets";
 import { type Box, graph } from "@/story/shapes";
 import type { Stage } from "@/story/stage";
@@ -252,6 +252,8 @@ const blank = (): [HTMLCanvasElement, Pen] => {
 const FRAME = 44; // around the window
 const WINDOW: Spot = { x: FRAME, y: FRAME, w: WIDTH - FRAME * 2, h: 740 };
 const STRIP: Spot = { x: FRAME, y: 1668, w: WIDTH - FRAME * 2, h: 160 };
+/** The same place, for a shape: from its middle, with y up. */
+const FOOTER = { ...STRIP, x: WIDTH / 2, y: -STRIP.y - STRIP.h / 2 };
 const TABLE = 1010;
 const LINE = 116; // a line of the table: a value over what it is
 /** Between the feet of the animal, and the size of one of its squares. */
@@ -336,8 +338,7 @@ function summary(card: Summary, stage: Stage | null): HTMLCanvasElement {
         cell - 2,
       );
     }
-    const strip = { ...STRIP, x: WIDTH / 2, y: -STRIP.y - STRIP.h / 2 };
-    graph(levels.length, strip).forEach((day, i) => {
+    graph(levels.length, FOOTER).forEach((day, i) => {
       pen.fillStyle = shades[levels[i]];
       pen.fillRect(day.x - day.s / 2, -day.y - day.s / 2, day.s, day.s);
     });
@@ -387,6 +388,18 @@ function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
   if (below) {
     const room = { x: LEFT, y: start + 16, w: WIDE, h: top - start - 90 };
     stage.picture(squares, room, HEIGHT);
+    // and again, as the days they are, where words can't go
+    const shades =
+      card.ground === NIGHT
+        ? shadesOn(NIGHT)
+        : [0.8, 0.5, 0.3, 0.15, 0].map((share) =>
+            sink(card.ink, card.ground, share),
+          );
+    const days = graph(stage.count, FOOTER).map((day, i) => ({
+      ...day,
+      shade: shades[stage.levels[i]],
+    }));
+    stage.picture(squares, STRIP, HEIGHT, days);
   } else if (stage && figure) {
     const box = boxOf(figure, from);
     const { x, y, w, h } = box;

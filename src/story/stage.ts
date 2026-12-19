@@ -170,6 +170,7 @@ export function createStage(
   // The shape being built fills `home`, an element of the page: where each held
   // square belongs, worked out again whenever that element changes size
   let home: Element | null = null;
+  let seen = new DOMRect(); // where that element was when the shape was built
   let shape: () => (Slot | undefined)[] = () => [];
   let slots: (Slot | undefined)[] = [];
 
@@ -178,6 +179,7 @@ export function createStage(
 
   function build(next: typeof shape) {
     shape = next;
+    seen = home?.getBoundingClientRect() ?? seen;
     slots = shape();
   }
 
@@ -577,7 +579,6 @@ export function createStage(
   let pixels = Math.min(window.devicePixelRatio, 2);
   let slow = 0;
   let last = 0;
-  let seen = new DOMRect();
   renderer.setAnimationLoop((now: number) => {
     // the page moves `home` without resizing it, and no observer tells
     const box = home?.getBoundingClientRect() ?? seen;
@@ -704,6 +705,10 @@ export function createStage(
 
   return {
     count,
+    /** GitHub's shade for each day, from 0 to 4. */
+    get levels() {
+      return levels;
+    },
 
     /** The door: squares rain in behind the question. */
     rain() {
