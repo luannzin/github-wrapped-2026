@@ -9,9 +9,9 @@ import {
   type Sticker,
   WINDOW,
 } from "@/share/sticker";
-import { FRONT } from "./physics";
 import type { Box } from "./shapes";
 import { createAnimal, cut, type Finger, holographic } from "./sheet";
+import { FRONT } from "./studio";
 
 // The trading cards of the year, in a hand: one in front and the others fanned
 // out behind it. Each is a slab with a page printed on it and an animal that

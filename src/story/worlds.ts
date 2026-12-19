@@ -24,6 +24,8 @@ export type Bit = {
 /** The window, in columns and rows of that grid. */
 export const VIEW = { left: -12, right: 17, top: 15 };
 export const FLAT = 0.15;
+/** As many squares as a world can have: the film keeps room for them. */
+export const MOST = 384;
 
 const LEAF = "#2bb04c";
 const WOOD = "#8f5a36";

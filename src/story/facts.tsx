@@ -48,7 +48,7 @@ type Row = [value: string, label: string];
 /** One true thing about the year, on a screen of its own: first the question,
  *  while the squares work it out, then the answer. */
 export type Fact = {
-  id: Card["id"];
+  id: Exclude<Card["id"], "start">;
   ground: string;
   ask: Voice;
   answer: Voice;

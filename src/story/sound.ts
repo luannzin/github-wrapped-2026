@@ -146,8 +146,71 @@ const RECIPES = {
 } satisfies Record<string, Recipe>;
 
 type Name = keyof typeof RECIPES;
+const NAMES = Object.keys(RECIPES) as Name[];
+const cook = (name: Name) => bake(...(RECIPES[name] as Recipe));
 
 const LEVEL = 0.6;
+
+/** Where everything that sounds goes through, so a crowd never distorts. */
+function mixer(context: BaseAudioContext) {
+  const out = context.createGain();
+  const glue = context.createDynamicsCompressor();
+  glue.threshold.value = -15;
+  glue.knee.value = 12;
+  glue.ratio.value = 4;
+  glue.attack.value = 0.004;
+  glue.release.value = 0.16;
+  const limit = context.createDynamicsCompressor();
+  limit.threshold.value = -4;
+  limit.knee.value = 0;
+  limit.ratio.value = 20;
+  limit.attack.value = 0.001;
+  limit.release.value = 0.06;
+  out.connect(glue).connect(limit).connect(context.destination);
+  return out;
+}
+
+function strike(
+  out: AudioNode,
+  buffer: AudioBuffer,
+  level: number,
+  { at = 0, rate = 1, side = 0 },
+) {
+  const { context } = out;
+  const source = context.createBufferSource();
+  const gain = context.createGain();
+  const pan = context.createStereoPanner();
+  source.buffer = buffer;
+  source.playbackRate.value = rate;
+  gain.gain.value = level;
+  pan.pan.value = Math.max(-1, Math.min(1, side)) * 0.6;
+  source.connect(gain).connect(pan).connect(out);
+  source.start(at);
+}
+
+/** A sound of a score. What has a pitch is told by its step of the scale, from
+ *  G3, and the rest by how fast it goes. */
+export type Note = {
+  at: number; // seconds
+  play: Name;
+  step?: number;
+  rate?: number;
+  level: number;
+  side?: number;
+};
+
+/** A whole score at once, in less time than it takes to hear it. */
+export async function perform(score: Note[], seconds: number) {
+  const context = new OfflineAudioContext(2, seconds * 48000, 48000);
+  const out = mixer(context);
+  const baked = await Promise.all(NAMES.map(cook));
+  for (const { play, step, rate, level, ...how } of score)
+    strike(out, baked[NAMES.indexOf(play)], level, {
+      ...how,
+      rate: step === undefined ? rate : pitch(step) / 2,
+    });
+  return context.startRendering();
+}
 
 export function createSound() {
   let context: AudioContext | undefined;
@@ -156,8 +219,8 @@ export function createSound() {
   let gone = false;
   const baked: Partial<Record<Name, AudioBuffer>> = {};
   // Cooked before the first tap, which is when browsers let a page be heard
-  for (const name of Object.keys(RECIPES) as Name[])
-    bake(...(RECIPES[name] as Recipe)).then((buffer) => {
+  for (const name of NAMES)
+    cook(name).then((buffer) => {
       baked[name] = buffer;
     }, console.error);
 
@@ -168,15 +231,7 @@ export function createSound() {
   ) {
     const buffer = baked[name];
     if (!context || !buffer) return;
-    const source = context.createBufferSource();
-    const gain = context.createGain();
-    const pan = context.createStereoPanner();
-    source.buffer = buffer;
-    source.playbackRate.value = rate;
-    gain.gain.value = level;
-    pan.pan.value = Math.max(-1, Math.min(1, side)) * 0.6;
-    source.connect(gain).connect(pan).connect(out);
-    source.start(context.currentTime + late);
+    strike(out, buffer, level, { rate, side, at: context.currentTime + late });
   }
 
   // The squares stop when the tab is hidden, and what they were playing would
@@ -209,21 +264,8 @@ export function createSound() {
       if (gone) return;
       if (!context) {
         context = new AudioContext();
-        out = context.createGain();
+        out = mixer(context);
         out.gain.value = muted ? 0 : LEVEL;
-        const glue = context.createDynamicsCompressor();
-        glue.threshold.value = -15;
-        glue.knee.value = 12;
-        glue.ratio.value = 4;
-        glue.attack.value = 0.004;
-        glue.release.value = 0.16;
-        const limit = context.createDynamicsCompressor();
-        limit.threshold.value = -4;
-        limit.knee.value = 0;
-        limit.ratio.value = 20;
-        limit.attack.value = 0.001;
-        limit.release.value = 0.06;
-        out.connect(glue).connect(limit).connect(context.destination);
       }
       if (context.state !== "running") void context.resume();
     },

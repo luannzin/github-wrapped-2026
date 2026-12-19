@@ -232,6 +232,59 @@ export default {
       pt: "Meu 2026 no GitHub: {total} contribuições, e descobri que eu sou {pet}. Me mostra o teu:",
     },
   },
+  film: {
+    // whoever scrolls past it asks what these squares are
+    opening: {
+      title: { en: "My 2026\non GitHub", pt: "Meu 2026\nno GitHub" },
+      text: {
+        en: "Every little square is a day. The greener, the busier.",
+        pt: "Cada quadradinho é um dia. Quanto mais verde, mais eu fiz.",
+      },
+    },
+  },
+  // the last screen: the whole year in one go
+  year: {
+    button: { en: "Share my year", pt: "Compartilhar meu ano" },
+    making: { en: "Making your video", pt: "Fazendo teu vídeo" },
+    ready: { en: "Your video is ready", pt: "Teu vídeo tá pronto" },
+    // what is in front of them goes out, or all of it
+    share: {
+      video: { en: "Share the video", pt: "Mandar o vídeo" },
+      picture: { en: "Share this one", pt: "Mandar essa" },
+      all: { en: "Share all {count}", pt: "Mandar as {count}" },
+      some: { en: "Share {count}", pt: "Mandar {count}" },
+      done: { en: "Shared", pt: "Foi" },
+    },
+    save: {
+      video: { en: "Save the video", pt: "Salvar o vídeo" },
+      picture: { en: "Save this one", pt: "Salvar essa" },
+      all: { en: "Save all {count}", pt: "Salvar as {count}" },
+      // the pictures and the video
+      whole: { en: "Save it all", pt: "Salvar tudo" },
+      done: { en: "Saved", pt: "Salvo" },
+    },
+    // goes back to the screen in front and runs it
+    replay: { en: "Play it again", pt: "Rodar de novo" },
+    gallery: { en: "The pictures of your year", pt: "As imagens do teu ano" },
+    film: { en: "The video of your year", pt: "O vídeo do teu ano" },
+    before: { en: "Previous", pt: "Anterior" },
+    after: { en: "Next", pt: "Próxima" },
+    // "and where can I post it?"
+    fits: {
+      en: "The video works on Stories, Reels, TikTok, Status, X and LinkedIn.",
+      pt: "O vídeo serve em Stories, Reels, TikTok, Status, X e LinkedIn.",
+    },
+    play: { en: "Play the video", pt: "Dar play no vídeo" },
+    pause: { en: "Pause the video", pt: "Pausar o vídeo" },
+  },
+  // what the pictures are made of, the way somebody would order a print
+  finish: {
+    name: { en: "Finish", pt: "Acabamento" },
+    matte: { en: "Matte", pt: "Fosco" },
+    foil: { en: "Holo", pt: "Holo" },
+    chrome: { en: "Chrome", pt: "Cromado" },
+    gold: { en: "Gold", pt: "Dourado" },
+  },
   link: {
     title: {
       en: "@{handle}’s 2026 on GitHub",

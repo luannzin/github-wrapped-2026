@@ -41,7 +41,8 @@ export function DoneButton({
 }: {
   label: string;
   done: string;
-  icon: ReactNode;
+  /** Where it fits. Without one, the words say it all. */
+  icon?: ReactNode;
   /** Nothing is confirmed until it settles, and nothing at all if it rejects.
    *  Null while there is nothing to do it with. */
   run: (() => Promise<unknown>) | null;
@@ -71,7 +72,7 @@ export function DoneButton({
       >
         <span
           aria-hidden="true"
-          className="relative inline-flex size-5 shrink-0"
+          className={`relative size-5 shrink-0 ${icon ? "inline-flex" : "hidden"}`}
         >
           <AnimatePresence initial={false} custom={reduce}>
             <motion.span

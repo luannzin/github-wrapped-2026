@@ -41,7 +41,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/story/story.tsx`: the door, the fixed screens and what comes after what. `words.tsx` is the one big voice
 - `src/story/steps.tsx`: the row of squares at the top, that goes to any screen by touch, mouse or arrows
 - `src/story/facts.tsx`: the chapters in between, one object each: its question, its scene, its answer and its `card`. A new story starts here
-- `src/story/stage.ts`: the squares and the scenes they play. `physics.ts` (Rapier) moves the loose ones, `shapes.ts` (pure) says where the held ones go, `sound.ts` makes every sound
+- `src/story/stage.ts`: the squares and the scenes they play. `studio.ts` is how they look, for the stage and for the film; `physics.ts` (Rapier) moves the loose ones, `shapes.ts` (pure) says where the held ones go, `sound.ts` makes every sound
 - `src/story/faces.ts`: the eyes, for whatever the squares build. A scene says who has them with `faces.wear`, and `begin()` closes them
 - `src/story/sheet.ts`: the card of the last screen, a 3D thing with springs of its own that the days sit on. The stage tells it when, and gives it the finger
 - `src/story/deck.ts`: the trading cards of the pack, a hand of 3D things made with what `sheet.ts` exports. `src/share/sticker.ts` prints each one
@@ -49,6 +49,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/story/colors.ts`: the grounds and what the squares wear on each. `glyphs.ts`: the letters they spell. `pets.ts`: the animals they build
 - `src/story/t.ts`: every string of the story, `en` and `pt`. `src/share/t.ts`: what the person says when they post it, so all of it is "me"
 - `src/share/share.tsx`: the share button and its panel. `picture.ts`: the 9:16 poster of a `Card`, put together from `layers`: the paper, the squares drawn by the stage's own `picture`, and the words over them. `figures.ts` (pure): what they build there when it isn't what they are on the screen
+- `src/share/year.tsx`: the share button of the last screen and its gallery, `fan.tsx`: the row of posters to flick through, `lit.tsx`: the poster in the hand with the light on it, and the finishes to pick from
+- `src/share/coat.ts`: the finishes as materials, one shader for everything that wears one; `press.ts` prints a poster in one on the page. `finish.ts` is what the rest of the page knows about them, and stays free of three.js
+- `src/share/reel.ts`: makes every picture and the film out of sight and tells how it goes. `film.worker.ts` draws and encodes, `film.ts` moves the squares from poster to poster, `tune.ts` (pure) is the music and the beat everything is cut to, `pack.ts` (pure) which pictures go in one share, and the zip
 - `src/share/link-card.tsx`: the 1200x630 image of a pasted link, served by `src/app/api/card/[handle]/route.ts` and, for the front door, `src/app/opengraph-image.tsx`. `src/share/fonts/` has the typeface in fixed weights, because that renderer can't read the variable one
 - `src/beui/`: components that started in beUI, adapted. Its `LICENSE` stays with them
 
@@ -70,8 +73,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - The posters are one set and each carries its number in it: a new chapter's `id` goes into `SET` in `picture.ts`, in the order of the story
 - Nothing on a picture is cut with an ellipsis or hidden under something else. A long name changes the layout first (a sticker with a line of its own, the short ones sharing another), then breaks where one of its words ends, and only then shrinks. Try it with a repository of 90 letters and a handle of 39
 - A picture doesn't explain what it already shows: no caption that names the drawing
-- The three layers of a poster stay apart, with nothing of one drawn on another: they can move on their own
-- The last card and its poster are both printed by `print` in `picture.ts`: what they see is what they post. `badge.ts` cuts its stickers, one per `row` of a fact, and deals them in the lines that make their words biggest; the sheet sticks each on a plane of its own. The animal has none: it stands in its world
+- The three layers of a poster stay apart, with nothing of one drawn on another: they move on their own in the film, which knows nothing about where a word is and finds the lines by looking. A finish lights the paper and the squares, never the words or the stickers
+- A screen is in the film and in the gallery because it is in `screensOf` of `story.tsx`, which plays it on a stage nobody sees: a scene only touches its lanes and the `Stage` it is given, and with `calm` it makes no noise, no vibration and no confetti
+- What they see is what they post: the poster in the hand, the picture and the film all go through `coat.ts`. Text reads at 4.5:1 in every finish, measured on the render
+- A share starts from a file that is already there. Nothing is awaited between the tap and `navigator.share`
+- The last card and its poster are both printed by `pages` in `picture.ts`: what they see is what they post. `badge.ts` cuts its stickers, one per `row` of a fact, and deals them in the lines that make their words biggest; the sheet sticks each on a plane of its own. The animal has none: it stands in its world
 
 ## Work Guidance
 

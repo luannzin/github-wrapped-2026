@@ -25,7 +25,11 @@ import { NumberTicker } from "@/beui/number-ticker";
 import { type Locale, translations } from "@/i18n/generated";
 import type { Commits } from "@/lib/commits";
 import { dateOf, daysSoFar, HANDLE, type Year } from "@/lib/year";
+import type { Finish } from "@/share/finish";
+import type { Card } from "@/share/picture";
+import type { Reel, Screen } from "@/share/reel";
 import { Share } from "@/share/share";
+import { ShareYear } from "@/share/year";
 import { GRASS, INK, inkOn, LAWN, NIGHT, PAPER } from "./colors";
 import {
   breakName,
@@ -96,6 +100,9 @@ export function Story({ locale }: { locale: Locale }) {
   // "none": no WebGL here, so the story is told in words alone
   const [squares, setSquares] = useState<"coming" | "here" | "none">("coming");
   const level = useMotionValue(0); // of the liquid in the hold button
+  const [reel, setReel] = useState<Reel | null>(null); // the film of it all
+  const reeling = useRef<AbortController | null>(null);
+  const [finish, setFinish] = useState<Finish>("matte"); // of every poster
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const slot = useRef<HTMLDivElement>(null);
@@ -201,6 +208,9 @@ export function Story({ locale }: { locale: Locale }) {
     setYear(null);
     setCommits(null);
     setLate(false);
+    setReel(null);
+    reeling.current?.abort();
+    reeling.current = null;
     closing.current = false;
     arrived.current = null;
     if (!wanted) {
@@ -256,13 +266,7 @@ export function Story({ locale }: { locale: Locale }) {
     window.history.replaceState(null, "", window.location.pathname);
     if (scene !== "graph") return; // they went ahead on their own
     setLinked(false);
-    visit(
-      chapters.findIndex(
-        (chapter) =>
-          (typeof chapter === "string" ? chapter : chapter.id) === sent,
-      ),
-      { x: window.innerWidth / 2, y: window.innerHeight / 2 },
-    );
+    replay(sent);
   });
   useEffect(() => {
     if (sent) void arrive();
@@ -400,6 +404,17 @@ export function Story({ locale }: { locale: Locale }) {
       turned: setFront,
       done,
     });
+  }
+
+  /** To a screen by its name. The number isn't a chapter, and comes before all. */
+  function replay(id: string) {
+    visit(
+      chapters.findIndex(
+        (chapter) =>
+          (typeof chapter === "string" ? chapter : chapter.id) === id,
+      ),
+      { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+    );
   }
 
   function bet(choice: number) {
@@ -564,54 +579,134 @@ export function Story({ locale }: { locale: Locale }) {
   }
   const said = voice();
 
-  /** What the person would post from this screen, once it has said its thing. */
-  function postable(): Pick<Fact, "card" | "after"> | null {
-    if (!year) return null;
-    if (scene === "winner")
-      return {
-        card: {
-          id: "languages",
-          quiet: true,
-          title: mine.language.title({ language: breakName(winner.name) }),
-          text: mine.language.text({
-            second: languages[1].name,
-            share: aloud(languages[1].share),
-          }),
-          figure: {
-            kind: "bubble",
-            shares: runners.map((runner) => runner.share),
-            best: runners.indexOf(winner),
-          },
-          face: [percent(winner.share), mine.language.face],
-          post: mine.language.post({
-            language: winner.name,
-            share: percent(winner.share),
-          }),
-        },
-      };
-    if (!landed) return null;
-    if (scene !== "number") return fact;
+  // What the person would post from the two screens that aren't a fact
+  const languageCard = (): Fact["card"] => ({
+    id: "languages",
+    quiet: true,
+    title: mine.language.title({ language: breakName(winner.name) }),
+    text: mine.language.text({
+      second: languages[1].name,
+      share: aloud(languages[1].share),
+    }),
+    figure: {
+      kind: "bubble",
+      shares: runners.map((runner) => runner.share),
+      best: runners.indexOf(winner),
+    },
+    face: [percent(winner.share), mine.language.face],
+    post: mine.language.post({
+      language: winner.name,
+      share: percent(winner.share),
+    }),
+  });
+  function numberCard(year: Year): Fact["card"] {
     const total = write(year.total);
     // only a year that grew is something to post
     const up = year.lastYear ? year.total / year.lastYear - 1 : 0;
     const grew = up >= 0.05 ? { total, percent: percent(up) } : null;
     const { more, post, postMore, postNone, none } = mine.number;
     return {
-      card: {
-        id: "number",
-        figure: { kind: "digits", text: total },
-        title: mine.number.title,
-        text: year.total
-          ? `${often(year, mine.number)} ${grew ? more(grew) : ""}`.trim()
-          : none,
-        post: grew ? postMore(grew) : year.total ? post({ total }) : postNone,
-      },
+      id: "number",
+      figure: { kind: "digits", text: total },
+      title: mine.number.title,
+      text: year.total
+        ? `${often(year, mine.number)} ${grew ? more(grew) : ""}`.trim()
+        : none,
+      post: grew ? postMore(grew) : year.total ? post({ total }) : postNone,
     };
+  }
+  const signed = (card: Fact["card"], on: string): Card => ({
+    ground: on,
+    ink: inkOn(on),
+    handle: year?.login ?? handle,
+    ...card,
+  });
+  /** What the person would post from this screen, once it has said its thing. */
+  function postable(): Pick<Fact, "card" | "after"> | null {
+    if (!year) return null;
+    if (scene === "winner") return { card: languageCard() };
+    if (!landed) return null;
+    return scene === "number" ? { card: numberCard(year) } : fact;
   }
   const post = postable();
   const last = told === chapters.length - 1;
   // the end of one's own year is for posting, the end of a friend's for doing one
   const posting = last && told >= 0 && !linked;
+  const sharing = post && {
+    card: {
+      ...signed(post.card, ground),
+      // the poster is signed, but a post is whoever posts it
+      ...(linked && { post: mine.link.title({ handle }) }),
+    },
+    after: post.after,
+    stage,
+    locale,
+    finish,
+    // a material needs WebGL, as the squares do
+    onFinish: squares === "here" ? setFinish : undefined,
+  };
+
+  /** Every screen for the film, the ones nobody went through too. */
+  function screensOf(year: Year): Screen[] {
+    const still = () => {};
+    return [
+      {
+        card: signed({ id: "start", post: "", ...mine.film.opening }, PAPER),
+        play: still, // the stage already has the year on it
+      },
+      {
+        card: signed(numberCard(year), GRASS),
+        play: (stage) => stage.burst(write(year.total), still),
+      },
+      ...chapters.map((chapter): Screen => {
+        if (chapter !== "languages")
+          return {
+            card: signed(chapter.card, chapter.ground),
+            page: () => chapter.page?.(true),
+            play: (stage, lanes) =>
+              chapter.play(stage, {
+                from: { x: 0, y: 0 },
+                lanes,
+                count: still,
+                turned: still,
+                done: still,
+              }),
+          };
+        return {
+          card: signed(languageCard(), winner.color),
+          page: () =>
+            runners.map(({ name }) => (
+              <div key={name} data-lane className="flex-1" />
+            )),
+          play: (stage, lanes) =>
+            stage.race(
+              lanes,
+              runners.map((runner) => runner.share),
+              runners.map((runner) => runner.color),
+              still,
+              () => stage.crown(runners.indexOf(winner), winner.color),
+            ),
+        };
+      }),
+    ];
+  }
+  const roll = useEffectEvent(async () => {
+    if (!year || typeof window === "undefined") return; // as for the stage
+    const screens = screensOf(year);
+    const trip = new AbortController();
+    reeling.current = trip;
+    // the encoder and everything else of it, only for who gets here
+    const { makeReel } = await import("@/share/reel");
+    if (trip.signal.aborted) return;
+    trip.signal.addEventListener("abort", makeReel(year, screens, setReel));
+  });
+  const over = posting && landed && squares === "here";
+  useEffect(() => {
+    if (!over || reeling.current) return;
+    const timer = setTimeout(roll, 1500); // the card is still landing
+    return () => clearTimeout(timer);
+  }, [over]);
+  useEffect(() => () => reeling.current?.abort(), []);
 
   function again() {
     if (linked) setHandle(""); // a friend's: the door waits for their own
@@ -951,27 +1046,20 @@ export function Story({ locale }: { locale: Locale }) {
             )}
 
             {scene !== "door" && (
-              <footer className="relative z-20 order-2 flex min-h-16 items-start justify-center gap-2 sm:gap-3 short:col-start-1 short:row-start-2">
-                {post && (
-                  <Share
-                    key={`share${told}`}
-                    card={{
-                      ground,
-                      ink,
-                      handle: year?.login ?? handle,
-                      ...post.card,
-                      // the poster is signed, but a post is whoever posts it
-                      ...(linked && { post: mine.link.title({ handle }) }),
-                    }}
-                    screen={
-                      fact?.id ?? (scene === "number" ? scene : "languages")
-                    }
-                    after={post.after}
-                    stage={stage}
-                    locale={locale}
-                    main={posting}
-                  />
-                )}
+              <footer
+                className={`relative z-20 order-2 flex min-h-16 items-start justify-center gap-2 sm:gap-3 short:col-start-1 short:row-start-2 ${posting ? "max-sm:flex-col max-sm:items-center short:flex-col short:items-center" : ""}`}
+              >
+                {sharing &&
+                  (year && posting && squares === "here" ? (
+                    <ShareYear
+                      {...sharing}
+                      reel={reel}
+                      screens={screensOf(year).slice(1)}
+                      replay={replay}
+                    />
+                  ) : (
+                    <Share key={`share${told}`} {...sharing} main={posting} />
+                  ))}
                 {step && (
                   <button
                     key={`${scene}${told}`}

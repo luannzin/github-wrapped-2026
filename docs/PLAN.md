@@ -152,7 +152,8 @@ An opted-out year keeps its row and loses its data.
 | --- | --- | --- |
 | Pasted link (WhatsApp, X, LinkedIn, Discord) | `/{handle}` with that person's graph, name and total, and the square that is them, in a scarf of their number 1 language's colour | Built |
 | Stories, Reels, TikTok | 9:16 picture of any screen, drawn by the stage itself | Built |
-| The same, moving | A video of the scene with its sound | Not built, see below |
+| The same, moving | One 9:16 film of the whole year with its own music | Built, see below |
+| All of it at once | Every picture in one share, or in one zip with the film | Built |
 | Profile README | A small card linking to the story | Not built |
 
 Every picture carries the address, and the address is the whole instruction: swap the handle, get a year. Its handle is drawn selected, as if about to be typed over.
@@ -172,20 +173,23 @@ Every picture carries the address, and the address is the whole instruction: swa
 
 **The link's image costs GitHub nothing.** It asks our own address for the year, which the CDN already has, and stays in the CDN as long as the year does: a day, an hour for a handle that doesn't exist, a minute when GitHub is busy.
 
+### The end is a gallery
+
+"Can I post all of it? And only that one?" The last screen's button opens every poster of the year, to flick through: the card that sums it up, the film beside it, and then the screens in order, the ones nobody went to as well. Whatever is in front is what goes out, or what plays again. The other button takes all of it at once: ten pictures is the most Android lets through in one share, so there the card goes first and the quietest ones stay home. A computer gets a zip, with the film in it once it is there.
+
+**Four finishes.** The shine that followed the mouse over the poster was the thing people liked the most, so it became the paper: matte, holographic foil, chrome or gold on black. They are materials in a shader, the same one for the poster in their hand, the picture they post and the film. On the screen the light follows the mouse, or the phone as it leans where that asks for no permission. In the picture it is still, at its best angle. The words don't shine, and around them the light goes down: 4.5 to 1 in all of them, measured on the render. The stickers stay paper. A browser without WebGL has nothing to pick, and one whose workers can't draw has the last screen's posters in matte.
+
 ### The video
 
-Tried on 2026-12-19 in desktop Chrome, recording the number scene live (canvas stream and `MediaRecorder`, 1080 by 1920, H.264). The scene does play in 9:16 without being redesigned: give the canvas and its `home` a 9:16 box and the stage lays itself out. The recording isn't good enough: in four runs out of four about 3 seconds of frames were missing while the encoder woke up. So it has to be made frame by frame, not live. What that takes:
+One film of the whole year: a bar of music for each poster, and the same squares that fly from what they are in one to what they are in the next, with no cut from start to end. The music is the year too. Its hook is the person's week, seven notes from Sunday to Saturday, with a note on every beat for each week of the year over it, so a handle has one tune and another handle has another.
 
-1. `stage.ts`: a way to stop its clock and advance it by exactly 1/30 s.
-2. `sound.ts`: the same sounds played into an `OfflineAudioContext`, at the time of each frame.
-3. Each scene able to play again without the page: what it counts in HTML, like the biggest day's number, drawn on the canvas too.
-4. `VideoEncoder` and an MP4 writer, with the button hidden where there is no H.264. Then an iPhone and a mid-range Android in hand.
+Recording the stage live was tried first (canvas stream and `MediaRecorder`) and lost about 3 seconds of frames in four runs out of four, while the encoder woke up. So it is made frame by frame, away from the page: a stage that nobody sees plays every scene to its end at once, each poster goes to a worker in layers with the place of every square, and there `film.ts` moves it all with a renderer of its own, into `VideoEncoder` and an MP4 (`mediabunny`). It begins when the last screen lands, and the button fills as it goes. Safari refuses a share that starts after a wait, so a tap always has something to give: the card first, then the pictures as they come, then the film. Where the browser can't make a film there are pictures, and nothing says otherwise.
 
 **The one number that matters: shares per story finished.** Then: how many stories come from somebody else's link.
 
 ## 7. Open risks
 
-- MP4 with sound made in the browser: not tried on an iPhone or on a mid-range Android.
+- The film is made in the browser and was only tried in desktop Chrome: how long it takes on an iPhone or on a mid-range Android, and if it fits in their memory, is not known. Each finish they try keeps its pictures and its film, some 45 MB.
 - 60 fps on a mid-range Android: not tried. Desktop Chrome in a phone-sized window runs above 70. The stage already drops pixels before it drops frames.
 - The physics is a 3.3 MB file (1.15 MB compressed) that loads after the words, and it needs WebAssembly SIMD. A browser without it gets the story in words.
 - The double needs a few thousand years in the table before it says anything good.

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { PetName } from "@/lib/pet";
-import { FLAT, stirred, VIEW, worldOf } from "./worlds";
+import { FLAT, MOST, stirred, VIEW, worldOf } from "./worlds";
 
 const PETS: PetName[] = [
   "owl",
@@ -28,6 +28,10 @@ test("every world stays in its window, whatever the wind and the card do", () =>
           expect(y).toBeLessThan(VIEW.top + 1);
         }
     }
+});
+
+test("the film has room for every world", () => {
+  for (const pet of PETS) expect(worldOf(pet).length).toBeLessThanOrEqual(MOST);
 });
 
 test("nothing is drawn twice in the same place of the flat part", () => {

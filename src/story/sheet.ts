@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { HEIGHT, type Print, type Spot, WIDTH } from "@/share/picture";
 import type { Cell } from "./pets";
-import { BACK, FRONT } from "./physics";
 import { type Box, graph, type Slot } from "./shapes";
+import { BACK, FRONT } from "./studio";
 import { type Bit, FLAT, stirred } from "./worlds";
 
 // The card the story ends on: a slab with the poster printed on it, the year's
@@ -506,6 +506,8 @@ export function createSheet(
   return {
     group: card,
     groups: [card, animal],
+    animal,
+    world: place.mesh,
     maps: [head, tail, ...stamps.map(({ mesh }) => mesh)].map(
       ({ material }) => material.map,
     ),

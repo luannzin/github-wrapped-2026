@@ -4,7 +4,7 @@ import type { Cell } from "@/story/pets";
 import { columnOf, graph, rowOf } from "@/story/shapes";
 import type { Stage } from "@/story/stage";
 import type { Bit } from "@/story/worlds";
-import { type Badge, lid } from "./badge";
+import { type Badge, lid, type Stuck } from "./badge";
 import { build, type Figure, type Part, type Pose } from "./figures";
 import { CARD, fan } from "./sticker";
 
@@ -27,7 +27,8 @@ const SET = [
 
 /** A screen of the story, as somebody would post it. */
 export type Card = {
-  id: (typeof SET)[number];
+  /** What opens the film is none of the set. */
+  id: (typeof SET)[number] | "start";
   /** The big lines, broken by hand with \n. */
   title: string;
   /** The first of those lines only leads to the next, so it is a small one. */
@@ -300,6 +301,7 @@ function head(pen: Pen, card: Card) {
 }
 
 function place(pen: Pen, { id }: Card, y: number) {
+  if (id === "start") return;
   const at = `${SET.indexOf(id) + 1}/${SET.length}`;
   write(pen, set(pen, at, PLAIN, 44, 1), LEFT + WIDE, y, "right");
 }
@@ -381,7 +383,7 @@ function caption(pen: Pen, { figure, names, ...card }: Card, parts: Part[]) {
   if (other) eyes(pen, other);
 }
 
-const blank = (): [HTMLCanvasElement, Pen] => {
+export const blank = (): [HTMLCanvasElement, Pen] => {
   const page = document.createElement("canvas");
   page.width = WIDTH;
   page.height = HEIGHT;
@@ -463,30 +465,38 @@ function sky(pen: Pen, color: string) {
   pen.restore();
 }
 
-/** What the card is made of: a picture for each side, and its stickers apart,
- *  because they are stuck one by one. */
-export function print(card: Summary) {
-  const [front, pen] = blank();
-  const { badges, window, world, shades } = card.sheet;
-  pen.fillStyle = card.ground;
-  pen.fillRect(0, 0, WIDTH, HEIGHT);
-  sky(pen, window);
+/** The card in the order it is put together. */
+function pages(card: Summary) {
+  const [ground, under] = blank();
+  const { badges, window } = card.sheet;
+  under.fillStyle = card.ground;
+  under.fillRect(0, 0, WIDTH, HEIGHT);
+  sky(under, window);
+  const [words, pen] = blank();
   pen.fillStyle = card.ink;
   const title = lockup(pen, card, WIDE, 200, 198);
-  const under = WINDOW.y + WINDOW.h + 34;
-  title.draw(under);
+  const from = WINDOW.y + WINDOW.h + 34;
+  title.draw(from);
   const link = address(pen, card, WIDE - 140);
   link.draw(FOOT - link.height);
   place(pen, card, FOOT - link.height + 4);
 
-  const top = under + title.height + 24;
+  const top = from + title.height + 24;
   const room = { x: 56, y: top, w: 968, h: FOOT - link.height - 34 - top };
+  return { ground, words, stickers: lid(badges, room) };
+}
+
+/** What the card is made of: a picture for each side, and its stickers apart,
+ *  because they are stuck one by one. */
+export function print(card: Summary) {
+  const { ground, words, stickers } = pages(card);
+  (ground.getContext("2d") as Pen).drawImage(words, 0, 0);
   return {
-    front,
+    front: ground,
     back: reverse(card),
-    stickers: lid(badges, room),
-    world,
-    shades,
+    stickers,
+    world: card.sheet.world,
+    shades: card.sheet.shades,
     window: WINDOW,
     strip: STRIP,
     stand: STAND,
@@ -511,18 +521,21 @@ function reverse({ sheet: { shades }, ground }: Summary) {
   return page;
 }
 
-function summary(card: Summary, stage: Stage | null): Layers {
-  const { front, stickers } = print(card);
-  const [over, hand] = blank();
+/** Sticks all of them on a page. */
+export function stick(pen: Pen, stickers: Stuck[] = []) {
   for (const { page, spot, turn } of stickers) {
-    hand.save();
-    hand.translate(spot.x + spot.w / 2, spot.y + spot.h / 2);
-    hand.rotate(turn);
-    hand.drawImage(page, -spot.w / 2, -spot.h / 2);
-    hand.restore();
+    pen.save();
+    pen.translate(spot.x + spot.w / 2, spot.y + spot.h / 2);
+    pen.rotate(turn);
+    pen.drawImage(page, -spot.w / 2, -spot.h / 2);
+    pen.restore();
   }
+}
+
+function summary(card: Summary, stage: Stage | null): Layers {
+  const { ground, words, stickers } = pages(card);
   if (!stage) {
-    const pen = front.getContext("2d") as Pen;
+    const pen = ground.getContext("2d") as Pen;
     const { pet, world, shades, levels } = card.sheet;
     const { x, y, cell } = STAND;
     for (const at of [...world, ...pet]) {
@@ -541,9 +554,10 @@ function summary(card: Summary, stage: Stage | null): Layers {
     });
   }
   return {
-    ground: front,
+    ground,
     squares: { box: WINDOW, brim: HEIGHT },
-    over: [over],
+    over: [words],
+    stickers,
   };
 }
 
@@ -556,6 +570,8 @@ export type Layers = {
   squares: { box: Spot; brim: number; poses?: (Pose | undefined)[] };
   /** What is said, and what is written or drawn on the squares themselves. */
   over: HTMLCanvasElement[];
+  /** Over all of that, on the card. */
+  stickers?: Stuck[];
 };
 
 export function layers(card: Card, stage: Stage | null): Layers {
@@ -660,19 +676,17 @@ function boxOf(figure: Figure, from: number): Spot {
 }
 
 function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
-  const { ground, squares, over } = layers(card, stage);
+  const { ground, squares, over, stickers } = layers(card, stage);
   const pen = ground.getContext("2d") as Pen;
   stage?.picture(pen, card.ground, squares.box, squares.brim, squares.poses);
   for (const layer of over) pen.drawImage(layer, 0, 0);
+  stick(pen, stickers);
   return ground;
 }
 
-/**
- * A 9:16 poster of the screen: its colour, its words and its squares, in the
- * light of the stage. Without a stage (no WebGL) it is made of words.
- */
-export async function picture(card: Card, stage: Stage | null): Promise<File> {
-  // a canvas doesn't wait for a font: it writes with whatever is there
+/** The fonts, for everything a poster says: a canvas doesn't wait for one, it
+ *  writes with whatever is there. */
+export async function typeset(card: Card) {
   const { fontFamily } = getComputedStyle(document.body);
   const said = JSON.stringify([card, window.location.host, "GitHub/"]);
   await Promise.all(
@@ -680,6 +694,14 @@ export async function picture(card: Card, stage: Stage | null): Promise<File> {
       document.fonts.load(`${weight} 40px ${fontFamily}`, said),
     ),
   );
+}
+
+/**
+ * A 9:16 poster of the screen: its colour, its words and its squares, in the
+ * light of the stage. Without a stage (no WebGL) it is made of words.
+ */
+export async function picture(card: Card, stage: Stage | null): Promise<File> {
+  await typeset(card);
   const page = poster(card, stage);
   const blob = await new Promise<Blob | null>((done) =>
     page.toBlob(done, "image/png"),
