@@ -80,9 +80,10 @@ export function ShareYear({
   };
   // a browser that can't make them out of sight only has them in matte
   const finish = progress === null && !wear ? "matte" : chosen;
-  // the card on its own is there before all the others, as they wanted it then
+  // The card on its own is there before all the others. Once they come from
+  // somewhere else, it isn't drawn here again.
   const [first] = useState(finish);
-  const shot = usePicture(card, stage, first, after);
+  const shot = usePicture(card, stage, wear ? first : finish, after);
   const panel = usePanel();
   const sheet = useSheet();
   const poster = useId();
@@ -113,7 +114,8 @@ export function ShareYear({
   /** The poster of a screen, in the last finish there is of it. */
   const pictureOf = (id: string) => {
     const made = pictures.find((one) => one.id === id) ?? null;
-    return id === sum.id && (!made || first === finish) ? (shot ?? made) : made;
+    const own = id === sum.id ? shot : null;
+    return own && (!made || own.finish === finish) ? own : made;
   };
   const picture = pictureOf(front);
   const file = filming
