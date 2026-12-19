@@ -161,6 +161,8 @@ export function Share({
     <div className="land" onClick={(event) => event.stopPropagation()}>
       <button
         type="button"
+        // biome-ignore lint/a11y/noAutofocus: the last button is gone, and a keyboard would start over from the top
+        autoFocus={main}
         onClick={share}
         className={`key group flex min-h-14 cursor-pointer select-none items-center gap-3 rounded-2xl ps-4 pe-5 font-bold sm:ps-5 sm:pe-6 sm:text-lg tight:gap-2 tight:ps-3 tight:pe-4 tight:text-sm ${
           main

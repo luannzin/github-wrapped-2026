@@ -26,6 +26,7 @@ import { PAPER } from "@/story/colors";
 import { Fan } from "./fan";
 import { Finishes, Lit } from "./lit";
 import { choose, MOST, zip } from "./pack";
+import type { Card } from "./picture";
 import type { Reel, Screen } from "./reel";
 import {
   ACT,
@@ -163,6 +164,8 @@ export function ShareYear({
     >
       <motion.button
         type="button"
+        // the last button is gone, and a keyboard would start over from the top
+        autoFocus
         onClick={() => {
           setFront(film ? FILM : sum.id);
           panel.unfold();
@@ -210,7 +213,12 @@ export function ShareYear({
                     bar={story.bar}
                   />
                 ) : (
-                  <Pile key={FILM} pictures={pictures} on={filming} />
+                  <Pile
+                    key={FILM}
+                    cards={cards}
+                    pictures={pictures}
+                    on={filming}
+                  />
                 );
               const card = cards.find((one) => one.id === id) ?? sum;
               const made = pictureOf(id);
@@ -388,11 +396,14 @@ const Glyph = ({ d, size }: { d: string; size: string }) => (
   </svg>
 );
 
-/** The pictures, dealt one over the other while the film is being made. */
+/** The film while it is being made: a square of each screen, lit once its picture
+ *  is there, and in front of them the pictures, dealt one over the other. */
 function Pile({
+  cards,
   pictures,
   on,
 }: {
+  cards: Card[];
   pictures: Reel["pictures"];
   /** In front of them. */
   on: boolean;
@@ -414,8 +425,22 @@ function Pile({
   }, [on, some, calm]);
 
   return (
-    <div className="relative grid size-full place-items-center rounded-xl bg-(--ink) text-(--ground) shadow-black/25 shadow-lg">
-      <Glyph d={PLAY} size="size-14" />
+    <div className="relative grid size-full auto-rows-fr grid-cols-3 gap-1.5 rounded-xl bg-(--ink) p-1.5 shadow-black/25 shadow-lg">
+      {Array.from({ length: 15 }, (_, i) => {
+        const { id, ground } = cards[i % cards.length];
+        const made = pictures.some((one) => one.id === id);
+        return (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: they never move
+            key={i}
+            style={{ background: ground }}
+            className={`rounded-md transition-opacity duration-500 ${made ? "" : "opacity-30"}`}
+          />
+        );
+      })}
+      <span className="absolute inset-0 m-auto grid size-20 place-items-center rounded-full bg-(--ink) ps-1 text-(--ground)">
+        <Glyph d={PLAY} size="size-12" />
+      </span>
       {/* not while it is beside them, or one of them would be there twice */}
       <AnimatePresence>
         {on &&

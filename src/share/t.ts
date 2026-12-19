@@ -264,7 +264,7 @@ export default {
       done: { en: "Saved", pt: "Salvou" },
     },
     // goes back to the screen in front and runs it
-    replay: { en: "Play it again", pt: "Rodar de novo" },
+    replay: { en: "Replay", pt: "Rever" },
     gallery: { en: "The pictures of your year", pt: "As imagens do teu ano" },
     film: { en: "The video of your year", pt: "O vídeo do teu ano" },
     before: { en: "Previous", pt: "Anterior" },

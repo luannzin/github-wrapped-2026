@@ -172,7 +172,8 @@ export function Fan({
           if (!calm) navigator.vibrate?.(5); // each one clicks as it goes by
           onFront(to);
         }}
-        className="scrollbar-none group/row -my-8 relative h-[calc(100%+4rem)] cursor-grab snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain py-8 outline-none active:cursor-grabbing"
+        // where the panel doesn't end with it, the row fades instead of being cut
+        className="scrollbar-none group/row -my-8 relative h-[calc(100%+4rem)] cursor-grab snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain py-8 outline-none active:cursor-grabbing sm:mask-x-from-[calc(100%-3rem)] sm:mask-x-to-100%"
       >
         <ul className="fan flex h-full w-max px-[calc(50cqw-var(--high)*9/32)]">
           {children.map((child, i) => (
