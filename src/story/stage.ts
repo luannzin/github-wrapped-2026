@@ -378,13 +378,14 @@ export function createStage(
 
   /** The loose ones would bury a figure, or sit on it. A lid that began to fall at
    *  `since` sweeps them under its feet, and is as wide as the screen where only a
-   *  thin wall of squares would fit beside it. */
+   *  thin wall of squares would fit beside it, or where the words are. */
   function press({ x, y, w, h }: Box, since: number) {
     const open = calm ? 0 : Math.max(0, 1 - (time - since) / 0.9);
+    const beside = Math.abs(x) > 1; // on a phone lying down the words are there
     physics.obstacle({
       x,
       y: y - h / 2 + 50 + open * height,
-      w: width - w < 8 ? width * 2 : w,
+      w: beside || width - w < 8 ? width * 2 : w,
       h: 100,
     });
   }

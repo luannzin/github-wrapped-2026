@@ -1093,7 +1093,7 @@ export function Story({ locale }: { locale: Locale }) {
                     shaking={charging === "full"}
                     autoFocus
                     data-down={counting}
-                    className="key cursor-pointer bg-(--ink) text-(--ground)"
+                    className="key nudge cursor-pointer bg-(--ink) text-(--ground)"
                     onPointerDown={(event) => {
                       event.currentTarget.setPointerCapture(event.pointerId);
                       press();

@@ -150,6 +150,21 @@
     }
   }
 
+  /* The button to hold asks for a finger, once the words are read. Chrome takes a
+     third of a second to draw that liquid at another size for the first time: this
+     way it does so before the press. */
+  .nudge:not([data-down="true"]) {
+    animation: nudge 600ms 2.2s ease-in-out;
+  }
+  @keyframes nudge {
+    40% {
+      scale: 1.05;
+    }
+    75% {
+      scale: 0.985;
+    }
+  }
+
   /* Pressing sinks the button onto its own shadow. */
   .key {
     box-shadow: 0 6px 0 color-mix(in srgb, var(--ink) 55%, transparent);
@@ -225,7 +240,8 @@
       animation-name: appear;
     }
     .tremble,
-    .liquid {
+    .liquid,
+    .nudge:not([data-down="true"]) {
       animation: none;
     }
     .key,
