@@ -132,8 +132,8 @@ export default {
   // the {commits} above: all of them counted, or how often in the ones read
   counted: { en: "{count} of my commits", pt: "{count} dos meus commits" },
   often: {
-    en: "about 1 in {of} of my commits",
-    pt: "mais ou menos 1 de cada {of} commits meus",
+    en: "about 1\u00a0of\u00a0every\u00a0{of} commits I make",
+    pt: "mais ou menos 1\u00a0de\u00a0cada\u00a0{of} commits meus",
   },
   pet: {
     text: {

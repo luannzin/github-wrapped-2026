@@ -104,8 +104,7 @@ export function weekdayOf(days: number[]): Weekday | null {
 export type BiggestDay = {
   day: number;
   count: number;
-  /** The median green day, and how many of those fit in the biggest one. */
-  normal: number;
+  /** How many median green days fit in it. */
   times: number;
 };
 
@@ -115,7 +114,7 @@ export function biggestDayOf(days: number[]): BiggestDay | null {
   const count = green.at(-1) ?? 0;
   const normal = green[green.length >> 1];
   if (!count || count < normal * 2) return null;
-  return { day: days.indexOf(count), count, normal, times: count / normal };
+  return { day: days.indexOf(count), count, times: count / normal };
 }
 
 export type Streak = {

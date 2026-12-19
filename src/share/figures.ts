@@ -35,7 +35,7 @@ export type Pose = Slot & { turn?: number; shade?: string };
 type Built = {
   /** By day. The ones left out stay in the pile. */
   poses: (Pose | undefined)[];
-  /** What words or a face go on: the parts of it, in the order of the figure. */
+  /** What words or a face go on, in the order of the figure. */
   parts: Box[];
 };
 
@@ -94,7 +94,7 @@ function tower(
     straight.forEach((slot, i) => {
       poses[first + i] = slot;
     });
-    return { poses, parts: [around(straight)] };
+    return { poses, parts: [] };
   }
   // each floor leans a little more than the one under it, and the last ones
   // are already coming off
@@ -230,13 +230,14 @@ function cake(
   }
   const size = cell * 0.82;
   const top = floor + high * cell;
-  const age3d = number(age, candles, {
+  const spot = {
     x: box.x,
     y: top + size * 6,
     w: digits * size,
     h: size * 12,
-  });
-  poses.push(...age3d.map((slot) => ({ ...slot, shade: CREAM })));
+  };
+  for (const slot of number(age, candles, spot))
+    poses.push({ ...slot, shade: CREAM });
   [...age].forEach((_, digit) => {
     const x = box.x + (digit * 7 + 3 - digits / 2) * size;
     for (const [up, s] of [
@@ -252,7 +253,7 @@ function cake(
         shade: FLAME,
       });
   });
-  return { poses, parts: [around(age3d)] };
+  return { poses, parts: [] };
 }
 
 function race(

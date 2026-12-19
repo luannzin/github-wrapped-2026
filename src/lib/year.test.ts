@@ -82,7 +82,6 @@ test("the biggest day is measured against a normal green one", () => {
   expect(biggestDayOf([2, 0, 3, 30, 0, 4, 1])).toEqual({
     day: 3,
     count: 30,
-    normal: 3,
     times: 10,
   });
   expect(biggestDayOf([1, 1, 1, 1])).toBeNull();

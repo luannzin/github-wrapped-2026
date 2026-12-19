@@ -306,8 +306,8 @@ export function createSheet(
       // the surface stays under the finger, and gives less and less up and down
       const drag = Math.tanh(((at.y - grab.y) / HEIGHT) * 2) * 0.7;
       const turned = ((at.x - grab.x) / WIDTH) * Math.PI;
-      pull("yaw", grab.yaw + turned + across * LEAN * 0.4, 380, 0.9, dt);
-      pull("pitch", grab.pitch - drag - high * LEAN * 0.4, 380, 0.9, dt);
+      pull("yaw", grab.yaw + turned + across * LEAN * 0.4, 700, 0.9, dt);
+      pull("pitch", grab.pitch - drag - high * LEAN * 0.4, 700, 0.9, dt);
     } else if (at) {
       pull("yaw", home + across * LEAN, 90, 0.55, dt);
       pull("pitch", -high * LEAN * 0.7, 90, 0.55, dt);

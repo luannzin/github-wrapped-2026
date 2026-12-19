@@ -20,7 +20,7 @@ import {
   towers,
   word,
 } from "./shapes";
-import { createSheet, type Sheet } from "./sheet";
+import { createSheet, type Finger, type Sheet } from "./sheet";
 import type { Sound } from "./sound";
 
 // The one actor of the story: a little square per day of the year. A square is
@@ -151,7 +151,7 @@ export function createStage(
   let heft = 1; // a year of busy days is made of smaller squares
   let teams: number[][] = [];
   let waiting = false; // the empty graph ripples until the days arrive
-  let finger: { x: number; y: number; down: boolean } | null = null;
+  let finger: Finger = null;
   let sheet: Sheet | null = null; // the card of the last screen
   let creature: Cell[] = []; // the animal the squares are being, if they are one
   let charge: {
@@ -1649,7 +1649,10 @@ export function createStage(
           facing.set(goalTurn.subarray(i * 4, i * 4 + 4), i * 4);
           called[i] = time;
         });
-      if (!calm)
+      const first = 2.95;
+      const beat = 0.17;
+      const last = first + print.lines.length * beat + 0.25;
+      if (!calm) {
         script = () => {
           for (const i of days) {
             const age = time - called[i];
@@ -1666,15 +1669,13 @@ export function createStage(
             if (age > 0.6) place(i, slot);
           }
         };
-      if (!calm) later(0.5, card.enter);
-      const first = 2.95;
-      const beat = 0.17;
-      print.lines.forEach((_, line) => {
-        if (!calm) later(first + line * beat, () => card.stamp(line));
-      });
-      const last = first + print.lines.length * beat + 0.25;
-      if (!calm) later(last, card.drop);
-      if (!calm) later(last + 0.85, card.wake);
+        later(0.5, card.enter);
+        print.lines.forEach((_, line) => {
+          later(first + line * beat, () => card.stamp(line));
+        });
+        later(last, card.drop);
+        later(last + 0.85, card.wake);
+      }
       later(last + 1.1, () => {
         sound.chord([0, 2, 4, 5, 7, 9]);
         onDone();

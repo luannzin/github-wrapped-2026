@@ -733,7 +733,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
                 className={`@container flex flex-col-reverse ${landed ? "land" : ""}`}
                 style={{ "--late": `${i * 80}ms` } as CSSProperties}
               >
-                <dt className="truncate font-medium text-sm">{label}</dt>
+                <dt className="font-medium text-sm leading-tight">{label}</dt>
                 <dd
                   className="font-black leading-tight tracking-tight"
                   style={{
