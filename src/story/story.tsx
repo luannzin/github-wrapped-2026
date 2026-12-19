@@ -28,6 +28,7 @@ import { dateOf, daysSoFar, HANDLE, type Year } from "@/lib/year";
 import type { Card } from "@/share/picture";
 import type { Reel, Screen } from "@/share/reel";
 import { Share } from "@/share/share";
+import { ShareYear } from "@/share/year";
 import { GRASS, INK, inkOn, LAWN, NIGHT, PAPER } from "./colors";
 import {
   breakName,
@@ -594,6 +595,17 @@ export function Story({ locale }: { locale: Locale }) {
   const last = told === chapters.length - 1;
   // the end of one's own year is for posting, the end of a friend's for doing one
   const posting = last && told >= 0 && !linked;
+  const sharing = post && {
+    card: {
+      ...signed(post.card, ground),
+      // the poster is signed, but a post is whoever posts it
+      ...(linked && { post: mine.link.title({ handle }) }),
+    },
+    screen: fact?.id ?? (scene === "number" ? scene : "languages"),
+    after: post.after,
+    stage,
+    locale,
+  };
 
   /** Every screen for the film, the ones nobody went through too. */
   function screensOf(year: Year): Screen[] {
@@ -982,25 +994,19 @@ export function Story({ locale }: { locale: Locale }) {
             )}
 
             {scene !== "door" && (
-              <footer className="relative z-20 order-2 flex min-h-16 items-start justify-center gap-2 sm:gap-3 short:col-start-1 short:row-start-2">
-                {post && (
-                  <Share
-                    key={`share${told}`}
-                    card={{
-                      ...signed(post.card, ground),
-                      // the poster is signed, but a post is whoever posts it
-                      ...(linked && { post: mine.link.title({ handle }) }),
-                    }}
-                    screen={
-                      fact?.id ?? (scene === "number" ? scene : "languages")
-                    }
-                    after={post.after}
-                    stage={stage}
-                    locale={locale}
-                    main={posting}
-                    reel={posting && squares === "here" ? reel : undefined}
-                  />
-                )}
+              <footer
+                className={`relative z-20 order-2 flex min-h-16 items-start justify-center gap-2 sm:gap-3 short:col-start-1 short:row-start-2 ${posting ? "max-sm:flex-col max-sm:items-center short:flex-col short:items-center" : ""}`}
+              >
+                {sharing &&
+                  (posting && squares === "here" ? (
+                    <ShareYear
+                      {...sharing}
+                      reel={reel}
+                      count={chapters.length + 1}
+                    />
+                  ) : (
+                    <Share key={`share${told}`} {...sharing} main={posting} />
+                  ))}
                 {step && (
                   <button
                     key={`${scene}${told}`}

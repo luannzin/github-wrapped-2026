@@ -287,7 +287,8 @@ export function createStage(
       size[i] = sizeTo[i];
       physics.resizeSquare(i);
     }
-    falling = 240;
+    // two seconds are enough for who is only going to be a picture
+    falling = blind ? 120 : 240;
     if (!blind) while (falling--) fall();
   }
 
@@ -1957,7 +1958,10 @@ export function createStage(
       while (falling > 0) {
         await new Promise(requestAnimationFrame);
         const until = performance.now() + 3;
-        while (falling-- > 0 && performance.now() < until) fall();
+        while (falling > 0 && performance.now() < until) {
+          fall();
+          falling--;
+        }
       }
     },
 

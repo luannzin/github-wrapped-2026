@@ -105,8 +105,13 @@ function set(
   for (let size = largest; ; size -= 2) {
     use(pen, face, size);
     let lines = wrap(pen, asked, wide);
-    if (size > 24 && (lines.length > most || widest(pen, lines) > wide))
+    if (size > 24 && (lines.length > most || widest(pen, lines) > wide)) {
+      // A new size is a new font for the browser. The ones that can't fit
+      // however the lines break are many, and a tenth of a second.
+      const hope = (size * wide * most * 1.03) / widest(pen, asked);
+      size -= 2 * Math.max(0, Math.floor((size - Math.max(24, hope)) / 2 - 1));
       continue;
+    }
     // and no word left alone on the last line
     for (let tight = wide; tight > wide / 2; tight -= 20) {
       const even = wrap(pen, asked, tight);

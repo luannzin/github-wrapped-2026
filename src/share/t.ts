@@ -202,6 +202,36 @@ export default {
       },
     },
   },
+  // the last screen: the whole year in one go
+  year: {
+    button: { en: "Share my year", pt: "Compartilhar meu ano" },
+    making: { en: "Making your video", pt: "Fazendo teu vídeo" },
+    share: {
+      video: { en: "Share the video", pt: "Compartilhar o vídeo" },
+      pictures: {
+        en: "Share {count} pictures",
+        pt: "Compartilhar {count} imagens",
+      },
+      card: { en: "Share just this card", pt: "Compartilhar só esse card" },
+      done: { en: "Shared", pt: "Compartilhado" },
+    },
+    save: {
+      video: { en: "Save the video", pt: "Salvar o vídeo" },
+      pictures: {
+        en: "Save all {count} pictures",
+        pt: "Salvar as {count} imagens",
+      },
+      card: { en: "Save just this card", pt: "Salvar só esse card" },
+      done: { en: "Saved", pt: "Salvo" },
+    },
+    // "and where can I post it?"
+    fits: {
+      en: "The video works on Stories, Reels, TikTok, Status, X and LinkedIn.",
+      pt: "O vídeo serve em Stories, Reels, TikTok, Status, X e LinkedIn.",
+    },
+    play: { en: "Play the video", pt: "Dar play no vídeo" },
+    pause: { en: "Pause the video", pt: "Pausar o vídeo" },
+  },
   link: {
     title: {
       en: "@{handle}’s 2026 on GitHub",

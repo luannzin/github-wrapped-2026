@@ -31,7 +31,9 @@ export type Reel = {
 };
 
 const SILENCE = new Proxy({} as Sound, { get: () => () => {} });
-const PLATES = 0.2; // of the whole work: the posters, and the rest is the film
+const PLATES = 0.3; // of the whole work: the posters, and the rest is the film
+/** Lets the page draw a frame or two. */
+const breath = () => new Promise((go) => setTimeout(go, 30));
 
 /** Makes it all and tells how it goes. The first screen opens the film and isn't
  *  a picture: only the film has it fill. Gives back how to stop. */
@@ -111,10 +113,13 @@ export function makeReel(
     hidden.empty(slot);
     hidden.fill(year, () => {});
     for (const [at, { page, play, card }] of screens.entries()) {
+      await breath();
+      if (gone) return;
       flushSync(() => root.render(page?.()));
       play(quiet, [...slot.querySelectorAll("[data-lane]")]);
       await hidden.rest();
       await typeset(card);
+      await breath();
       if (gone) return;
       await take(at);
       if (gone) return;
@@ -159,7 +164,10 @@ export function makeReel(
     });
     const tune = await music;
     if (gone || !tune) return;
-    const sides = [0, 1].map((side) => tune.getChannelData(side).slice());
+    // a little under the most there is, which an AAC encoder goes over
+    const sides = [0, 1].map((side) =>
+      tune.getChannelData(side).map((heard) => heard * 0.85),
+    );
     order(
       { music: sides, rate: tune.sampleRate },
       sides.map(({ buffer }) => buffer),

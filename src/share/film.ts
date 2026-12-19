@@ -97,6 +97,15 @@ const PIECE = /* glsl */ `
   }
 `;
 
+const TAKE = /* glsl */ `
+  uniform sampler2D uPage;
+  uniform float uPart;
+  varying vec2 vUv;
+  void main() {
+    gl_FragColor = texture2D(uPage, vUv) * uPart;
+  }
+`;
+
 type Rect = { x: number; y: number; w: number; h: number };
 type Piece = Rect & {
   mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -123,14 +132,20 @@ const alike = (a: Piece, b: Piece) =>
 const GRAIN = 6; // pixels: how closely a layer is looked at
 const BIG = 76; // pixels: the height of a line that is shouted
 
+/** A canvas to read from. */
+function blank(w: number, h: number) {
+  const page = new OffscreenCanvas(w, h);
+  return [page, page.getContext("2d", { willReadFrequently: true })] as [
+    OffscreenCanvas,
+    OffscreenCanvasRenderingContext2D,
+  ];
+}
+
 /** Where there is something on a picture: its lines from top to bottom, or each
  *  thing on its own. What is at most this `near` is one, in grains. */
 function partsOf(page: ImageBitmap, near: number, apart = false): Rect[] {
   const [w, h] = [WIDTH / GRAIN, HEIGHT / GRAIN];
-  const small = new OffscreenCanvas(w, h);
-  const pen = small.getContext("2d", {
-    willReadFrequently: true,
-  }) as OffscreenCanvasRenderingContext2D;
+  const [, pen] = blank(w, h);
   pen.drawImage(page, 0, 0, w, h);
   const { data } = pen.getImageData(0, 0, w, h);
   const inked = (x: number, y: number) => data[(y * w + x) * 4 + 3] > 6;
@@ -397,11 +412,6 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
   renderer.setClearColor(0, 0);
   const distance = studio.fit(WIDE, HIGH);
 
-  const [page, pen] = (() => {
-    const page = new OffscreenCanvas(WIDTH, HEIGHT);
-    return [page, page.getContext("2d") as OffscreenCanvasRenderingContext2D];
-  })();
-
   // ---- the ground has a scene of its own, behind everything
 
   const uFlood = { value: new THREE.Vector4(0, 0, 0, 1) };
@@ -413,13 +423,31 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
   };
   const backdrop = new THREE.Scene();
   const screen = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, -1, 1);
-  const sheet = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
-    matter(GROUND, { uFlood, uDone, ...colors }),
-  );
-  sheet.material.depthTest = false;
-  sheet.material.depthWrite = false;
+  const sheet = flat(matter(GROUND, { uFlood, uDone, ...colors }));
   backdrop.add(sheet);
+
+  /** The whole picture. */
+  function flat(material: THREE.ShaderMaterial) {
+    material.depthTest = false;
+    material.depthWrite = false;
+    return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+  }
+
+  // ---- what goes fast leaves a trail: many takes of a frame, added up
+
+  const take = new THREE.FramebufferTexture(WIDTH, HEIGHT);
+  const trail = new THREE.WebGLRenderTarget(WIDTH, HEIGHT, {
+    type: THREE.HalfFloatType,
+    depthBuffer: false,
+  });
+  const uPage = { value: take as THREE.Texture };
+  const uPart = { value: 1 };
+  const adding = matter(TAKE, { uPage, uPart });
+  adding.blending = THREE.CustomBlending;
+  adding.blendSrc = adding.blendDst = THREE.OneFactor;
+  const sum = flat(adding);
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const pixel = new Uint16Array(4);
 
   /** A colour as the page has it: what is flat isn't lit. */
   function raw(hex: string) {
@@ -441,11 +469,9 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
     z: number,
     how: Piece["how"],
   ): Piece {
-    const cut = new OffscreenCanvas(part.w, part.h);
-    const ink = cut.getContext("2d") as OffscreenCanvasRenderingContext2D;
+    const [cut, ink] = blank(part.w, part.h);
     ink.drawImage(layer, -part.x, -part.y);
-    const small = new OffscreenCanvas(24, 12);
-    const look = small.getContext("2d") as OffscreenCanvasRenderingContext2D;
+    const [, look] = blank(24, 12);
     look.drawImage(cut, 0, 0, 24, 12);
     const { data } = look.getImageData(0, 0, 24, 12);
     const shape = data.filter((_, i) => i % 4 === 3);
@@ -636,7 +662,14 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
         at.y = ground + (at.y - ground) * squash + hop * 0.9 + fall * HIGH;
         tall = squash;
         grow = now < BAR - 10 ? 0 : 1;
-        light = 0;
+      }
+
+      // ---- a wave goes over them on the third beat, while there is reading
+      if (i < count && to > 0 && !ending && after < 2) {
+        const hit = ring(now - BEAT * 2 - (b.x / WIDE + 0.5) * 10);
+        grow *= 1 + hit * 0.3;
+        at.z += Math.max(0, hit) * 2.4;
+        light = Math.max(0, hit) * 0.2;
       }
 
       // ---- the week that is sounding
@@ -650,7 +683,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
       ) {
         const hit = Math.exp(-since * 0.2);
         grow *= 1 + hit * (i < count ? 0.35 : 0.6);
-        light = hit * 0.5;
+        light = Math.max(light, hit * 0.5);
         at.z += hit * after;
       }
 
@@ -724,6 +757,9 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
             uSheen.value = ((now - BAR - 20) % 74) / 26 - 1;
           }
         }
+        // and the low hit under that beat is felt on what is loud
+        if (!leaving && to && how !== "rise" && how !== "card")
+          grow *= 1 + ring(now - BEAT * 2, 0.3, 0.6) * 0.06;
         const near = (1 - z / distance) / UNIT;
         mesh.position.set(
           (x + w / 2 + aside - WIDTH / 2) * near,
@@ -794,8 +830,6 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
   }
 
   return {
-    page,
-
     /** Takes a poster, gives back its picture and keeps what moves. */
     async add(plate: Plate): Promise<Blob> {
       const { ground, under, words, marks, shots, last: sums } = plate;
@@ -806,14 +840,14 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
 
       // as it is on paper
       matrices.fill(0);
-      for (let i = 0; i < most; i++) {
-        matrix.compose(
-          b.fromArray(cast.crowd.at, i * 3),
-          one.fromArray(cast.crowd.turn, i * 4),
-          size.fromArray(cast.crowd.size, i * 3),
-        );
-        matrix.toArray(matrices, i * 16);
-      }
+      for (let i = 0; i < most; i++)
+        matrix
+          .compose(
+            b.fromArray(cast.crowd.at, i * 3),
+            one.fromArray(cast.crowd.turn, i * 4),
+            size.fromArray(cast.crowd.size, i * 3),
+          )
+          .toArray(matrices, i * 16);
       color.set(cast.crowd.color);
       squares.instanceMatrix.needsUpdate = true;
       if (squares.instanceColor) squares.instanceColor.needsUpdate = true;
@@ -823,7 +857,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
       camera.rotation.set(0, 0, 0);
       renderer.clear();
       renderer.render(scene, camera);
-      pen.globalAlpha = 1;
+      const [page, pen] = blank(WIDTH, HEIGHT);
       pen.fillStyle = ground;
       pen.fillRect(0, 0, WIDTH, HEIGHT);
       for (const layer of [under, canvas, marks, words])
@@ -881,19 +915,38 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
 
     frames: () => framesOf(casts.length),
 
-    /** Draws a frame on `page`. What goes fast leaves a trail, as it would in
-     *  front of a real camera. */
-    draw(frame: number) {
+    /** Gets what it draws with ready, without holding the page while at it. */
+    async warm() {
+      await renderer.compileAsync(scene, camera);
+      await renderer.compileAsync(backdrop, screen);
+    },
+
+    /** Draws a frame on the canvas. What goes fast is many `takes` of it. */
+    draw(frame: number, takes: number) {
       const since = ((frame + LEAD) % BAR) - LEAD;
-      const ended = frame >= (casts.length - 1) * BAR + BAR;
-      const takes = !ended && frame > 4 && since < 10 ? 9 : 1;
-      for (let take = 0; take < takes; take++) {
-        // one shadow for all of them: nobody sees it
-        renderer.shadowMap.autoUpdate = take === takes >> 1 || !take;
-        shoot(frame + (takes > 1 ? (take / takes - 0.5) * 0.7 : 0));
-        pen.globalAlpha = 1 / (take + 1);
-        pen.drawImage(canvas, 0, 0);
+      const ended = frame >= casts.length * BAR;
+      renderer.shadowMap.autoUpdate = true;
+      if (ended || frame < 5 || since >= 10) return shoot(frame);
+      renderer.setRenderTarget(trail);
+      renderer.clear();
+      renderer.setRenderTarget(null);
+      uPage.value = take;
+      uPart.value = 1 / takes;
+      for (let i = 0; i < takes; i++) {
+        shoot(frame + (i / takes - 0.5) * 0.7);
+        renderer.shadowMap.autoUpdate = false; // one for all of them will do
+        renderer.copyFramebufferToTexture(take);
+        renderer.setRenderTarget(trail);
+        renderer.render(sum, screen);
+        // Waits for the GPU on every take. With all of them in its queue, the
+        // page would have to wait for them to draw a frame of its own.
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.HALF_FLOAT, pixel);
+        renderer.setRenderTarget(null);
       }
+      uPage.value = trail.texture;
+      uPart.value = 1;
+      renderer.clear();
+      renderer.render(sum, screen);
     },
   };
 }

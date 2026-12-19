@@ -34,6 +34,8 @@ const MUSIC = new Quality({ bitrate: 192_000 });
 
 const tell = (news: News) => self.postMessage(news);
 
+const page = new OffscreenCanvas(WIDTH, HEIGHT);
+
 async function roll(
   film: Film,
   music: Float32Array<ArrayBuffer>[],
@@ -51,13 +53,15 @@ async function roll(
   }
   const target = new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat(), target });
-  const video = new CanvasSource(film.page, { codec: "avc", quality: PICTURE });
+  const video = new CanvasSource(page, { codec: "avc", quality: PICTURE });
   const audio = new AudioSampleSource({ codec: "aac", quality: MUSIC });
   output.addVideoTrack(video, { frameRate: FPS });
   output.addAudioTrack(audio);
   await output.start();
+  await film.warm();
 
   const frames = film.frames();
+  const began = performance.now();
   for (let frame = 0; frame < frames; frame++) {
     if (frame % FPS === 0) {
       const second = frame / FPS;
@@ -75,7 +79,9 @@ async function roll(
       await audio.add(sample);
       sample.close();
     }
-    film.draw(frame);
+    // a slow phone blurs with fewer takes
+    const slow = performance.now() - began > frame * 45;
+    film.draw(frame, slow ? 4 : 9);
     await video.add(frame / FPS, 1 / FPS);
     if (frame % 10 === 0) tell({ progress: frame / frames });
   }
@@ -88,7 +94,8 @@ async function roll(
 let film: Film;
 async function take(order: Order) {
   if ("count" in order) {
-    film = createFilm(new OffscreenCanvas(WIDTH, HEIGHT), order.count);
+    film = createFilm(page, order.count);
+    await film.warm();
     const films = await canEncodeVideo("avc", {
       width: WIDTH,
       height: HEIGHT,

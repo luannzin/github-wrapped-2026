@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   type CSSProperties,
+  type ReactNode,
   type RefObject,
   useEffect,
   useId,
@@ -17,59 +18,57 @@ import { TiltCard } from "@/beui/tilt-card";
 import { type Locale, translations } from "@/i18n/generated";
 import type { Stage } from "@/story/stage";
 import { type Card, picture } from "./picture";
-import type { Reel } from "./reel";
 
-/** A phone whose own share sheet takes a picture. Elsewhere, the panel. */
-const hasSheet = () =>
-  matchMedia("(pointer: coarse)").matches &&
-  Boolean(
-    navigator.canShare?.({
-      files: [new File([], "2026.png", { type: "image/png" })],
-    }),
-  );
 const never = () => () => {};
+/** A phone whose own share sheet takes a picture. Elsewhere, the panel. */
+export const useSheet = () =>
+  useSyncExternalStore(
+    never,
+    () =>
+      matchMedia("(pointer: coarse)").matches &&
+      Boolean(
+        navigator.canShare?.({
+          files: [new File([], "2026.png", { type: "image/png" })],
+        }),
+      ),
+    () => false,
+  );
 
 // Safari on iOS drops the files when a text comes with them
 // (https://bugs.webkit.org/show_bug.cgi?id=251500). The address is on the picture.
-const dropsFiles = () =>
+export const dropsFiles = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-type Shot = { file: File; url: string };
+export type Shot = { file: File; url: string };
 
-/**
- * The share button of a screen. The picture is drawn as soon as the squares
- * settle, so it is ready before the tap: Safari refuses a share that starts
- * after a wait. On a phone the tap opens its own sheet; anywhere else, a panel.
- */
-export function Share({
-  card,
-  screen,
-  stage,
-  locale,
-  after = 0.9,
-  main = false,
-  reel,
-}: {
-  card: Card;
-  /** Where the code on the panel takes the phone. */
-  screen: string;
-  stage: RefObject<Stage | null>;
-  locale: Locale;
+export function save(file: File) {
+  const anchor = document.createElement("a");
+  anchor.href = URL.createObjectURL(file);
+  anchor.download = file.name;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(anchor.href), 60_000);
+}
+
+/** Opens the phone's own sheet. Rejects if they leave it without choosing. */
+export const send = (card: Card, files: File[]) =>
+  navigator.share({
+    files,
+    ...(dropsFiles() ? {} : { text: `${card.post}\n${addressOf(card)}` }),
+  });
+/** Closing the sheet is an answer too, and a second tap finds it open. */
+export const declined = (error: DOMException) =>
+  /^(Abort|InvalidState)Error$/.test(error.name);
+
+/** The picture of a card, drawn as soon as the squares settle, so it is ready
+ *  before the tap: Safari refuses a share that starts after a wait. */
+export function usePicture(
+  card: Card,
+  stage: RefObject<Stage | null>,
   /** Seconds the last squares take to land after the words do. */
-  after?: number;
-  /** The one thing to do on this screen, and not the second. */
-  main?: boolean;
-  /** The whole year, on the last screen: null until it begins to be made. */
-  reel?: Reel | null;
-}) {
-  const words = translations[locale].share;
+  after = 0.9,
+) {
   const [shot, setShot] = useState<Shot | null>(null);
-  const [open, setOpen] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const sheet = useSyncExternalStore(never, hasSheet, () => false);
-  const poster = useId();
-
   const drawn = JSON.stringify(card); // a new object with the same words is the same picture
   useEffect(() => {
     let gone = false;
@@ -88,24 +87,55 @@ export function Share({
       setShot(null);
     };
   }, [drawn, stage, after]);
+  return shot;
+}
 
-  function unfold() {
-    // open before what goes inside exists, so nothing in there measures zero
-    if (!dialog.current?.open) dialog.current?.showModal();
-    setOpen(true);
-  }
+export function usePanel() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  return {
+    dialog,
+    open,
+    unfold() {
+      // open before what goes inside exists, so nothing in there measures zero
+      if (!dialog.current?.open) dialog.current?.showModal();
+      setOpen(true);
+    },
+    leave: () => setOpen(false),
+  };
+}
+
+/** The share button of a screen. On a phone the tap opens its own sheet;
+ *  anywhere else, a panel. */
+export function Share({
+  card,
+  screen,
+  stage,
+  locale,
+  after,
+  main = false,
+}: {
+  card: Card;
+  /** Where the code on the panel takes the phone. */
+  screen: string;
+  stage: RefObject<Stage | null>;
+  locale: Locale;
+  after?: number;
+  /** The one thing to do on this screen, and not the second. */
+  main?: boolean;
+}) {
+  const words = translations[locale].share;
+  const shot = usePicture(card, stage, after);
+  const panel = usePanel();
+  const sheet = useSheet();
+  const poster = useId();
 
   function share() {
     stage.current?.hop();
-    if (!sheet || !shot) return unfold();
-    const text = `${card.post}\n${addressOf(card)}`;
-    navigator
-      .share({ files: [shot.file], ...(dropsFiles() ? {} : { text }) })
-      .catch((error: DOMException) => {
-        // Closing the sheet is an answer too, and a second tap finds it open.
-        // Anything else gets the panel.
-        if (!/^(Abort|InvalidState)Error$/.test(error.name)) unfold();
-      });
+    if (!sheet || !shot) return panel.unfold();
+    send(card, [shot.file]).catch((error) => {
+      if (!declined(error)) panel.unfold();
+    });
   }
 
   return (
@@ -124,16 +154,34 @@ export function Share({
         <Print shot={shot} id={poster} />
         {words.button}
       </button>
-      <Panel
-        dialog={dialog}
-        open={open}
-        close={() => setOpen(false)}
+      <Frame
+        {...panel}
         card={card}
-        screen={screen}
-        shot={shot}
-        id={poster}
-        words={words.panel}
-      />
+        name={words.panel.name}
+        close={words.panel.close}
+        media={
+          shot && (
+            <TiltCard>
+              <Poster
+                shot={shot}
+                id={poster}
+                alt={words.panel.picture({
+                  title: card.title.replaceAll("\n", " "),
+                })}
+              />
+            </TiltCard>
+          )
+        }
+      >
+        <DoneButton
+          className={`${ACT} bg-(--ink) text-(--ground)`}
+          label={words.panel.save}
+          done={words.panel.saved}
+          icon={<Icon d={DOWN} />}
+          run={shot && (async () => save(shot.file))}
+        />
+        <Links card={card} screen={screen} shot={shot} words={words.panel} />
+      </Frame>
     </div>
   );
 }
@@ -144,9 +192,34 @@ const addressOf = ({ handle }: Card) => `${window.location.origin}/${handle}`;
  *  take some languages' colours under 4.5:1. */
 const CHOICE =
   "min-h-12 rounded-xl ring-2 ring-(--ink)/25 ring-inset transition-[scale,--tw-ring-color] duration-150 hover:ring-(--ink) contrast-more:ring-(--ink) motion-safe:active:scale-96";
+export const ACT = `${CHOICE} flex cursor-pointer select-none items-center gap-3 px-4 font-bold`;
+
+/** The poster in the panel, flying in from the button. */
+export function Poster({
+  shot,
+  id,
+  alt,
+}: {
+  shot: Shot;
+  id: string;
+  alt: string;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    // biome-ignore lint/performance/noImgElement: drawn here a moment ago, there is nothing to optimize
+    <motion.img
+      layoutId={reduce ? undefined : id}
+      layoutCrossfade={false}
+      src={shot.url}
+      alt={alt}
+      className="size-full rounded-xl"
+      transition={SPRING_LAYOUT}
+    />
+  );
+}
 
 /** The poster itself, coming out of the top of the button when it is ready. */
-function Print({ shot, id }: { shot: Shot | null; id: string }) {
+export function Print({ shot, id }: { shot: Shot | null; id: string }) {
   const reduce = Boolean(useReducedMotion());
   return (
     <span
@@ -185,7 +258,7 @@ function Print({ shot, id }: { shot: Shot | null; id: string }) {
             exit={{ opacity: 0, scale: 0.5 }}
             transition={SPRING_PRESS}
           >
-            <Icon d="M12 15V3.5m0 0L7.5 8M12 3.5 16.5 8M4.5 14v5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-5" />
+            <Icon d={UP} />
           </motion.span>
         )}
       </AnimatePresence>
@@ -193,48 +266,34 @@ function Print({ shot, id }: { shot: Shot | null; id: string }) {
   );
 }
 
-function Panel({
+/** The panel: what is going to be posted, and next to it what to do with it. */
+export function Frame({
   dialog,
   open,
-  close,
+  leave,
   card,
-  screen,
-  shot,
-  id,
-  words,
+  name,
+  close,
+  high = "h-[min(36dvh,20rem)]",
+  media,
+  children,
 }: {
   dialog: RefObject<HTMLDialogElement | null>;
   open: boolean;
-  close: () => void;
+  leave: () => void;
   card: Card;
-  screen: string;
-  shot: Shot | null;
-  id: string;
-  words: (typeof translations)[Locale]["share"]["panel"];
+  name: string;
+  close: string;
+  /** How high the picture is with the choices under it. */
+  high?: string;
+  media: ReactNode;
+  children: ReactNode;
 }) {
   const reduce = Boolean(useReducedMotion());
-  const [note, setNote] = useState<"paste" | "failed" | null>(null);
-
-  const leave = () => {
-    setNote(null);
-    close();
-  };
-  const copy = (make: () => Promise<void>) =>
-    make().catch((error) => {
-      setNote("failed");
-      throw error;
-    });
-
-  const link = open ? addressOf(card) : "";
-  const text = encodeURIComponent(card.post);
-  const url = encodeURIComponent(link);
-  const both = encodeURIComponent(`${card.post}\n${link}`);
-  const act = `${CHOICE} flex cursor-pointer select-none items-center gap-3 px-4 font-bold`;
-
   return (
     <dialog
       ref={dialog}
-      aria-label={words.name}
+      aria-label={name}
       // Escape plays the way out too, and then closes
       onCancel={(event) => {
         event.preventDefault();
@@ -285,115 +344,18 @@ function Panel({
               transition={SPRING_LAYOUT}
             >
               {/* above the buttons, because it flies in over them */}
-              <div className="relative z-10 aspect-9/16 h-[min(36dvh,20rem)] sm:h-[min(80dvh,35rem)]">
-                {shot && (
-                  <TiltCard>
-                    {/* biome-ignore lint/performance/noImgElement: drawn here a moment ago, there is nothing to optimize */}
-                    <motion.img
-                      layoutId={reduce ? undefined : id}
-                      layoutCrossfade={false}
-                      src={shot.url}
-                      alt={words.picture({
-                        title: card.title.replaceAll("\n", " "),
-                      })}
-                      className="size-full rounded-xl"
-                      transition={SPRING_LAYOUT}
-                    />
-                  </TiltCard>
-                )}
+              <div
+                className={`relative z-10 aspect-9/16 sm:h-[min(80dvh,35rem)] ${high}`}
+              >
+                {media}
               </div>
               <div className="flex w-full flex-col gap-2 text-start sm:w-80 sm:pt-12">
-                <DoneButton
-                  className={`${act} bg-(--ink) text-(--ground)`}
-                  label={words.save}
-                  done={words.saved}
-                  icon={
-                    <Icon d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M4.5 19.5h15" />
-                  }
-                  run={
-                    shot &&
-                    (async () => {
-                      const anchor = document.createElement("a");
-                      anchor.href = shot.url;
-                      anchor.download = shot.file.name;
-                      anchor.click();
-                    })
-                  }
-                />
-                {typeof ClipboardItem === "function" && (
-                  <DoneButton
-                    className={act}
-                    label={words.copy}
-                    done={words.copied}
-                    icon={
-                      <Icon d="M9 9V5.5A1.5 1.5 0 0 1 10.5 4h8A1.5 1.5 0 0 1 20 5.5v8a1.5 1.5 0 0 1-1.5 1.5H15M5.5 9h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 18.5v-8A1.5 1.5 0 0 1 5.5 9Z" />
-                    }
-                    run={
-                      shot &&
-                      (() =>
-                        copy(() =>
-                          navigator.clipboard.write([
-                            new ClipboardItem({ "image/png": shot.file }),
-                          ]),
-                        ))
-                    }
-                  />
-                )}
-                <DoneButton
-                  className={act}
-                  label={words.link}
-                  done={words.linked}
-                  icon={
-                    <Icon d="M10 14a4 4 0 0 0 5.7 0l3.5-3.5a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.5 3.5a4 4 0 0 0 5.7 5.7L12 17.7" />
-                  }
-                  run={() => copy(() => navigator.clipboard.writeText(link))}
-                />
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  <Post
-                    href={`https://wa.me/?text=${both}`}
-                    label={words.send}
-                    logo={WHATSAPP}
-                  />
-                  <Post
-                    href={`https://x.com/intent/post?text=${text}&url=${url}`}
-                    label={words.on({ app: "X" })}
-                    logo={X}
-                  />
-                  <Post
-                    href={`https://www.linkedin.com/sharing/share-offsite/?url=${url}`}
-                    label={words.on({ app: "LinkedIn" })}
-                    logo={LINKEDIN}
-                    onClick={() => {
-                      navigator.clipboard.writeText(card.post).then(
-                        () => setNote("paste"),
-                        () => {}, // the link still goes
-                      );
-                    }}
-                  />
-                </div>
-                {/* two lines kept free, so nothing jumps when it speaks */}
-                <p
-                  aria-live="polite"
-                  className="min-h-10 text-pretty text-sm leading-snug"
-                >
-                  {note && words[note]}
-                </p>
-                <div className="mt-auto hidden items-center gap-4 sm:pointer-fine:flex">
-                  <QrCode
-                    value={`${link}#${screen}`}
-                    size={144}
-                    delay={250}
-                    className="shrink-0 rounded-xl"
-                  />
-                  <p className="text-pretty font-medium text-sm leading-snug">
-                    {words.phone}
-                  </p>
-                </div>
+                {children}
               </div>
               <button
                 type="button"
                 onClick={leave}
-                aria-label={words.close}
+                aria-label={close}
                 className="absolute end-2 top-2 grid size-12 cursor-pointer place-items-center rounded-xl transition-[scale] duration-150 motion-safe:active:scale-96 motion-safe:hover:scale-110"
               >
                 <Icon d="m6.5 6.5 11 11m0-11-11 11" />
@@ -405,6 +367,108 @@ function Panel({
     </dialog>
   );
 }
+
+/** The other ways out: to copy, to post the link, or to go on from the phone. */
+export function Links({
+  card,
+  screen,
+  shot,
+  hint,
+  words,
+}: {
+  card: Card;
+  screen: string;
+  /** To copy, where there isn't a better picture to take. */
+  shot?: Shot | null;
+  /** What to know while nothing else needs to be said. */
+  hint?: string;
+  words: (typeof translations)[Locale]["share"]["panel"];
+}) {
+  const [note, setNote] = useState<"paste" | "failed" | null>(null);
+  const copy = (make: () => Promise<void>) =>
+    make().catch((error) => {
+      setNote("failed");
+      throw error;
+    });
+  const link = addressOf(card);
+  const text = encodeURIComponent(card.post);
+  const url = encodeURIComponent(link);
+  const both = encodeURIComponent(`${card.post}\n${link}`);
+  return (
+    <>
+      {shot !== undefined && typeof ClipboardItem === "function" && (
+        <DoneButton
+          className={ACT}
+          label={words.copy}
+          done={words.copied}
+          icon={
+            <Icon d="M9 9V5.5A1.5 1.5 0 0 1 10.5 4h8A1.5 1.5 0 0 1 20 5.5v8a1.5 1.5 0 0 1-1.5 1.5H15M5.5 9h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 18.5v-8A1.5 1.5 0 0 1 5.5 9Z" />
+          }
+          run={
+            shot &&
+            (() =>
+              copy(() =>
+                navigator.clipboard.write([
+                  new ClipboardItem({ "image/png": shot.file }),
+                ]),
+              ))
+          }
+        />
+      )}
+      <DoneButton
+        className={ACT}
+        label={words.link}
+        done={words.linked}
+        icon={
+          <Icon d="M10 14a4 4 0 0 0 5.7 0l3.5-3.5a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.5 3.5a4 4 0 0 0 5.7 5.7L12 17.7" />
+        }
+        run={() => copy(() => navigator.clipboard.writeText(link))}
+      />
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        <Post
+          href={`https://wa.me/?text=${both}`}
+          label={words.send}
+          logo={WHATSAPP}
+        />
+        <Post
+          href={`https://x.com/intent/post?text=${text}&url=${url}`}
+          label={words.on({ app: "X" })}
+          logo={X}
+        />
+        <Post
+          href={`https://www.linkedin.com/sharing/share-offsite/?url=${url}`}
+          label={words.on({ app: "LinkedIn" })}
+          logo={LINKEDIN}
+          onClick={() => {
+            navigator.clipboard.writeText(card.post).then(
+              () => setNote("paste"),
+              () => {}, // the link still goes
+            );
+          }}
+        />
+      </div>
+      <Note>{note ? words[note] : hint}</Note>
+      <div className="mt-auto hidden items-center gap-4 sm:pointer-fine:flex">
+        <QrCode
+          value={`${link}#${screen}`}
+          size={144}
+          delay={250}
+          className="shrink-0 rounded-xl"
+        />
+        <p className="text-pretty font-medium text-sm leading-snug">
+          {words.phone}
+        </p>
+      </div>
+    </>
+  );
+}
+
+/** Two lines kept free, so nothing jumps when it speaks. */
+export const Note = ({ children }: { children: ReactNode }) => (
+  <p aria-live="polite" className="min-h-10 text-pretty text-sm leading-snug">
+    {children}
+  </p>
+);
 
 function Post({
   href,
@@ -437,7 +501,10 @@ function Post({
   );
 }
 
-function Icon({ d }: { d: string }) {
+export const UP =
+  "M12 15V3.5m0 0L7.5 8M12 3.5 16.5 8M4.5 14v5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-5";
+export const DOWN = "M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M4.5 19.5h15";
+export function Icon({ d }: { d: string }) {
   return (
     <svg
       aria-hidden="true"
