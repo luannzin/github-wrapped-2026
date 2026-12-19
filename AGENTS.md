@@ -45,6 +45,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/story/faces.ts`: the eyes, for whatever the squares build. A scene says who has them with `faces.wear`, and `begin()` closes them
 - `src/story/sheet.ts`: the card of the last screen, a 3D thing with springs of its own that the days sit on. The stage tells it when, and gives it the finger
 - `src/story/deck.ts`: the trading cards of the pack, a hand of 3D things made with what `sheet.ts` exports. `src/share/sticker.ts` prints each one
+- `src/story/worlds.ts`: the place where each animal lives, in squares, for the window of the last card. Pure: `stirred` says where each one is at a moment
 - `src/story/colors.ts`: the grounds and what the squares wear on each. `glyphs.ts`: the letters they spell. `pets.ts`: the animals they build
 - `src/story/t.ts`: every string of the story, `en` and `pt`. `src/share/t.ts`: what the person says when they post it, so all of it is "me"
 - `src/share/share.tsx`: the share button and its panel. `picture.ts`: the 9:16 poster of a `Card`, put together from `layers`: the paper, the squares drawn by the stage's own `picture`, and the words over them. `figures.ts` (pure): what they build there when it isn't what they are on the screen
@@ -67,8 +68,10 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - A picture is ready before the button is pressed, and `stage.picture` leaves the scene exactly as it was. While it draws, `home` is a box and not an `Element`: a scene that stands on other elements asks `lanesOf`. Given a `figure`, it draws that, whatever the scene is doing
 - Every screen with a fact has a `Card`, and the share button is on all of them. A `Card` has the scene's colours unless it brings its own
 - The posters are one set and each carries its number in it: a new chapter's `id` goes into `SET` in `picture.ts`, in the order of the story
+- Nothing on a picture is cut with an ellipsis or hidden under something else. A long name changes the layout first (a sticker with a line of its own, the short ones sharing another), then breaks where one of its words ends, and only then shrinks. Try it with a repository of 90 letters and a handle of 39
+- A picture doesn't explain what it already shows: no caption that names the drawing
 - The three layers of a poster stay apart, with nothing of one drawn on another: they can move on their own
-- The last card and its poster are both printed by `print` in `picture.ts`: what they see is what they post. `badge.ts` cuts its stickers, one per `row` of a fact; the sheet sticks each on a plane of its own
+- The last card and its poster are both printed by `print` in `picture.ts`: what they see is what they post. `badge.ts` cuts its stickers, one per `row` of a fact, and deals them in the lines that make their words biggest; the sheet sticks each on a plane of its own. The animal has none: it stands in its world
 
 ## Work Guidance
 

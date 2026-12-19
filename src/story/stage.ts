@@ -175,6 +175,7 @@ export function createStage(
   let finger: Finger = null;
   let sheet: Sheet | null = null; // the card of the last screen
   let deck: Deck | null = null; // the ones that come in a pack
+  let dropped: (Sheet | Deck)[] = []; // out of the screen, from a scene before
   let creature: Cell[] = []; // the animal the squares are being, if they are one
   let charge: {
     progress: number;
@@ -459,14 +460,14 @@ export function createStage(
     charge = null;
     script = null;
     creature = [];
-    if (calm) {
-      sheet?.destroy();
-      deck?.destroy();
-      sheet = deck = null;
-    } else {
-      sheet?.leave();
-      deck?.leave();
+    for (const cards of [sheet, deck]) {
+      if (calm) cards?.destroy();
+      else if (cards) {
+        cards.leave();
+        dropped.push(cards);
+      }
     }
+    sheet = deck = null;
     shape = () => [];
     slots = [];
     haste = 1;
@@ -674,14 +675,13 @@ export function createStage(
       for (const task of due) task.run();
     }
     swirl(dt);
-    if (sheet?.step(dt, finger)) {
-      sheet.destroy();
-      sheet = null;
-    }
-    if (deck?.step(dt, finger)) {
-      deck.destroy();
-      deck = null;
-    }
+    sheet?.step(dt, finger);
+    deck?.step(dt, finger);
+    dropped = dropped.filter((cards) => {
+      const gone = cards.step(dt, null);
+      if (gone) cards.destroy();
+      return !gone;
+    });
     script?.(dt);
     physics.touch(finger && !charge && !sheet ? finger : null);
     physics.step(dt, loose, (i, force) => {
@@ -1663,6 +1663,7 @@ export function createStage(
           onDone();
         });
         later(end + 1.7, () => {
+          if (calm) settle(); // they lie low before its last day stands there
           fell = true;
           slots = shape();
           paint(alone, PAPER);
@@ -1713,19 +1714,21 @@ export function createStage(
         });
         return [...made, ...flames];
       });
+      // played again, they would stand there with the answer while it is asked
+      scatter();
       const { y, h } = boxOf(home);
       split(deal(shares, wax)).forEach((band, b) => {
         for (const i of band) paint(i, colors[b]);
       });
       for (let i = 0; i < wax; i++) {
         const up = ((slots[i]?.y ?? y) - y) / h + 0.5;
-        later(0.3 + up * 1.4 + Math.random() * 0.2, () =>
+        later(0.7 + up * 1.4 + Math.random() * 0.2, () =>
           hold(i, 170, 0.62, i % 18 ? -1 : Math.floor(up * 12)),
         );
       }
       for (let i = wax; i < count; i++) {
         sizeTo[i] = 0.001;
-        later(2 + ((i - wax) >> 1) * 0.22, () => {
+        later(2.4 + ((i - wax) >> 1) * 0.22, () => {
           paint(i, FLAME, true);
           hold(i, 120, 0.5, (i - wax) % 2 ? -1 : 8 + (i - wax));
           // an eighth of a turn, to stand on its corner
@@ -1745,7 +1748,7 @@ export function createStage(
           sizeTo[i] = slot.s * (1 + flicker * 0.14);
         }
       };
-      later(2.2 + digits.length * 0.22, () => {
+      later(2.6 + digits.length * 0.22, () => {
         trauma = 0.4;
         sound.chord([0, 2, 4, 7]);
         onDone();
@@ -1871,7 +1874,6 @@ export function createStage(
       onDone: () => void,
     ) {
       begin();
-      deck?.destroy();
       const cards = createDeck(scene, squares, stickers, calm, {
         land() {
           sound.boom(0.35, 1.6);
@@ -2006,12 +2008,11 @@ export function createStage(
 
     /** The whole year on one card, inside `element`: it slams in, the days fly
      *  back into the graph on it, its stickers are stuck one by one and the
-     *  animal of the last scene lands on it and says its name. Then it is the
-     *  visitor's, to lean and to spin. */
+     *  animal of the last scene lands on it, with the place it lives in coming up
+     *  around it. Then it is the visitor's, to lean and to spin. */
     finale(element: Element, print: Print, cells: Cell[], onDone: () => void) {
       const [leaving] = creature;
       begin();
-      sheet?.destroy();
       const card = createSheet(scene, squares, print, cells, calm, {
         slam() {
           sound.boom(0.9);
@@ -2074,8 +2075,7 @@ export function createStage(
         });
       const first = 2.95;
       const beat = 0.17;
-      const name = print.stickers.length - 1; // said by the animal, once it is there
-      const last = first + name * beat + 0.25;
+      const last = first + print.stickers.length * beat + 0.1;
       if (!calm) {
         script = () => {
           for (const i of days) {
@@ -2094,11 +2094,16 @@ export function createStage(
           }
         };
         later(0.5, card.enter);
-        for (let i = 0; i < name; i++)
+        print.stickers.forEach((_, i) => {
           later(first + i * beat, () => card.stamp(i));
+        });
         later(last, card.drop);
-        later(last + 0.85, card.wake);
-        later(last + 1.25, () => card.stamp(name));
+        // its world comes up around it, a note for every few squares
+        for (let i = 0; i < 7; i++)
+          later(last + 0.48 + i * 0.07, () =>
+            sound.note(i, 0.2, 0.6 - i * 0.2),
+          );
+        later(last + 1.1, card.wake);
       }
       later(last + 1.5, () => {
         sound.chord([0, 2, 4, 5, 7, 9]);
@@ -2211,8 +2216,11 @@ export function createStage(
       };
       const card = figure ? null : sheet;
       const unlie = card?.lie(width, distance);
-      const hand = deck?.groups.map((group) => group.visible);
-      for (const group of deck?.groups ?? []) group.visible = false;
+      const cards = [...dropped, ...(deck ? [deck] : [])].flatMap(
+        ({ groups }): THREE.Object3D[] => groups,
+      );
+      const shown = cards.map((group) => group.visible);
+      for (const group of cards) group.visible = false;
       const places = figure
         ? figure.map((pose) => pose && behind(pose))
         : card
@@ -2242,7 +2250,11 @@ export function createStage(
         if (slot) {
           position.set([slot.x, slot.y, slot.z], p);
           size[i] = slot.s;
-          const { turn: lean = 0, shade } = figure?.[i] ?? {};
+          // an animal caught blinking has its eyes open in the picture
+          const {
+            turn: lean = 0,
+            shade = figure ? undefined : creature[i]?.color,
+          } = figure?.[i] ?? {};
           const r = i * 4;
           rotation.set(
             figure || card
@@ -2276,8 +2288,8 @@ export function createStage(
         values.set(kept[i]);
       });
       unlie?.();
-      deck?.groups.forEach((group, i) => {
-        group.visible = hand?.[i] ?? false;
+      cards.forEach((group, i) => {
+        group.visible = shown[i];
       });
       bounce.groundColor.set(PAPER);
       squares.geometry = square;
@@ -2292,8 +2304,7 @@ export function createStage(
 
     destroy() {
       renderer.setAnimationLoop(null);
-      sheet?.destroy();
-      deck?.destroy();
+      for (const cards of [...dropped, sheet, deck]) cards?.destroy();
       faces.destroy();
       observer.disconnect();
       listening.abort();

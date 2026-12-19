@@ -129,11 +129,11 @@ export default {
     // and the day that got least
     some: {
       en: "{count} contributions. {worst} got {low}.",
-      pt: "{count} contribuições. Em último, {worst}: só {low}.",
+      pt: "{count} contribuições. Já {worst}, só {low}.",
     },
     nothing: {
       en: "{count} contributions. {worst} got none.",
-      pt: "{count} contribuições. Em último, {worst}: nenhuma.",
+      pt: "{count} contribuições. Já {worst}, nenhuma.",
     },
     always: {
       en: "{count} contributions. And no rest: you showed up on {worked} of {of} weekends.",
@@ -153,7 +153,7 @@ export default {
     // {weekday} is "a Friday", "uma sexta"
     answer: {
       en: "{weekday} worth {times} of your normal days.",
-      pt: "{weekday} que valeu por {times} dias normais teus.",
+      pt: "{weekday} que valeu por {times} dias normais.",
     },
     // and where it went: somewhere private, one project, mostly one, or many
     hidden: {
@@ -245,9 +245,9 @@ export default {
   night: {
     ask: { en: "How late\nwere you up?", pt: "Até que horas\ntu ficou?" },
     bed: { en: "Go to bed,\nplease", pt: "Vai dormir,\ncriatura" }, // past midnight
-    evening: { en: "p.m. on\n{day}", pt: "da noite de\n{day}" },
-    small: { en: "a.m. on\n{day}", pt: "da madrugada\nde {day}" },
-    morning: { en: "a.m. on\n{day}", pt: "da manhã de\n{day}" },
+    evening: { en: "at night,\non {day}", pt: "da noite de\n{day}" },
+    small: { en: "in the morning,\non {day}", pt: "da madrugada\nde {day}" },
+    morning: { en: "in the morning,\non {day}", pt: "da manhã de\n{day}" },
     said: {
       en: "And there you were, committing “{message}” on {repo}.",
       pt: "E tu lá, commitando “{message}” no {repo}.",
@@ -325,8 +325,8 @@ export default {
       pt: "{count} projetos,\n{count} bichos",
     },
     text: {
-      en: "The gold one is your project with the most commits.",
-      pt: "A dourada é o projeto com mais commits.",
+      en: "Your busiest project got the gold one.",
+      pt: "A dourada foi pro projeto com mais commits.",
     },
     next: { en: "Next card", pt: "Próxima figurinha" },
     previous: { en: "Previous card", pt: "Figurinha anterior" },

@@ -2,7 +2,7 @@
 // they have one still to say it all. Pure geometry in the poster's pixels, with y
 // up, so it goes negative.
 
-import { FLAME, INK, LAWN, PAPER, sink } from "@/story/colors";
+import { FLAME, INK, LAWN, PAPER, SPONSOR, sink } from "@/story/colors";
 import {
   around,
   type Box,
@@ -27,7 +27,7 @@ export type Figure =
   | { kind: "columns"; totals: number[]; best: number }
   /** A speech bubble made of the number 1 language's share of the year. */
   | { kind: "bubble"; shares: number[]; best: number }
-  /** A birthday cake: a layer per language and the age on top. */
+  /** The age in candles on a cake, as much of each language as there is. */
   | { kind: "cake"; age: string; shares: number[]; colors: string[] }
   /** The one at the end of a race, in the wind. */
   | { kind: "flag" }
@@ -100,7 +100,8 @@ function digits(
   });
   const foot = box.y + box.h / 2 - h;
   if (!night) return { poses, parts: [], foot };
-  const up = { x: 770, y: -78, z: 0, s: 270, turn: 0.13, shade: MOON };
+  // under the words, looking up at the time
+  const up = { x: 760, y: -1580, z: -60, s: 360, turn: 0.13, shade: MOON };
   poses[moon] = up;
   return { poses, parts: [partOf(up)], foot };
 }
@@ -186,14 +187,15 @@ function tower(
 ): Built {
   // the last day stands on all the others, never too small to have a face
   const under = length - 1;
+  const tall = stands ? box.h : box.h / 1.06; // coming apart, it is taller
   const [face, narrow] = [118, Math.max(1, Math.floor(Math.sqrt(length / 4)))];
   const shapes = [0, 1, 2, 3].map((more) => {
     const wide = narrow + more;
     const rows = Math.ceil(under / wide);
     const cell = Math.min(
       box.w / wide,
-      box.h / (rows + 1),
-      (box.h - face) / rows,
+      tall / (rows + 1),
+      (tall - face) / rows,
     );
     return { wide, rows, cell, ledge: ((under - 1) % wide) + 1 };
   });
@@ -229,13 +231,16 @@ function tower(
     }
     return placed;
   };
-  // as far as it can lean with the face of the last day in sight
+  // as far as it can lean with every day in sight
   let lean = stands ? 0 : 0.48;
   let placed: Pose[];
   do {
     lean = Math.max(0, lean - 0.02);
     placed = build(lean);
-  } while (lean > 0.04 && placed[under].x + head * 0.6 > box.x + box.w / 2);
+  } while (
+    lean > 0.04 &&
+    placed.some(({ x, s }) => x + s * 0.62 > box.x + box.w / 2)
+  );
 
   const last = { ...placed[under], shade: PAPER };
   const poses: Built["poses"] = Array(count);
@@ -265,18 +270,25 @@ function columns(
     x: box.x + (weekday - 3) * lane,
     w: lane * 0.97,
   }));
-  // a floor that isn't full would be a broken forehead
-  const built = towers(parts, boxes, 1).map((slots) => {
-    const wide = slots.findIndex(({ y }) => y !== slots[0].y);
-    return wide < 0
-      ? slots
-      : slots.slice(0, slots.length - (slots.length % wide));
+  const raised = towers(parts, boxes, 1);
+  const first = raised[best][0].y;
+  const floor = raised[best].findIndex(({ y }) => y !== first); // how wide it is
+  const built = raised.map((slots, weekday) => {
+    if (floor < 0) return slots;
+    // a floor that isn't full would be a broken forehead, and one that came close
+    // is still a floor short: only one is the best
+    const whole = (many: number) => many - (many % floor);
+    const high = weekday === best ? slots.length : raised[best].length - floor;
+    return slots.slice(0, Math.max(floor, whole(Math.min(slots.length, high))));
   });
   const poses: Built["poses"] = Array(count);
   built.forEach((slots, weekday) => {
     slots.forEach((slot, i) => {
-      poses[groups[weekday][i]] =
-        weekday === best ? slot : { ...slot, z: against(slot.s), shade: dim };
+      poses[groups[weekday][i]] = {
+        ...slot,
+        z: against(slot.s), // nobody in anybody's shadow
+        shade: weekday === best ? undefined : dim,
+      };
     });
   });
   return { poses, parts: built.map(around) };
@@ -313,6 +325,17 @@ function bubble(
   };
 }
 
+/** A flame, in squares on their corners: how far up its wick and aside, how big
+ *  and of what colour, in squares of the candle. The last one is its heart. */
+const FIRE: [up: number, aside: number, size: number, shade: string][] = [
+  [1.25, 0, 1.75, FLAME],
+  [2.25, 0.18, 1.25, FLAME],
+  [3.1, 0, 0.7, FLAME],
+  [1, 0, 0.95, MOON],
+];
+
+/** The candles of an age, as big as they go, each from its feet up in the colours
+ *  it is made of. They stand on a cake that goes off every side. */
 function cake(
   age: string,
   shares: number[],
@@ -320,54 +343,53 @@ function cake(
   count: number,
   box: Box,
 ): Built {
-  const cell = Math.min(box.w / 20, box.h / 25);
-  const floor = box.y - box.h / 2;
+  const CAKE = 3; // rows of it in sight
   const digits = age.length * 7 - 1;
-  const candles = Math.round(count * 0.36);
+  const cell = Math.min(box.w / digits, box.h / (CAKE + 12 + 3.6));
+  const foot = box.y - box.h / 2;
   const poses: Pose[] = [];
-  const body = count - candles - age.length * 3;
-  const wide = 20;
-  const high = Math.floor(body / wide);
-  const layers = deal(shares, (high - 1) * wide);
-  const bands = layers.flatMap((layer, i) =>
-    Array<string>(layer).fill(colors[i]),
-  );
-  for (let i = 0; i < high * wide; i++) {
-    const [x, y] = [i % wide, Math.floor(i / wide)];
+  const wide = Math.ceil(1080 / cell) + 1;
+  for (let i = 0; i < CAKE * wide; i++) {
+    const [x, down] = [i % wide, Math.floor(i / wide)];
     // the cream on top runs down here and there
-    const cream = y === high - 1 || (y === high - 2 && (x * 7) % 5 < 2);
+    const cream = !down || (down === 1 && (x * 7) % 5 < 2);
     poses.push({
       x: box.x + (x - (wide - 1) / 2) * cell,
-      y: floor + (y + 0.5) * cell,
+      y: foot + (CAKE - down - 0.5) * cell,
       z: 0,
       s: cell * 0.97,
-      shade: cream ? PAPER : bands[i],
+      shade: cream ? PAPER : SPONSOR,
     });
   }
-  const size = cell * 0.92;
-  const top = floor + high * cell;
-  const spot = {
-    x: box.x,
-    y: top + size * 6,
-    w: digits * size,
-    h: size * 12,
-  };
-  for (const slot of number(age, candles, spot))
-    poses.push({ ...slot, shade: PAPER });
+
+  const top = foot + CAKE * cell;
+  const wax = count - poses.length - age.length * FIRE.length;
+  const spot = { x: box.x, y: top + cell * 6, w: digits * cell, h: cell * 12 };
+  const melted = number(age, wax, spot);
+  // the same band across all the digits, as on the screen
+  const bands = deal(shares, wax).flatMap((part, i) =>
+    Array<string>(part).fill(colors[i]),
+  );
+  const up = order(wax).sort((a, b) => melted[a].y - melted[b].y);
+  up.forEach((i, at) => {
+    poses.push({ ...melted[i], shade: bands[at] });
+  });
+
+  const tips = melted.filter(({ y }) => y > top + cell * 11);
   [...age].forEach((_, digit) => {
-    const x = box.x + (digit * 7 + 3 - digits / 2) * size;
-    for (const [up, s] of [
-      [1.1, 1.5],
-      [2.3, 0.9],
-    ])
+    const from = box.x + (digit * 7 - digits / 2) * cell;
+    const own = tips.filter(({ x }) => x > from && x < from + cell * 6);
+    const x = own.reduce((sum, tip) => sum + tip.x, 0) / own.length;
+    FIRE.forEach(([up, aside, s, shade], i) => {
       poses.push({
-        x,
-        y: top + size * (12 + up),
-        z: -size,
-        s: size * s,
+        x: x + aside * cell,
+        y: top + (12 + up) * cell,
+        z: -cell * (i === FIRE.length - 1 ? 0 : 1.2),
+        s: cell * s,
         turn: Math.PI / 4,
-        shade: FLAME,
+        shade,
       });
+    });
   });
   return { poses, parts: [] };
 }

@@ -18,20 +18,16 @@ const sides = ({ x, y, w, h }: ReturnType<typeof around>) => ({
 });
 const room = sides(box);
 
-const totals = [300, 900, 1089, 1000, 990, 1010, 250];
+const totals = [300, 900, 1089, 1080, 990, 1010, 250];
 const contained: Figure[] = [
   { kind: "giant", day: 200, times: 2 },
-  { kind: "tower", first: 100, length: 39, stands: true },
-  { kind: "tower", first: 0, length: 353, stands: true },
-  { kind: "tower", first: 0, length: 3, stands: true },
+  ...[3, 39, 93, 104, 353].flatMap((length) =>
+    [true, false].map(
+      (stands): Figure => ({ kind: "tower", first: 0, length, stands }),
+    ),
+  ),
   { kind: "columns", totals, best: 2 },
   { kind: "bubble", shares: [0.2, 0.43, 0.1], best: 1 },
-  {
-    kind: "cake",
-    age: "18",
-    shares: [0.43, 0.2],
-    colors: ["#3178c6", "#f1e05a"],
-  },
 ];
 
 test("a figure is made of the days there are, inside its box", () => {
@@ -97,7 +93,26 @@ test("what is bigger is as much bigger as it was", () => {
     expect(Math.abs(h - (parts[2].h * totals[i]) / 1089)).toBeLessThan(
       row * 1.5,
     );
+    // and the one that came close is still seen to lose
+    if (i !== 2) expect(h).toBeLessThan(parts[2].h - row / 2);
   });
+});
+
+test("the candles are whole, lit and on their cake, at any age", () => {
+  for (const age of ["9", "17", "40"]) {
+    const colors = ["#3178c6", "#f1e05a"];
+    const { poses } = made({ kind: "cake", age, shares: [0.4, 0.2], colors });
+    expect(poses.length).toBe(COUNT);
+    const inside = used(poses).filter(({ shade }) =>
+      colors.includes(`${shade}`),
+    );
+    const { left, right, bottom } = sides(around(inside));
+    expect(left).toBeGreaterThanOrEqual(room.left - 1);
+    expect(right).toBeLessThanOrEqual(room.right + 1);
+    expect(bottom).toBeGreaterThan(room.bottom);
+    expect(new Set(inside.map(({ y }) => Math.round(y))).size).toBe(12);
+    expect(sides(around(used(poses))).top).toBeLessThanOrEqual(room.top + 1);
+  }
 });
 
 test("a streak has all its days, and leans only once it ended", () => {

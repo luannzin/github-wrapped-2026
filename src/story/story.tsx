@@ -105,6 +105,7 @@ export function Story({ locale }: { locale: Locale }) {
   const stage = useRef<Stage | null>(null);
   const sound = useRef<Sound | null>(null);
   const closing = useRef(false); // too late for the commits to change the story
+  const arrived = useRef<Commits | null>(null); // what they say, for when it isn't
   const landing = useRef(0); // the beat between the number and its buttons
 
   const language = languageOf(locale);
@@ -201,6 +202,7 @@ export function Story({ locale }: { locale: Locale }) {
     setCommits(null);
     setLate(false);
     closing.current = false;
+    arrived.current = null;
     if (!wanted) {
       if (ground !== LAWN) flood(LAWN);
       setScene("door");
@@ -219,6 +221,7 @@ export function Story({ locale }: { locale: Locale }) {
     const reading = fetch(`/api/commits/${same}`, { signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((read: Commits | null) => {
+        arrived.current = read;
         if (!closing.current) setCommits(read);
       })
       .catch(() => {});
@@ -360,10 +363,12 @@ export function Story({ locale }: { locale: Locale }) {
    *  them, and after the last one there is somebody else's year. */
   function visit(at: number, from: { x: number; y: number }) {
     clearTimeout(landing.current); // it would give the answer of the next screen
-    if (at < 0) return burst();
     const next = chapters[at];
+    // the chapters the commits bring come after every one but these two
+    closing.current = !!next && (next === facts?.pet || next === facts?.finale);
+    if (!closing.current) setCommits(arrived.current);
+    if (at < 0) return burst();
     if (!next) return again();
-    closing.current = next === facts?.pet || next === facts?.finale;
     if (next === "languages") {
       flood(NIGHT, from.x, from.y);
       stage.current?.collapse(from.x, from.y, NIGHT, 0.7); // below the question
@@ -470,6 +475,10 @@ export function Story({ locale }: { locale: Locale }) {
       : words.number.less({ last });
   }
 
+  /** A share in the middle of a sentence. */
+  const aloud = (share: number) =>
+    percent(share).replace("<1%", words.winner.tiny);
+
   /** What each scene says, if it says anything. */
   function voice(): Voice | null {
     switch (scene) {
@@ -528,8 +537,7 @@ export function Story({ locale }: { locale: Locale }) {
         return { title: words.guess.race({ guess: runners[guess].name }) };
       case "winner": {
         const { name, share } = runners[guess];
-        const { right, close, wrong, far, place, tiny } = words.winner;
-        const said = (part: number) => percent(part).replace("<1%", tiny);
+        const { right, close, wrong, far, place } = words.winner;
         const near = share / winner.share;
         const at = languages.indexOf(runners[guess]);
         return {
@@ -538,7 +546,7 @@ export function Story({ locale }: { locale: Locale }) {
             runners[guess] === winner
               ? right({
                   second: languages[1].name,
-                  share: said(languages[1].share),
+                  share: aloud(languages[1].share),
                 })
               : (near < 0.3 ? far : at === 1 ? close : wrong)({
                   guess: name,
@@ -548,7 +556,7 @@ export function Story({ locale }: { locale: Locale }) {
                       : at === languages.length - 1
                         ? place.last
                         : place.third,
-                  share: said(share),
+                  share: aloud(share),
                 }),
         };
       }
@@ -564,8 +572,11 @@ export function Story({ locale }: { locale: Locale }) {
         card: {
           id: "languages",
           quiet: true,
-          title: mine.language.title({ language: winner.name }),
-          text: mine.language.text,
+          title: mine.language.title({ language: breakName(winner.name) }),
+          text: mine.language.text({
+            second: languages[1].name,
+            share: aloud(languages[1].share),
+          }),
           figure: {
             kind: "bubble",
             shares: runners.map((runner) => runner.share),
@@ -581,13 +592,19 @@ export function Story({ locale }: { locale: Locale }) {
     if (!landed) return null;
     if (scene !== "number") return fact;
     const total = write(year.total);
+    // only a year that grew is something to post
+    const up = year.lastYear ? year.total / year.lastYear - 1 : 0;
+    const grew = up >= 0.05 ? { total, percent: percent(up) } : null;
+    const { more, post, postMore, postNone, none } = mine.number;
     return {
       card: {
         id: "number",
         figure: { kind: "digits", text: total },
         title: mine.number.title,
-        text: year.total ? often(year, mine.number) : mine.number.none,
-        post: year.total ? mine.number.post({ total }) : mine.number.postNone,
+        text: year.total
+          ? `${often(year, mine.number)} ${grew ? more(grew) : ""}`.trim()
+          : none,
+        post: grew ? postMore(grew) : year.total ? post({ total }) : postNone,
       },
     };
   }
@@ -692,13 +709,15 @@ export function Story({ locale }: { locale: Locale }) {
         />
 
         <div className="mx-auto flex h-full max-w-5xl flex-col ps-[max(1.25rem,env(safe-area-inset-left))] pe-[max(1.25rem,env(safe-area-inset-right))] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <header className="relative z-20 flex h-11 items-center justify-between gap-4 max-[22rem]:gap-1">
-            {telling && told >= 0 && (
+          {/* in front of the words: the names of the screens come down over them */}
+          <header className="relative z-30 flex h-11 items-center justify-between gap-4 max-[22rem]:gap-1">
+            {telling && (
               <button
                 type="button"
                 aria-label={words.bar.back}
                 onClick={(event) => visit(told - 1, spotOf(event))}
-                className="-ms-3 -me-4 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-[scale] duration-150 motion-safe:active:scale-88"
+                // its place is kept on a phone, or the squares beside it would move
+                className={`-ms-3 -me-4 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-[scale] duration-150 motion-safe:active:scale-88 ${told < 0 ? "invisible min-[30rem]:hidden" : ""}`}
               >
                 <svg
                   aria-hidden="true"

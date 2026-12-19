@@ -3,6 +3,7 @@ import { HEIGHT, type Print, type Spot, WIDTH } from "@/share/picture";
 import type { Cell } from "./pets";
 import { BACK, FRONT } from "./physics";
 import { type Box, graph, type Slot } from "./shapes";
+import { type Bit, FLAT, stirred } from "./worlds";
 
 // The card the story ends on: a slab with the poster printed on it, the year's
 // graph at its foot and the animal in its window. What is on it is placed in
@@ -170,6 +171,54 @@ export function createAnimal(
   };
 }
 
+/** The place where the animal lives, around it and on its own grid. */
+function createWorld(
+  {
+    geometry,
+    material,
+  }: THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>,
+  bits: Bit[],
+) {
+  const mesh = new THREE.InstancedMesh(geometry, material, bits.length);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  const swatch = new THREE.Color();
+  const matrices = mesh.instanceMatrix.array as Float32Array;
+  bits.forEach(({ color }, i) => {
+    mesh.setColorAt(i, swatch.set(color));
+  });
+  return {
+    mesh,
+    /** `age` is how long ago it began to come up, from the animal's feet out, and
+     *  `thud` how long ago the animal last came down. */
+    pose(time: number, lean: number, age: number, thud: number) {
+      bits.forEach((bit, i) => {
+        const far = Math.hypot(bit.x - 7.5, bit.y);
+        const done = THREE.MathUtils.clamp((age - far * 0.03) / 0.42, 0, 1) - 1;
+        const grown = 1 + 2.6 * done ** 3 + 1.6 * done ** 2; // a little too much first
+        const { x, y, s } = stirred(bit, time, lean);
+        const shaken = thud - far * 0.018;
+        const hop =
+          bit.z > FLAT && shaken > 0 && shaken < 1
+            ? Math.max(0, Math.sin(shaken * 20)) * Math.exp(-shaken * 9) * 1.1
+            : 0;
+        const side = s * grown * 0.98;
+        const deep = bit.z > FLAT ? side : FLAT * 2 * grown;
+        const m = i * 16;
+        matrices[m] = matrices[m + 5] = side;
+        matrices[m + 10] = deep;
+        matrices[m + 12] = x - 7.5;
+        // what comes out of the ground grows from it
+        matrices[m + 13] = y - bit.up + bit.up * Math.min(1, grown) + 0.5 + hop;
+        matrices[m + 14] = bit.z * Math.min(1, grown) - deep / 2;
+        matrices[m + 15] = 1;
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
 const middleOf = ({ x, y, w, h }: Spot): Box => ({
   x: x + w / 2 - WIDTH / 2,
   y: HEIGHT / 2 - y - h / 2,
@@ -193,7 +242,7 @@ export type Finger = { x: number; y: number; down: boolean } | null;
 export function createSheet(
   scene: THREE.Scene,
   days: THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>,
-  { front, back, stickers, window, strip, stand }: Print,
+  { front, back, stickers, world, window, strip, stand }: Print,
   cells: Cell[],
   calm: boolean,
   /** What the stage does when something hits the card, and how hard. */
@@ -262,6 +311,8 @@ export function createSheet(
   animal.visible = calm;
   look(!calm);
   pose();
+  const place = createWorld(days, world);
+  animal.add(place.mesh); // wherever one goes the other goes too
   scene.add(card, animal);
 
   // ---- where everything is
@@ -282,6 +333,7 @@ export function createSheet(
     since: 0,
     from: { x: 0, y: 0, cell: 1 },
     jumped: Number.NEGATIVE_INFINITY,
+    landed: calm ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
     flying: false,
     awake: calm,
     shut: !calm,
@@ -322,6 +374,11 @@ export function createSheet(
     speed.pitch -= (y / HEIGHT) * force * 2;
     speed.z -= force * 1.6;
   }
+
+  /** Its world: nothing until it lands there, and shaken every time it does. */
+  const stir = (age = time - pet.landed) =>
+    place.pose(time, uLean.value.x, age, time - pet.jumped - FLIGHT);
+  stir();
 
   const point = new THREE.Vector3();
   const days3d = graph(days.count, middleOf(strip)).map(({ x, y, s }) => ({
@@ -416,6 +473,7 @@ export function createSheet(
       pose({ stretch: 1 + left * 0.2 });
       if (left) return;
       pet.phase = "here";
+      pet.landed = time;
       pet.jumped = time - FLIGHT; // lands like it lands from a jump, only harder
       ripple = { x, y, since: time, force: 60 };
       push(x, y - 400, 5);
@@ -447,6 +505,7 @@ export function createSheet(
 
   return {
     group: card,
+    groups: [card, animal],
     maps: [head, tail, ...stamps.map(({ mesh }) => mesh)].map(
       ({ material }) => material.map,
     ),
@@ -549,6 +608,7 @@ export function createSheet(
       });
       live(phase === "leaving" ? null : finger);
       settle();
+      stir();
       return false;
     },
 
@@ -570,19 +630,24 @@ export function createSheet(
       Object.assign(now, still(), { z: BACK - FACE * scale, scale });
       for (const mesh of paperwork) mesh.visible = false;
       settle();
+      stir(Number.POSITIVE_INFINITY);
+      look(false); // nobody likes a photo with their eyes shut
       return () => {
+        look(pet.shut);
         Object.assign(now, kept);
         ripple = jolt;
         paperwork.forEach((mesh, i) => {
           mesh.visible = seen[i];
         });
         settle();
+        stir();
       };
     },
 
     destroy() {
       scene.remove(card, animal);
       animal.dispose(); // its shape and its material are the days'
+      place.mesh.dispose();
       for (const mesh of paperwork) mesh.geometry.dispose();
       for (const { material } of [
         head,

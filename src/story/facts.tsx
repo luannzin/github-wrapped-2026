@@ -32,6 +32,7 @@ import {
 import { type Cell, cellsOf } from "./pets";
 import type { Stage } from "./stage";
 import type { Voice } from "./words";
+import { type Bit, worldOf } from "./worlds";
 
 /** Never 0% of something, and never 100% of almost everything. */
 export const percent = (share: number) =>
@@ -80,14 +81,20 @@ export type Fact = {
 /** Splits a line at its last space, to be said in two. */
 const inTwo = (text: string) => text.replace(/ (\S+)$/, "\n$1");
 
-/** Breaks the long name of a repository or a person at the hyphen nearest to its
- *  middle. */
-export function breakName(name: string) {
-  const spots = [...name.matchAll(/[-_.]/g)].map(({ index }) => index + 1);
+/** Breaks the long name of a repository, a person or a language where one of its
+ *  words ends, nearest to its middle, and the halves too while they are long. */
+export function breakName(name: string): string {
+  const spots = [...name.matchAll(/[-_. ]|[a-z](?=[A-Z])/g)]
+    .map(({ index }) => index + 1)
+    .filter((spot) => spot > 2 && spot < name.length - 1);
+  // in one word, it would be too small to read in one line
+  if (!spots.length && name.length > 24) spots.push(Math.ceil(name.length / 2));
   if (name.length < 14 || !spots.length) return name;
   const far = (spot: number) => Math.abs(spot - name.length / 2);
   const spot = spots.reduce((a, b) => (far(b) < far(a) ? b : a));
-  return `${name.slice(0, spot)}\n${name.slice(spot)}`;
+  return [name.slice(0, spot).trimEnd(), name.slice(spot)]
+    .map((half) => (half.length > 18 ? breakName(half) : half))
+    .join("\n");
 }
 
 export const languageOf = (locale: Locale) =>
@@ -131,7 +138,7 @@ const CARDS: Record<Habit["name"], string> = {
 /** A name on the page, once the last scene has left it. The one that wins lights
  *  up. */
 const badge =
-  "land relative z-20 rounded-full font-bold transition-colors duration-200 [--late:300ms]";
+  "land relative z-20 rounded-2xl font-bold transition-colors duration-200 [--late:300ms]";
 const lit = "bg-(--ink) text-(--ground)";
 
 /** What a year has to tell, null where it has nothing to say. `commits` can
@@ -495,7 +502,12 @@ export function factsOf(
       card: {
         id: "projects",
         title: breakName(values.repo),
-        text: (took ? mine.projects.took : mine.projects.text)(values),
+        // in January it won the year in the month the year began
+        text: (sudden && since
+          ? mine.projects.sudden
+          : took
+            ? mine.projects.took
+            : mine.projects.text)(values),
         figure: { kind: "flag" },
         post: (took ? mine.projects.postTook : mine.projects.post)(values),
       },
@@ -517,7 +529,7 @@ export function factsOf(
               className="group flex min-h-0 max-h-32 flex-1 flex-col items-start gap-1"
             >
               <span
-                className={`max-w-full truncate px-2.5 py-0.5 text-sm ${badge} ${
+                className={`wrap-anywhere max-w-full px-2.5 py-0.5 text-sm leading-tight ${badge} ${
                   landed
                     ? racer === winner
                       ? lit
@@ -662,7 +674,7 @@ export function factsOf(
     const [first] = name.split(" ");
     const size = Math.min(0.92, Math.max(0.5, Math.sqrt(signed / read) * 1.35));
     const color = name === "Claude" ? "#d97757" : SPONSOR;
-    const values = { name: first, count: atLeast(signed) };
+    const values = { name: breakName(first), count: atLeast(signed) };
     return {
       id: "feat",
       ground: LINK,
@@ -694,7 +706,7 @@ export function factsOf(
               >
                 {/* over the head, where the pile doesn't reach: they hop */}
                 <span
-                  className={`max-w-full truncate px-3 py-1 ${badge} ${lit}`}
+                  className={`wrap-anywhere max-w-full px-3 py-1 text-center leading-tight ${badge} ${lit}`}
                   style={{ marginBlockEnd: `calc(${side} * 0.32)` }}
                 >
                   {landed || who === year.login ? who : "?"}
@@ -837,7 +849,9 @@ export function factsOf(
     };
   }
 
-  function pet(): (Fact & { cells: Cell[]; name: string }) | null {
+  function pet():
+    | (Fact & { cells: Cell[]; world: Bit[]; name: string })
+    | null {
     const found = petOf(year, commits);
     if (!found) return null;
     const told = words.pet;
@@ -858,6 +872,7 @@ export function factsOf(
     const cells = cellsOf(found.name, top?.color ?? LAWN);
     return {
       cells,
+      world: worldOf(found.name),
       name,
       id: "pet",
       ground: SPONSOR,
@@ -894,7 +909,7 @@ export function factsOf(
   /** Everything on one card, the six best lines of it at most. */
   function finale(): Fact | null {
     if (!told.pet) return null; // a year with nothing in it
-    const { cells, name: pet } = told.pet;
+    const { cells, world, name: pet } = told.pet;
     const total = write(year.total);
     const [top] = year.languages;
     // each in the colours of its screen
@@ -924,7 +939,6 @@ export function factsOf(
     const { night, word, feat, weekday, biggest, age } = told;
     badges.push(...[night, word, feat, weekday, biggest, age].flatMap(sticker));
     badges.splice(6);
-    badges.push({ ...sticker(told.pet)[0], color: PAPER });
     const card = {
       id: "card" as const,
       title: mine.card.title,
@@ -933,6 +947,7 @@ export function factsOf(
       sheet: {
         badges,
         pet: cells,
+        world,
         window: SPONSOR,
         shades: shadesOn(NIGHT),
         levels: year.levels,
@@ -960,18 +975,15 @@ export function factsOf(
           <dl
             className={`m-auto grid w-full max-w-lg grid-cols-2 gap-x-5 gap-y-2.5 text-start group-data-played:sr-only sm:gap-y-6 short:gap-y-1.5 ${landed ? "" : "invisible"}`}
           >
-            {badges.map(({ value, label }, i) => (
+            {[...badges, ...sticker(told.pet)].map(({ value, label }, i) => (
               <div
                 key={label}
-                className={`@container flex flex-col-reverse ${landed ? "land" : ""}`}
+                className={`flex flex-col-reverse ${landed ? "land" : ""}`}
                 style={{ "--late": `${i * 80}ms` } as CSSProperties}
               >
                 <dt className="font-medium text-sm leading-tight">{label}</dt>
                 <dd
-                  className="font-black leading-tight tracking-tight"
-                  style={{
-                    fontSize: `min(1.75rem, ${100 / (0.66 * value.length)}cqi)`,
-                  }}
+                  className={`wrap-anywhere font-black leading-tight tracking-tight ${value.length > 14 ? "text-lg" : "text-[1.75rem]"}`}
                 >
                   {value}
                 </dd>
@@ -989,7 +1001,8 @@ export function factsOf(
           cells,
           () => {
             const { left, top, width } = lane.getBoundingClientRect();
-            confetti(left + width / 2, top + 80, [INK, PAPER, SPONSOR, STAR]);
+            // none as dark as the title under it
+            confetti(left + width / 2, top + 80, [PAPER, SPONSOR, STAR, LINK]);
             done();
           },
         );

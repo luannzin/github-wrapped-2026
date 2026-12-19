@@ -60,6 +60,7 @@ export function Steps({
       className="relative flex h-11 shrink-0 cursor-pointer touch-none select-none"
       onPointerDown={(event) => {
         if (!event.isPrimary || event.button) return; // a second finger, a right click
+        event.preventDefault(); // the focus of a tap would open the name again
         event.currentTarget.setPointerCapture(event.pointerId);
         pick(event);
       }}
@@ -111,8 +112,8 @@ export function Steps({
       {picked !== null && (
         <span
           aria-hidden
-          // clear of the finger that is on the squares
-          className="land pointer-events-none absolute top-full -translate-x-1/2 whitespace-nowrap rounded-lg bg-(--ink) px-2.5 py-1 font-bold text-(--ground) text-sm pointer-coarse:mt-7"
+          // clear of the finger on the squares, and cut out of the title under it
+          className="land pointer-events-none absolute top-full -translate-x-1/2 whitespace-nowrap rounded-lg bg-(--ink) px-2.5 py-1 font-bold text-(--ground) text-sm ring-(--ground) ring-6 pointer-coarse:mt-7"
           style={{ left: `${((picked + 0.5) / names.length) * 100}%` }}
         >
           {names[picked]}

@@ -3,7 +3,8 @@ import { INK, PAPER, sink } from "@/story/colors";
 import type { Cell } from "@/story/pets";
 import { columnOf, graph, rowOf } from "@/story/shapes";
 import type { Stage } from "@/story/stage";
-import { type Badge, lid, stuck } from "./badge";
+import type { Bit } from "@/story/worlds";
+import { type Badge, lid } from "./badge";
 import { build, type Figure, type Part, type Pose } from "./figures";
 import { CARD, fan } from "./sticker";
 
@@ -49,7 +50,8 @@ export type Card = {
   sheet?: {
     badges: Badge[];
     pet: Cell[];
-    /** The colour behind the animal. */
+    /** Where the animal lives, and the colour of its sky. */
+    world: Bit[];
     window: string;
     /** What the five shades of a day look like on it, and each day's. */
     shades: string[];
@@ -79,7 +81,13 @@ export const PLAIN: Face = { weight: 500, leading: 1.26, tracking: -0.01 };
 export const BOLD: Face = { weight: 700, leading: 1.2, tracking: -0.015 };
 
 type Pen = CanvasRenderingContext2D;
-type Block = { lines: string[]; size: number; face: Face; height: number };
+export type Block = {
+  lines: string[];
+  size: number;
+  face: Face;
+  width: number;
+  height: number;
+};
 
 function use(pen: Pen, { weight, tracking }: Face, size: number) {
   const { fontFamily } = getComputedStyle(document.body);
@@ -88,22 +96,43 @@ function use(pen: Pen, { weight, tracking }: Face, size: number) {
   pen.letterSpacing = `${size * tracking}px`;
 }
 
-/** Breaks the lines that don't fit, at their spaces. */
-function wrap(pen: Pen, lines: string[], wide: number): string[] {
-  return lines.flatMap((line) => {
-    const rows = [""];
-    for (const word of line.split(" ")) {
-      const longer = `${rows[rows.length - 1]} ${word}`.trim();
-      if (rows[rows.length - 1] && pen.measureText(longer).width > wide)
-        rows.push(word);
-      else rows[rows.length - 1] = longer;
-    }
-    return rows;
-  });
-}
+// People post these, so nothing is ever cut with an ellipsis: what is too long
+// takes another line, and then a smaller size.
 
 const widest = (pen: Pen, lines: string[]) =>
   Math.max(...lines.map((line) => pen.measureText(line).width));
+
+/** Breaks the lines that don't fit, at their spaces. A word that is too long on
+ *  its own breaks at its hyphens, and anywhere if it can be `torn`. */
+function wrap(
+  pen: Pen,
+  lines: string[],
+  wide: number,
+  torn: boolean,
+): string[] {
+  const over = (text: string) => pen.measureText(text).width > wide;
+  const fill = (pieces: string[], between: string) => {
+    const rows = [pieces[0]];
+    for (const piece of pieces.slice(1)) {
+      const longer = rows[rows.length - 1] + between + piece;
+      if (over(longer)) rows.push(piece);
+      else rows[rows.length - 1] = longer;
+    }
+    return rows;
+  };
+  return lines.flatMap((line) =>
+    fill(
+      line.split(" ").flatMap((word) => {
+        if (!over(word)) return [word];
+        const parts = fill(word.split(/(?<=[-_.])/), "");
+        return parts.flatMap((part) =>
+          torn && over(part) ? fill([...part], "") : [part],
+        );
+      }),
+      " ",
+    ),
+  );
+}
 
 /** The text as big as it goes in this width and this many lines. */
 export function set(
@@ -113,32 +142,50 @@ export function set(
   largest: number,
   most: number,
   wide = WIDE,
+  torn = false,
 ): Block {
   const asked = text.split("\n");
   for (let size = largest; ; size -= 2) {
     use(pen, face, size);
-    let lines = wrap(pen, asked, wide);
-    if (size > 24 && (lines.length > most || widest(pen, lines) > wide))
-      continue;
-    // and no word left alone on the last line
+    const last = size <= 24; // smaller than this nobody reads it
+    const tear = torn || last;
+    let lines = wrap(pen, asked, wide, tear);
+    if (!last && (lines.length > most || widest(pen, lines) > wide)) continue;
+    // and no word left alone on the last line, nor broken only for that
+    const broken = (rows: string[]) => rows.join(" ").length;
     for (let tight = wide; tight > wide / 2; tight -= 20) {
-      const even = wrap(pen, asked, tight);
-      if (even.length > lines.length || widest(pen, even) > tight) break;
+      const even = wrap(pen, asked, tight, tear);
+      if (even.length > lines.length || broken(even) > broken(lines)) break;
+      if (widest(pen, even) > tight) break;
       lines = even;
     }
-    return { lines, size, face, height: lines.length * size * face.leading };
+    const height = lines.length * size * face.leading;
+    return { lines, size, face, width: widest(pen, lines), height };
   }
 }
 
-/** A name on one line, cut before it is too small to read. */
-export function fit(pen: Pen, text: string, largest: number, wide: number) {
-  let said = text;
-  let block = set(pen, said, LOUD, largest, 1, wide);
-  while (block.size < 44) {
-    said = `${said.replace(/.\W*…?$/, "")}…`;
-    block = set(pen, said, LOUD, largest, 1, wide);
+/** A name in the lines that make it biggest in this room, whole words first. */
+export function fit(
+  pen: Pen,
+  text: string,
+  largest: number,
+  wide: number,
+  high: number,
+) {
+  const least = 44 / pen.getTransform().a; // on the page, however big the pen
+  const tops = [1, 2, 3, 4, 5].map((most) => ({
+    most,
+    size: Math.min(largest, high / most / LOUD.leading),
+  }));
+  let best = set(pen, text, LOUD, tops[0].size, 1, wide);
+  for (const torn of [false, true]) {
+    if (best.size >= least) break;
+    for (const { most, size } of tops) {
+      const block = set(pen, text, LOUD, size, most, wide, torn);
+      if (block.height <= high && block.size > best.size) best = block;
+    }
   }
-  return block;
+  return best;
 }
 
 export function write(
@@ -282,7 +329,7 @@ function caption(pen: Pen, { figure, names, ...card }: Card, parts: Part[]) {
   pen.fillStyle = INK;
   switch (figure?.kind) {
     case "digits":
-      for (const moon of parts) eyes(pen, moon, { glance: [-0.6, 0.7] });
+      for (const moon of parts) eyes(pen, moon, { glance: [-0.6, -1] });
       break;
     case "tower":
       for (const last of parts) eyes(pen, last);
@@ -297,8 +344,7 @@ function caption(pen: Pen, { figure, names, ...card }: Card, parts: Part[]) {
         eyes(pen, { x, y: -top - w * 0.5, w, h: w }, { open });
         const name = set(pen, names?.[i] ?? "", LOUD, 64, 1);
         pen.fillStyle = card.ink;
-        const y = Math.min(top - 12, FOOT) - name.height;
-        write(pen, name, x, y, "center");
+        write(pen, name, x, top - 12 - name.height, "center");
       });
       break;
     case "blocks":
@@ -383,27 +429,48 @@ function paper({ ground, ink }: Card, levels: number[]) {
 // ---- the card that sums the year up
 
 const FRAME = 44; // around the window
-const WINDOW: Spot = { x: FRAME, y: FRAME, w: WIDTH - FRAME * 2, h: 560 };
+const WINDOW: Spot = { x: FRAME, y: FRAME, w: WIDTH - FRAME * 2, h: 530 };
 const STRIP: Spot = { x: FRAME, y: 1668, w: WIDTH - FRAME * 2, h: 160 };
 /** The same place, for a shape: from its middle, with y up. */
 const FOOTER = { ...STRIP, x: WIDTH / 2, y: -STRIP.y - STRIP.h / 2 };
-/** Between the feet of the animal, and the size of one of its squares. It leaves
- *  room at its side to say what it is. */
+/** Between the feet of the animal, and the size of one of its squares: 30 to the
+ *  width of the window. */
 const STAND = { x: 704, y: WINDOW.y + WINDOW.h, cell: 33 };
-const NAME: Spot = { x: 76, y: 290, w: 312, h: 156 };
+
+/** The sky behind the animal: rays from where it is, so that the eye goes there. */
+function sky(pen: Pen, color: string) {
+  const { x, y, w, h } = WINDOW;
+  const [cx, cy] = [STAND.x, STAND.y - STAND.cell * 8];
+  const ray = Math.PI / 11;
+  pen.save();
+  pen.beginPath();
+  pen.roundRect(x, y, w, h, 28);
+  pen.clip();
+  pen.fillStyle = color;
+  pen.fillRect(x, y, w, h);
+  pen.fillStyle = sink(PAPER, color, 0.72);
+  pen.beginPath();
+  for (let turn = 0.1; turn < Math.PI * 2; turn += ray * 2) {
+    pen.moveTo(cx, cy);
+    pen.arc(cx, cy, WIDTH, turn, turn + ray);
+  }
+  pen.fill();
+  const glow = pen.createRadialGradient(cx, cy, 120, cx, cy, 520);
+  glow.addColorStop(0, "#ffffff70");
+  glow.addColorStop(1, "#fff0");
+  pen.fillStyle = glow;
+  pen.fillRect(x, y, w, h);
+  pen.restore();
+}
 
 /** What the card is made of: a picture for each side, and its stickers apart,
- *  because they are stuck one by one, the one of the animal last. */
+ *  because they are stuck one by one. */
 export function print(card: Summary) {
   const [front, pen] = blank();
-  const { badges, window, shades } = card.sheet;
+  const { badges, window, world, shades } = card.sheet;
   pen.fillStyle = card.ground;
   pen.fillRect(0, 0, WIDTH, HEIGHT);
-  pen.fillStyle = window;
-  pen.beginPath();
-  pen.roundRect(WINDOW.x, WINDOW.y, WINDOW.w, WINDOW.h, 28);
-  pen.fill();
-  lit(pen, INK, 1100);
+  sky(pen, window);
   pen.fillStyle = card.ink;
   const title = lockup(pen, card, WIDE, 200, 198);
   const under = WINDOW.y + WINDOW.h + 34;
@@ -412,17 +479,13 @@ export function print(card: Summary) {
   link.draw(FOOT - link.height);
   place(pen, card, FOOT - link.height + 4);
 
-  const top = under + title.height + 18;
-  const room = { x: 56, y: top, w: 968, h: FOOT - link.height - 40 - top };
-  const facts = badges.filter(({ id }) => id !== "pet");
-  const pet = badges.filter(({ id }) => id === "pet");
+  const top = under + title.height + 24;
+  const room = { x: 56, y: top, w: 968, h: FOOT - link.height - 34 - top };
   return {
     front,
     back: reverse(card),
-    stickers: [
-      ...lid(facts, room),
-      ...pet.map((badge) => stuck(badge, NAME, -0.06)),
-    ],
+    stickers: lid(badges, room),
+    world,
     shades,
     window: WINDOW,
     strip: STRIP,
@@ -460,15 +523,16 @@ function summary(card: Summary, stage: Stage | null): Layers {
   }
   if (!stage) {
     const pen = front.getContext("2d") as Pen;
-    const { pet, shades, levels } = card.sheet;
+    const { pet, world, shades, levels } = card.sheet;
     const { x, y, cell } = STAND;
-    for (const at of pet) {
+    for (const at of [...world, ...pet]) {
+      const side = ("s" in at ? at.s : 1) * cell - 2;
       pen.fillStyle = at.color;
       pen.fillRect(
-        x + (at.x - 8) * cell,
-        y - (at.y + 1) * cell,
-        cell - 2,
-        cell - 2,
+        x + (at.x - 7.5) * cell - side / 2,
+        y - (at.y + 0.5) * cell - side / 2,
+        side,
+        side,
       );
     }
     graph(levels.length, FOOTER).forEach((day, i) => {
@@ -564,13 +628,13 @@ export function spelled({ title, face, figure }: Card) {
 }
 
 /** The room of a figure, from where what is over it ends. */
-function boxOf({ kind }: Figure, from: number): Spot {
+function boxOf(figure: Figure, from: number): Spot {
   const left = HEIGHT - from;
-  switch (kind) {
+  switch (figure.kind) {
     case "giant":
       return { x: 60, y: from, w: WIDTH - 120, h: left + 90 };
     case "tower":
-      return { x: 612, y: from + 90, w: 474, h: left - 60 };
+      return { x: 612, y: from + 90, w: 456, h: left - 60 };
     case "columns":
       return { x: 37, y: from + 130, w: 970, h: left - 130 };
     case "cake":
@@ -587,8 +651,11 @@ function boxOf({ kind }: Figure, from: number): Spot {
       const w = 760;
       return { x: (WIDTH - w) / 2, y: from + 56, w, h: (w * CARD.h) / CARD.w };
     }
-    case "digits":
-      return { x: LEFT, y: from + 10, w: WIDE, h: 440 };
+    case "digits": {
+      // one or two would be lost at the size that four of them take
+      const h = figure.text.length < 3 ? 560 : 440;
+      return { x: LEFT, y: from + 10, w: WIDE, h };
+    }
   }
 }
 
@@ -607,7 +674,7 @@ function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
 export async function picture(card: Card, stage: Stage | null): Promise<File> {
   // a canvas doesn't wait for a font: it writes with whatever is there
   const { fontFamily } = getComputedStyle(document.body);
-  const said = JSON.stringify([card, window.location.host, "GitHub…/"]);
+  const said = JSON.stringify([card, window.location.host, "GitHub/"]);
   await Promise.all(
     [900, 700, 500].map((weight) =>
       document.fonts.load(`${weight} 40px ${fontFamily}`, said),

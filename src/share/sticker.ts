@@ -73,7 +73,7 @@ export function front(sticker: Sticker) {
   pen.restore();
 
   pen.fillStyle = ink;
-  const title = fit(pen, sticker.name, 74, WIDE);
+  const title = fit(pen, sticker.name, 74, WIDE, WINDOW.y - 18);
   write(pen, title, EDGE, (WINDOW.y + 14 - title.height) / 2);
 
   const under = WINDOW.y + WINDOW.h;
@@ -113,7 +113,8 @@ export function front(sticker: Sticker) {
   const place = set(pen, sticker.place, BOLD, 30, 1);
   write(pen, place, CARD.w - EDGE, line, "right");
   const whose = `@${sticker.handle}, GitHub ${YEAR}`;
-  write(pen, set(pen, whose, BOLD, 30, 1, WIDE - 90), EDGE, line);
+  const signed = set(pen, whose, BOLD, 30, 1, WIDE - 90);
+  write(pen, signed, EDGE, signed.lines.length > 1 ? line - 18 : line);
   return page;
 }
 

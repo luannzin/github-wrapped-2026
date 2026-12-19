@@ -16,9 +16,17 @@ export default {
       en: "Nothing public. No further comment.",
       pt: "Nada público. Sem mais comentários.",
     },
+    more: {
+      en: "{percent} more than this time last year.",
+      pt: "{percent} a mais que nessa época do ano passado.",
+    },
     post: {
       en: "{total} contributions on GitHub in 2026. How many did you get?",
       pt: "{total} contribuições no GitHub em 2026. E tu, quantas fez?",
+    },
+    postMore: {
+      en: "{total} contributions on GitHub in 2026, {percent} more than this time last year. How many did you get?",
+      pt: "{total} contribuições no GitHub em 2026, {percent} a mais que nessa época do ano passado. E tu, quantas fez?",
     },
     postNone: {
       en: "My public 2026 on GitHub: zero. No further comment.",
@@ -31,8 +39,8 @@ export default {
       pt: "{day}\nninguém me segura",
     },
     text: {
-      en: "{count} contributions, more than on any other day.",
-      pt: "{count} contribuições, mais que em qualquer outro dia.",
+      en: "{count} contributions.",
+      pt: "{count} contribuições.",
     },
     post: {
       en: "{day} is when I get things done: {count} contributions in 2026. Which day is yours?",
@@ -48,14 +56,14 @@ export default {
     },
     post: {
       en: "On {date} I went too far: {count} contributions, worth {times} of my normal days. When was yours?",
-      pt: "Em {date} eu exagerei: {count} contribuições, o mesmo que {times} dias normais meus. E tu, quando foi?",
+      pt: "Em {date} eu exagerei: {count} contribuições num dia só, o mesmo que {times} dias normais. E o teu, quando foi?",
     },
   },
   streak: {
     title: { en: "{days}\ndays\nin a row", pt: "{days}\ndias\nseguidos" },
     text: {
-      en: "From {first} to {last}, not one missed.",
-      pt: "De {first} a {last}, sem falhar nenhum.",
+      en: "From {first} to {last}.",
+      pt: "De {first} a {last}.",
     },
     post: {
       en: "{days} days in a row on GitHub, from {first} to {last}. Beat that.",
@@ -72,7 +80,10 @@ export default {
   },
   language: {
     title: { en: "I speak\n{language}", pt: "Eu falo\n{language}" },
-    text: { en: "My number 1 of 2026.", pt: "Minha número 1 de 2026." },
+    text: {
+      en: "{second} had to settle for {share}.",
+      pt: "{second} que lute, com {share}.",
+    },
     face: { en: "of my public commits", pt: "dos meus commits públicos" },
     post: {
       en: "{language} got {share} of my public commits in 2026. What’s your number 1?",
@@ -99,6 +110,11 @@ export default {
       en: "My project of the year: {commits} commits.",
       pt: "Meu projeto do ano: {commits} commits.",
     },
+    // when all of them came in the month it took the lead
+    sudden: {
+      en: "Showed up in {month} and won the year: {commits} commits.",
+      pt: "Chegou em {month} e ganhou o ano: {commits} commits.",
+    },
     post: {
       en: "{repo} was my project of the year: {commits} commits. What was yours?",
       pt: "{repo} foi meu projeto do ano: {commits} commits. Qual foi o teu?",
@@ -119,7 +135,7 @@ export default {
       pt: "E eu lá, commitando no {repo}.",
     },
     post: {
-      en: "{time} {when} and I was still committing. How late were you up?",
+      en: "{time} {when}, and I was still committing. How late were you up?",
       pt: "{time} {when} e eu commitando. E tu, ficou até que horas?",
     },
   },
@@ -134,8 +150,8 @@ export default {
   feat: {
     text: { en: "Signed {commits}.", pt: "Assinou {commits}." },
     post: {
-      en: "My 2026 on GitHub, feat. {name}, who signed {commits}. Who’s yours?",
-      pt: "Meu 2026 no GitHub, feat. {name}, que assinou {commits}. Quem é o teu?",
+      en: "My 2026 on GitHub, feat. {name}, who signed {commits}. Who’s on yours?",
+      pt: "Meu 2026 no GitHub, feat. {name}, que assinou {commits}. E o teu ano, feat. quem?",
     },
   },
   // the {commits} above: all of them counted, or how often in the ones read
@@ -149,7 +165,7 @@ export default {
     title: {
       ghost: { en: "I ghosted\nthis one", pt: "Dei ghosting\nnesse projeto" },
       cat: { en: "This one comes\nand goes", pt: "Esse some\ne volta" },
-      chick: { en: "My newborn", pt: "Acabou\nde nascer" },
+      chick: { en: "My newborn", pt: "Meu\ncaçula" },
       bear: { en: "This one\nslept in", pt: "Esse demorou\npra acordar" },
       mouse: { en: "Small,\nbut mine", pt: "Pequeno,\nmas é meu" },
       dog: { en: "I can’t leave\nthis one", pt: "Esse eu\nnão largo" },
@@ -159,12 +175,12 @@ export default {
         pt: "Esse me tira\nda cama",
       },
       rabbit: { en: "Did this one\nin a rush", pt: "Fiz esse\nna correria" },
-      turtle: { en: "Slow,\nbut it moves", pt: "Devagar,\nmas vai" },
+      turtle: { en: "Slow,\nbut getting there", pt: "Devagar,\nmas vai" },
       bee: { en: "This one\nkeeps me busy", pt: "Esse\ndá trabalho" },
     },
     // {line} is what the card says: "Gone for 3 months. Came back like nothing happened."
     post: {
-      en: "My {repo} is {pet}. {line} Which animals are your projects?",
+      en: "My {repo} is {pet}. {line} What animals are yours?",
       pt: "Meu {repo} é {pet}. {line} E os teus projetos, que bicho são?",
     },
   },
