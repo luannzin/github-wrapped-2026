@@ -62,7 +62,7 @@ export function ShareYear({
   reel,
   screens,
   replay,
-}: Omit<ComponentProps<typeof Share>, "main" | "screen"> & {
+}: Omit<ComponentProps<typeof Share>, "main"> & {
   /** Null until it begins to be made. */
   reel: Reel | null;
   /** All the screens that have a poster, the last one being this. */
@@ -94,17 +94,18 @@ export function ShareYear({
 
   // ---- what is in front
 
-  const sum = screens[screens.length - 1];
+  const cards = screens.map(({ card }) => card);
+  const sum = cards[cards.length - 1];
   const all = [
     sum.id,
     ...(progress === null ? [] : [FILM]),
-    ...screens.slice(0, -1).map(({ id }) => id),
+    ...cards.slice(0, -1).map(({ id }) => id),
   ];
-  const [front, setFront] = useState(sum.id);
+  const [front, setFront] = useState<string>(sum.id);
   const drift = useRef(0);
   const at = Math.max(0, all.indexOf(front));
   const filming = front === FILM;
-  const shown = screens.find(({ id }) => id === front) ?? sum;
+  const shown = cards.find(({ id }) => id === front) ?? sum;
   /** The poster of a screen, in the last finish there is of it. */
   const pictureOf = (id: string) => {
     const made = pictures.find((one) => one.id === id);
@@ -127,7 +128,7 @@ export function ShareYear({
   // ---- and where it goes
 
   /** To the phone's own sheet, or to the downloads where there is none. */
-  async function give(files: File[], by = sum.card) {
+  async function give(files: File[], by = sum) {
     if (sheet && navigator.canShare({ files }))
       try {
         return await send(by, files);
@@ -186,10 +187,8 @@ export function ShareYear({
             onFront={(to) => setFront(all[to])}
             drift={drift}
             names={all.map((id) => {
-              const { title } = screens.find((one) => one.id === id)?.card ?? {
-                title: words.film,
-              };
-              return inOne(title);
+              const card = cards.find((one) => one.id === id);
+              return card ? inOne(card) : words.film;
             })}
             words={words}
           >
@@ -206,7 +205,7 @@ export function ShareYear({
                 ) : (
                   <Pile key={FILM} pictures={pictures} on={filming} />
                 );
-              const { card } = screens.find((one) => one.id === id) ?? sum;
+              const card = cards.find((one) => one.id === id) ?? sum;
               const made = pictureOf(id);
               return (
                 <TiltCard key={id}>
@@ -219,9 +218,7 @@ export function ShareYear({
                         // biome-ignore lint/performance/noImgElement: made here a moment ago, there is nothing to optimize
                         <img
                           src={made.url}
-                          alt={share.panel.picture({
-                            title: inOne(card.title),
-                          })}
+                          alt={share.panel.picture({ title: inOne(card) })}
                           draggable={false}
                           loading="lazy"
                           decoding="async"
@@ -273,7 +270,7 @@ export function ShareYear({
             label={filming ? does.video : does.picture}
             done={does.done}
             icon={icon}
-            run={file ? () => give([file], shown.card) : null}
+            run={file ? () => give([file], shown) : null}
           />
         )}
         <div className="grid grid-cols-2 gap-2 *:justify-center">
@@ -284,7 +281,7 @@ export function ShareYear({
               // the panel goes away first, so the scene is seen from its start
               panel.dialog.current?.addEventListener(
                 "close",
-                () => replay(filming ? screens[0].id : front),
+                () => replay(filming ? cards[0].id : front),
                 { once: true },
               );
               panel.leave();
@@ -313,8 +310,7 @@ export function ShareYear({
           </Note>
         ) : (
           <Links
-            card={shown.card}
-            screen={shown.id}
+            card={shown}
             shot={
               filming ? undefined : picture?.finish === finish ? picture : null
             }

@@ -7,7 +7,7 @@ import { HEIGHT, WIDTH } from "./picture";
 // this, so what they see is what they post.
 
 /** Gold is always on black, whatever the poster was on. */
-export const BLACK = raw("#0d0a08");
+const BLACK = raw("#0d0a08");
 
 /** How it all answers to the light, on colours as the page has them. */
 const COAT = /* glsl */ `
@@ -56,9 +56,9 @@ export const WRITTEN = /* glsl */ `
     float inked = clamp(dot(own - ground, way) / dot(way, way), 0.0, 1.0);
     float lit = clamp(room(at) - 0.6, 0.0, 1.0);
     vec3 c = mix(NIGHT, gild(mix(0.74, 1.12, lit)), inked);
-    // on the squares it is whatever they aren't
+    // on the squares it is whatever they aren't, shadows aside
     if (squares.a > 0.9)
-      c = bright(own) < bright(squares.rgb / squares.a) ? NIGHT : gild(1.15);
+      c = bright(own) < bright(squares.rgb / squares.a) + 0.1 ? NIGHT : gild(1.15);
     return vec4(c * ink.a, ink.a);
   }
 `;
@@ -70,10 +70,18 @@ const LIT = /* glsl */ `
   ${COAT}
   uniform sampler2D uPaper;
   uniform sampler2D uQuiet;
-  uniform vec3 uBare; // the paper where nothing is printed
+  uniform vec3 uBare[2]; // the paper where nothing is printed, of two on the way
   uniform vec3 uGround; // and what the poster was on
   uniform float uInk; // how light what is written on it is
   varying vec2 vUv;
+
+  /** A picture in gold: as light or as dark as it was, with the ink of one side
+   *  far from the paper of the other. */
+  vec3 gilt(vec3 c, float lit) {
+    float b = bright(c);
+    float tone = 0.12 + 0.42 * smoothstep(0.2, 0.4, b) + 0.5 * b;
+    return mix(NIGHT, gild(tone * lit), smoothstep(0.0, 0.06, b));
+  }
 
   vec3 coat(vec3 paper, vec4 squares, vec3 own, vec2 at) {
     float there = squares.a;
@@ -107,24 +115,25 @@ const LIT = /* glsl */ `
 
     // gold: whatever stands out of the ground
     float lit = mix(0.82, 1.14, clamp(seen - 0.5, 0.0, 1.0));
-    float printed = smoothstep(0.08, 0.5, distance(paper, uBare));
+    float off = min(distance(paper, uBare[0]), distance(paper, uBare[1]));
+    float printed = smoothstep(0.08, 0.5, off);
     vec3 under = mix(
-      NIGHT + gild(0.8) * (sheen * 0.09 + spark * 0.12),
-      gild((0.2 + 0.8 * bright(paper)) * lit), printed);
+      NIGHT + gild(0.8) * (sheen * 0.09 + spark * 0.12), gilt(paper, lit), printed);
     // but what is nearly black, which are the eyes
     float far = smoothstep(0.08, 0.8, distance(own, uGround))
       * mix(0.1, 1.0, smoothstep(0.03, 0.12, bright(own)));
     vec3 piece = gild((0.22 + far * (0.26 + 0.6 * sqrt(bright(own)))) * lit);
+    piece = mix(piece, gilt(own, lit), printed);
     // and a shadow is only a shadow
     return under * (1.0 - there) + piece * smoothstep(0.5, 1.0, there) * there;
   }
 
-  /** The ground can't come any closer than 4.6 to 1 to what is on it. */
+  /** The ground can't come any closer than 4.7 to 1 to what is on it. */
   vec3 hushed(vec3 c) {
     float light = max(bright(c), 0.0001);
     float much = uInk > 0.4
-      ? min(1.0, ((uInk + 0.05) / 4.6 - 0.05) / light)
-      : max(1.0, ((uInk + 0.05) * 4.7 - 0.05) / light);
+      ? min(1.0, ((uInk + 0.05) / 4.7 - 0.05) / light)
+      : max(1.0, ((uInk + 0.05) * 4.8 - 0.05) / light);
     return min(vec3(1.0), c * pow(much, 1.0 / 2.2));
   }
 
@@ -217,7 +226,7 @@ export function createCoat(renderer: THREE.WebGLRenderer) {
   const uWords = { value: null as THREE.Texture | null };
   const own = {
     uPaper: { value: null as THREE.Texture | null },
-    uBare: { value: new THREE.Color() },
+    uBare: { value: [new THREE.Color(), new THREE.Color()] },
     uGround: { value: new THREE.Color() },
     uInk: { value: 1 },
   };

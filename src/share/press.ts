@@ -12,14 +12,29 @@ import {
   WRITTEN,
 } from "./coat";
 import { BEST, type Finish } from "./finish";
-import { type Card, HEIGHT, layers, typeset, WIDTH } from "./picture";
+import {
+  blank,
+  type Card,
+  HEIGHT,
+  layers,
+  stick,
+  typeset,
+  WIDTH,
+} from "./picture";
 
 // Posters in a material, on this side: the one in the hand of the panel, with
 // the light moving, and the picture of a single screen.
 
-/** A poster apart: its ground and what is printed on it, its squares, its words. */
+/** A poster apart: its paper, its squares, its words and its stickers. */
 export type Parts = (HTMLCanvasElement | ImageBitmap)[];
 
+const PASTED = /* glsl */ `
+  uniform sampler2D uPage;
+  varying vec2 vUv;
+  void main() {
+    gl_FragColor = texture2D(uPage, vUv);
+  }
+`;
 const SAID = /* glsl */ `
   ${WRITTEN}
   uniform sampler2D uWords;
@@ -43,7 +58,9 @@ function createPress() {
       matter(SAID, { ...coat.shared, uWords: coat.uWords, uGround, uColour }),
     ),
   );
-  const pages = [coat.own.uPaper, coat.shared.uSquares, coat.uWords];
+  const uPage = { value: null as THREE.Texture | null };
+  const pasted = flat(over(matter(PASTED, { uPage })));
+  const pages = [coat.own.uPaper, coat.shared.uSquares, coat.uWords, uPage];
   let laid: ImageBitmap[] = [];
   let turn = 0;
   return {
@@ -69,7 +86,7 @@ function createPress() {
       });
       laid = turned;
       uGround.value.copy(raw(ground));
-      coat.own.uBare.value.copy(raw(ground));
+      coat.own.uBare.value = [raw(ground), raw(ground)];
       coat.own.uInk.value = lightOf(ink);
       uColour.value.copy(raw(ink));
       return true;
@@ -81,6 +98,7 @@ function createPress() {
       coat.shared.uLight.value.set(...light);
       coat.draw();
       renderer.render(said, SCREEN);
+      renderer.render(pasted, SCREEN);
     },
   };
 }
@@ -98,15 +116,21 @@ export const inHand = () => {
 /** The parts of a screen's poster, out of the stage. */
 export async function peel(card: Card, stage: Stage | null): Promise<Parts> {
   await typeset(card);
-  const { under, squares, words } = layers(card, stage);
-  const paper = document.createElement("canvas");
-  paper.width = WIDTH;
-  paper.height = HEIGHT;
-  const pen = paper.getContext("2d") as CanvasRenderingContext2D;
-  pen.fillStyle = card.ground;
-  pen.fillRect(0, 0, WIDTH, HEIGHT);
-  if (under) pen.drawImage(under, 0, 0);
-  return [paper, squares, words];
+  const { ground, squares, over, stickers } = layers(card, stage);
+  const page = (draw: (pen: CanvasRenderingContext2D) => void) => {
+    const [canvas, pen] = blank();
+    draw(pen);
+    return canvas;
+  };
+  const { box, brim, poses } = squares;
+  return [
+    ground,
+    page((pen) => stage?.picture(pen, card.ground, box, brim, poses)),
+    page((pen) => {
+      for (const layer of over) pen.drawImage(layer, 0, 0);
+    }),
+    page((pen) => stick(pen, stickers)),
+  ];
 }
 
 /** `picture`, in a material. */

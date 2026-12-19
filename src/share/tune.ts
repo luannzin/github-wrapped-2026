@@ -54,8 +54,20 @@ export function weekAt(frame: number, screens: number, weeks: number) {
   return along >= 1 ? null : Math.floor(along * weeks);
 }
 
-/** The score, in seconds, for a film of this many screens. */
-export function tuneOf(days: number[], screens: number): Note[] {
+/** When the stickers of the card are stuck, in frames from the one it lands on:
+ *  two on each beat, and the one the animal says once it is there. */
+export const stampsOf = (stickers: number) =>
+  Array.from({ length: stickers }, (_, i) =>
+    i < stickers - 1 ? BEAT * (1 + i / 2) : BAR + BEAT / 2,
+  );
+
+/** The score, in seconds, for a film of this many screens, and of this many
+ *  stickers on the last one. */
+export function tuneOf(
+  days: number[],
+  screens: number,
+  stickers: number,
+): Note[] {
   const weeks = weeksOf(days);
   const busy = ranks(sumBy(days, columnOf, weeks));
   const hook = ranks(sumBy(days, rowOf, 7));
@@ -134,7 +146,7 @@ export function tuneOf(days: number[], screens: number): Note[] {
   swell(last);
   add(start, "boom", 1.1, { rate: 0.85 });
   for (const step of [-10, -5, 0, 2]) add(start, "bar", 0.6, { step });
-  STAMPS.forEach((frame, line) => {
+  stampsOf(stickers).forEach((frame, line) => {
     add(start + frame, "boom", 0.4, { rate: 1.8 - line * 0.08 });
     add(start + frame, "bar", 0.45, { step: line + 2 });
     add(start + frame, "glass", 0.2, { step: line + 2 });
@@ -152,7 +164,3 @@ export function tuneOf(days: number[], screens: number): Note[] {
   add(start + BAR * 2, "glass", 0.3, { step: 9 });
   return score;
 }
-
-/** When the lines of the card are stamped, in frames from the one it lands on.
- *  The animal comes down on the bar after. */
-export const STAMPS = [16, 24, 32, 40];

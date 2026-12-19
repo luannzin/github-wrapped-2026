@@ -53,7 +53,11 @@ export function createStudio(
   sun.shadow.radius = 5;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
-  scene.add(sun, sun.target, new THREE.AmbientLight("#ffffff", 0.45));
+  // What the sun doesn't reach. On a poster the half of it behind the squares is
+  // the colour of the ground: a side that stands on orange isn't grey
+  const bounce = new THREE.HemisphereLight("#ffffff", "#ffffff", 0.45);
+  bounce.position.set(0, 0, 1);
+  scene.add(sun, sun.target, bounce);
 
   // The page itself catches the shadows, words included
   const paper = new THREE.ShadowMaterial({ opacity: 0.2 });
@@ -65,8 +69,11 @@ export function createStudio(
   floor.receiveShadow = true;
   scene.add(wall, floor);
 
+  const square = new RoundedBoxGeometry(1, 1, 1, 3, 0.11);
+  // the same, for a picture: there one can be as wide as the poster
+  const round = new RoundedBoxGeometry(1, 1, 1, 7, 0.11);
   const squares = new THREE.InstancedMesh(
-    new RoundedBoxGeometry(1, 1, 1, 3, 0.11),
+    square,
     new THREE.MeshStandardMaterial({ roughness: 0.5 }),
     count,
   );
@@ -104,8 +111,16 @@ export function createStudio(
       return height / 2 / Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
     },
 
+    /** Ready for a picture on this ground, or for the page again. Not all of
+     *  them have a square that is worth being that `fine`. */
+    print(ground: THREE.ColorRepresentation = "#ffffff", fine = true) {
+      bounce.groundColor.set(ground);
+      squares.geometry = fine ? round : square;
+    },
+
     destroy() {
-      squares.geometry.dispose();
+      square.dispose();
+      round.dispose();
       squares.material.dispose();
       scene.environment?.dispose();
       renderer.dispose();

@@ -36,19 +36,24 @@ Each one answers a question the person already has in their head when they get t
 | 9 | The latest night | "Was I really up at that hour?" | The squares are a clock that runs through the night, and one is the moon, reading it | Local hour of each public commit |
 | 10 | The word of the year | "What do I keep saying?" | The squares stamp the word, letter by letter, then whole, again and again, until it fills the screen | Public commit messages |
 | 11 | Feat. of the year | "Who was with me?" | Two days grow big, open their eyes and dance; the second one shows its face last | `Co-authored-by` |
-| 12 | Your animal | "So what does all this make me?" | The squares build it from the feet up. It blinks, follows the finger and jumps when poked | The habit that stands out most: hours, weekends, one project or many, steady or in leaps |
-| 13 | The card | "How do I show this to people?" | A holographic card slams in, they fly back into the graph printed on it, its lines are stamped one by one and the animal lands in its window. Then it is theirs: it leans, spins when thrown, and the animal jumps when poked | All of it |
-| 14 | Your double | "Is there somebody like me?" | Somebody whose year has the same shape: country and language, never a name | Our own table of years |
+| 12 | The pack | "What was each project like this year?" | The days are a sealed pack, and somebody inside wants out. It tears, and five trading cards fan out, an animal on each. Drag, tap or use the arrows to go through them | Commits per repository and month, first commit, language |
+| 13 | Your animal | "So what does all this make me?" | The squares build it from the feet up. It blinks, follows the finger and jumps when poked | The habit that stands out most: hours, weekends, one project or many, steady or in leaps |
+| 14 | The card | "How do I show this to people?" | A holographic card slams in, they fly back into the graph printed on it, a sticker for each story is stuck on it one by one, and the animal lands in its window and says its name. Then it is theirs: it leans, spins when thrown, and the animal jumps when poked | All of it |
+| 15 | Your double | "Is there somebody like me?" | Somebody whose year has the same shape: country and language, never a name | Our own table of years |
 
 A story with nothing true to say is skipped: no languages, no guess; no co-author, no feat. So two people rarely see the same sequence.
 
-**Nobody waits for the show.** A tap, the space bar or Enter plays a scene four times as fast, and the arrow at the top goes back to any screen already seen.
+**Nobody waits for the show.** A tap, the space bar or Enter plays a scene four times as fast.
+
+**Every screen is one tap away.** The row of little squares at the top is the way around: a tap goes to a screen, and a finger that slides over them reads their names before it lets go. The button beside it plays the same screen again, because the best ones get shown to whoever is next to you.
 
 **A link shows somebody else's year.** Opened with a handle in it, the story says whose year it is, and its last button is "Do mine", with an empty field behind it.
 
 **A sample says how often, not how many.** When only part of somebody's commits was read, "in 1 of every 6 commits I read" is true and "in 133 commits" isn't.
 
 **The animal** is one of eight, and it is a fact, not a horoscope: the line under it carries the number that picked it. Each habit is measured against what is already a lot of it, and the furthest past wins. It wears a scarf in the colour of the person's number 1 language.
+
+**The pack** is there because of what people post. Of the 635 million shares Spotify Wrapped had in its first day this year, [more than 130 million were its trading cards](https://www.yahoo.com/entertainment/music/articles/spotify-2026-wrapped-hits-record-230640357.html), the most of any screen. A card works because it is something to collect and compare, and because it says who you are with a straight face. Ours are dealt, not drawn at random: each project gets the animal its own months earned (a ghost stopped, a bear slept through the start of the year, a mouse is the smallest), and no animal repeats while another one is true. The project with the most commits gets the gold one.
 
 ## 3. Look, sound and touch
 
@@ -147,14 +152,17 @@ An opted-out year keeps its row and loses its data.
 | --- | --- | --- |
 | Pasted link (WhatsApp, X, LinkedIn, Discord) | `/{handle}` with that person's graph, name and total, and the square that is them, in a scarf of their number 1 language's colour | Built |
 | Stories, Reels, TikTok | 9:16 picture of any screen, drawn by the stage itself | Built |
-| The same, moving | A video of the scene with its sound | Not built, see below |
+| The same, moving | One 9:16 film of the whole year with its own music | Built, see below |
+| All of it at once | Every picture in one share, or in one zip with the film | Built |
 | Profile README | A small card linking to the story | Not built |
 
 Every picture carries the address, and the address is the whole instruction: swap the handle, get a year. Its handle is drawn selected, as if about to be typed over.
 
-**The story speaks to the person, the picture speaks for them.** "Your 2026" on screen is "my 2026" on the poster and in the text that goes with it, always with the number in it.
+**The story speaks to the person, the picture speaks for them.** "Your 2026" on screen is "my 2026" on the poster and in the text that goes with it, always with the number in it. What gets posted is a confession and not a report: "The day I went too far", "I ghosted this one".
 
-**A poster isn't a screenshot.** A scene ends where its motion left it, and a still picture has to say it all at once. So where a scene says less when it stops, the squares build something else on the poster: the biggest day looking down at a normal one, a tower caught as it falls, weekdays asleep around the one that is awake, a speech bubble, a birthday cake with the code's age on it. The last card is the exception: what is printed on it is the poster, so what they hold is what they post.
+**A poster isn't a screenshot.** A scene ends where its motion left it, and a still picture has to say it all at once. So the squares build something else on the poster, as big as it goes and out of the edges: the total in digits nobody stretched, over a heap of the days that aren't in it, the biggest day with a normal one on its head, a tower caught as it falls, weekdays asleep around the one that is awake, a speech bubble, a birthday cake with the code's age on it, the chequered flag of the project that won, the hour under a moon that stayed up too, a wall of the same word with one line of it lit, two faces side by side. The last card is the exception: what is printed on it is the poster, so what they hold is what they post. It is the lid of somebody's laptop, the one place where a developer already shows who they are: each story is a die-cut sticker in the colour of its screen, with the thing the screen was about on it, and all of them a little crooked. A table of the same facts was tried first, and it looked like an invoice.
+
+**They are one set, made to be collected.** Every poster has the same head (where it comes from, its number out of all of them, the address), one light from over the left shoulder, and the person's last weeks printed on its paper, so no two people have the same one. The link's image is the first of them, lying down.
 
 **The button carries the picture.** A poster of the screen is drawn when the squares settle and peeks out of the button, so the tap shares something already there: Safari refuses a share that starts after a wait. Instagram and TikTok write over the top 250 pixels, the bottom 340 and the right 120, so no word goes there.
 
@@ -163,20 +171,23 @@ Every picture carries the address, and the address is the whole instruction: swa
 
 **The link's image costs GitHub nothing.** It asks our own address for the year, which the CDN already has, and stays in the CDN as long as the year does: a day, an hour for a handle that doesn't exist, a minute when GitHub is busy.
 
+### The end is a gallery
+
+"Can I post all of it? And only that one?" The last screen's button opens every poster of the year, to flick through: the card that sums it up, the film beside it, and then the screens in order, the ones nobody went to as well. Whatever is in front is what goes out, or what plays again. The other button takes all of it at once: ten pictures is the most Android lets through in one share, so there the card goes first and the quietest ones stay home. A computer gets a zip.
+
+**Four finishes.** The shine that followed the mouse over the poster was the thing people liked the most, so it became the paper: matte, holographic foil, chrome or gold on black. They are materials in a shader, the same one for the poster in their hand, the picture they post and the film. On the screen the light follows the mouse, or the phone as it leans where that asks for no permission. In the picture it is still, at its best angle. The words don't shine, and around them the light goes down: 4.5 to 1 in all of them, measured on the render. The stickers stay paper.
+
 ### The video
 
-Tried on 2026-12-19 in desktop Chrome, recording the number scene live (canvas stream and `MediaRecorder`, 1080 by 1920, H.264). The scene does play in 9:16 without being redesigned: give the canvas and its `home` a 9:16 box and the stage lays itself out. The recording isn't good enough: in four runs out of four about 3 seconds of frames were missing while the encoder woke up. So it has to be made frame by frame, not live. What that takes:
+One film of the whole year: a bar of music for each poster, and the same squares that fly from what they are in one to what they are in the next, with no cut from start to end. The music is the year too. Its hook is the person's week, seven notes from Sunday to Saturday, with a note on every beat for each week of the year over it, so a handle has one tune and another handle has another.
 
-1. `stage.ts`: a way to stop its clock and advance it by exactly 1/30 s.
-2. `sound.ts`: the same sounds played into an `OfflineAudioContext`, at the time of each frame.
-3. Each scene able to play again without the page: what it counts in HTML, like the biggest day's number, drawn on the canvas too.
-4. `VideoEncoder` and an MP4 writer, with the button hidden where there is no H.264. Then an iPhone and a mid-range Android in hand.
+Recording the stage live was tried first (canvas stream and `MediaRecorder`) and lost about 3 seconds of frames in four runs out of four, while the encoder woke up. So it is made frame by frame, away from the page: a stage that nobody sees plays every scene to its end at once, each poster goes to a worker in layers with the place of every square, and there `film.ts` moves it all with a renderer of its own, into `VideoEncoder` and an MP4 (`mediabunny`). It begins when the last screen lands, and the button fills as it goes. Safari refuses a share that starts after a wait, so a tap always has something to give: the card first, then the pictures as they come, then the film. Where the browser can't make a film there are pictures, and nothing says otherwise.
 
 **The one number that matters: shares per story finished.** Then: how many stories come from somebody else's link.
 
 ## 7. Open risks
 
-- MP4 with sound made in the browser: not tried on an iPhone or on a mid-range Android.
+- The film is made in the browser and was only tried in desktop Chrome: how long it takes on an iPhone or on a mid-range Android, and if it fits in their memory, is not known. Each finish they try keeps its pictures and its film, some 45 MB.
 - 60 fps on a mid-range Android: not tried. Desktop Chrome in a phone-sized window runs above 70. The stage already drops pixels before it drops frames.
 - The physics is a 3.3 MB file (1.15 MB compressed) that loads after the words, and it needs WebAssembly SIMD. A browser without it gets the story in words.
 - The double needs a few thousand years in the table before it says anything good.

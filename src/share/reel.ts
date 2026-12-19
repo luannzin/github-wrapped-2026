@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Year } from "@/lib/year";
 import { perform, type Sound } from "@/story/sound";
-import { createStage, type Shot, type Stage } from "@/story/stage";
+import { createStage, type Stage } from "@/story/stage";
 import type { Plate } from "./film";
 import type { News, Order } from "./film.worker";
 import type { Finish } from "./finish";
@@ -17,7 +17,6 @@ import { FPS, framesOf, tuneOf } from "./tune";
 
 /** A screen as the film needs it: what it says and how the squares get there. */
 export type Screen = {
-  id: string;
   card: Card;
   page?: () => ReactNode;
   play: (stage: Stage, lanes: Element[]) => void;
@@ -56,7 +55,8 @@ export function makeReel(
   };
   const { days } = year;
   const { handle } = screens[0].card;
-  const placeOf = (id: string) => screens.findIndex((one) => one.id === id);
+  const placeOf = (id: string) =>
+    screens.findIndex(({ card }) => card.id === id);
 
   // ---- what there is already, in every finish they tried
 
@@ -71,7 +71,7 @@ export function makeReel(
   };
   const inFinish = () => pictures.filter((one) => one.finish === finish);
   const hang = (at: number, blob: Blob, finish: Finish) => {
-    const { id } = screens[at];
+    const { id } = screens[at].card;
     const name = `${handle}-2026-${String(at).padStart(2, "0")}-${id}.png`;
     pictures.push({ id, finish, ...keep(blob, name) });
     show();
@@ -79,8 +79,8 @@ export function makeReel(
   /** The story in order, each in the finish they want if it is there. */
   const show = () =>
     change({
-      pictures: screens.flatMap(({ id }) => {
-        const all = pictures.filter((one) => one.id === id);
+      pictures: screens.flatMap(({ card }) => {
+        const all = pictures.filter((one) => one.id === card.id);
         const best = all.find((one) => one.finish === finish) ?? all.at(-1);
         return best ?? [];
       }),
@@ -162,49 +162,39 @@ export function makeReel(
   }
 
   /** The poster in its layers, as the worker wants it. */
-  async function plateOf(at: number): Promise<Plate> {
-    const { card } = screens[at];
-    const { count, levels, shot } = stage as Stage;
-    const shots: Shot[] = [];
-    const drawn = layers(card, {
-      count,
-      levels,
-      picture: (_, ...where) => {
-        shots.push(shot.apply(stage, where));
-      },
-    });
-    const [words, marks, under] = await Promise.all(
-      [drawn.words, drawn.squares, drawn.under].map(
-        (layer) => layer && createImageBitmap(layer),
-      ),
+  async function sendPlate({ card }: Screen, stage: Stage) {
+    const { ground, squares, over, stickers = [] } = layers(card, stage);
+    const shot = stage.shot(squares.box, squares.brim, squares.poses);
+    const pages = [ground, ...over, ...stickers.map(({ page }) => page)];
+    const drawn = await Promise.all(
+      pages.map((page) => createImageBitmap(page)),
     );
-    return {
-      ground: card.ground,
-      ink: card.ink,
-      words: words as ImageBitmap,
-      marks: marks as ImageBitmap,
-      under,
-      shots,
-      last: at === screens.length - 1,
+    const [paper, words, ...more] = drawn;
+    const { ground: on, ink } = card;
+    const marks = over[1] && more.shift();
+    const plate: Plate = {
+      ...{ ground: on, ink, paper, words, marks, shot },
+      stickers:
+        stickers[0] &&
+        stickers.map(({ spot, turn }, i) => ({ page: more[i], spot, turn })),
     };
+    order({ plate }, drawn);
   }
 
   async function send(films: boolean) {
-    const seconds = framesOf(screens.length) / FPS;
-    const music = films && perform(tuneOf(days, screens.length), seconds);
-    await play(true, async (at) => {
-      const plate = await plateOf(at);
-      const { words, marks, under } = plate;
-      order({ plate }, under ? [words, marks, under] : [words, marks]);
-    });
-    const tune = await music;
-    if (gone || !tune) return;
+    const { length } = screens;
+    const stickers = screens[length - 1].card.sheet?.badges.length ?? 0;
+    const tune = tuneOf(days, length, stickers);
+    const music = films && perform(tune, framesOf(length) / FPS);
+    await play(true, (at) => sendPlate(screens[at], stage as Stage));
+    const heard = await music;
+    if (gone || !heard) return;
     // a little under the most there is, which an AAC encoder goes over
     const sides = [0, 1].map((side) =>
-      tune.getChannelData(side).map((heard) => heard * 0.85),
+      heard.getChannelData(side).map((level) => level * 0.85),
     );
     order(
-      { music: sides, rate: tune.sampleRate },
+      { music: sides, rate: heard.sampleRate },
       sides.map(({ buffer }) => buffer),
     );
   }

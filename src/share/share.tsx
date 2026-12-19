@@ -19,7 +19,7 @@ import { type Locale, translations } from "@/i18n/generated";
 import type { Stage } from "@/story/stage";
 import type { Finish } from "./finish";
 import { Finishes, Lit } from "./lit";
-import { type Card, picture } from "./picture";
+import { type Card, picture, spelled } from "./picture";
 
 const never = () => () => {};
 /** A phone whose own share sheet takes a picture. Elsewhere, the panel. */
@@ -122,7 +122,6 @@ export function usePanel() {
  *  anywhere else, a panel. */
 export function Share({
   card,
-  screen,
   stage,
   locale,
   finish,
@@ -131,8 +130,6 @@ export function Share({
   main = false,
 }: {
   card: Card;
-  /** Where the code on the panel takes the phone. */
-  screen: string;
   stage: RefObject<Stage | null>;
   locale: Locale;
   /** What all the posters are made of. */
@@ -186,7 +183,7 @@ export function Share({
                   <Poster
                     shot={shot}
                     id={poster}
-                    alt={words.panel.picture({ title: inOne(card.title) })}
+                    alt={words.panel.picture({ title: inOne(card) })}
                   />
                   {finish !== "matte" && (
                     <Lit
@@ -213,14 +210,14 @@ export function Share({
           icon={<Icon d={DOWN} />}
           run={ready && (async () => save(ready.file))}
         />
-        <Links card={card} screen={screen} shot={ready} words={words.panel} />
+        <Links card={card} shot={ready} words={words.panel} />
       </Frame>
     </div>
   );
 }
 
-/** A title in one line, to be said. */
-export const inOne = (title: string) => title.replaceAll("\n", " ");
+/** What a poster says, in one line. */
+export const inOne = (card: Card) => spelled(card).replaceAll("\n", " ");
 
 const addressOf = ({ handle }: Card) => `${window.location.origin}/${handle}`;
 
@@ -406,13 +403,11 @@ export function Frame({
 /** The other ways out: to copy, to post the link, or to go on from the phone. */
 export function Links({
   card,
-  screen,
   shot,
   hint,
   words,
 }: {
   card: Card;
-  screen: string;
   /** To copy, where there isn't a better picture to take. */
   shot?: Shot | null;
   /** What to know while nothing else needs to be said. */
@@ -485,7 +480,8 @@ export function Links({
       <Note>{note ? words[note] : hint}</Note>
       <div className="mt-auto hidden items-center gap-4 sm:pointer-fine:flex">
         <QrCode
-          value={`${link}#${screen}`}
+          // the phone opens on this very screen
+          value={`${link}#${card.id}`}
           size={144}
           delay={250}
           className="shrink-0 rounded-xl"

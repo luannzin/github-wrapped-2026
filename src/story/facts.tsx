@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { confetti } from "@/beui/confetti";
 import { type Locale, translations } from "@/i18n/generated";
 import type { Commits } from "@/lib/commits";
+import type { Habit } from "@/lib/pack";
 import { petOf } from "@/lib/pet";
 import {
   biggestDayOf,
@@ -11,9 +12,12 @@ import {
   weekdayOf,
   type Year,
 } from "@/lib/year";
+import type { Badge } from "@/share/badge";
 import { type Card, print } from "@/share/picture";
+import type { Sticker } from "@/share/sticker";
 import {
   DELETED,
+  GRASS,
   INK,
   LAWN,
   LINK,
@@ -43,7 +47,7 @@ type Row = [value: string, label: string];
 /** One true thing about the year, on a screen of its own: first the question,
  *  while the squares work it out, then the answer. */
 export type Fact = {
-  id: string;
+  id: Exclude<Card["id"], "start">;
   ground: string;
   ask: Voice;
   answer: Voice;
@@ -55,7 +59,7 @@ export type Fact = {
     Partial<Pick<Card, "ground" | "ink">>;
   /** Seconds the squares still move after the answer, before that picture. */
   after?: number;
-  /** Its line on the card that sums the year up. */
+  /** Its sticker on the card that sums the year up. */
   row?: Row;
   /** What the page shows among the squares. `data-lane` marks the boxes the
    *  squares fill, `data-counter` what `count` writes on. */
@@ -66,6 +70,8 @@ export type Fact = {
       from: { x: number; y: number };
       lanes: Element[];
       count: (text: string, scale?: number) => void;
+      /** Another card of the pack came to the front. */
+      turned: (to: number) => void;
       done: () => void;
     },
   ) => void;
@@ -94,8 +100,6 @@ export function writer(language: string) {
     digits.format(value < 10 ? value : Math.round(value));
 }
 
-const nameOf = (repo: string) => repo.slice(repo.indexOf("/") + 1);
-
 /** The words there is a joke for, as the squares spell them. */
 const QUIPS = {
   fix: /^(HOT)?FIX(ED|ES|ING)?$|^(CORRIG|CORRECAO|CONSERT|ARRUM|AJUST)/,
@@ -109,6 +113,21 @@ const QUIPS = {
   wip: /^WIP$/,
 };
 
+/** The trading card of each animal. */
+const CARDS: Record<Habit["name"], string> = {
+  ghost: "#57606a",
+  chick: DELETED,
+  bear: "#1b7c83",
+  mouse: "#b04600",
+  owl: LINK,
+  rooster: WARNING,
+  cat: MERGED,
+  dog: LAWN,
+  rabbit: GRASS,
+  bee: "#54aeff",
+  turtle: SPONSOR,
+};
+
 /** A name on the page, once the last scene has left it. The one that wins lights
  *  up. */
 const badge =
@@ -117,7 +136,13 @@ const lit = "bg-(--ink) text-(--ground)";
 
 /** What a year has to tell, null where it has nothing to say. `commits` can
  *  arrive later than the year, or never. */
-export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
+export function factsOf(
+  year: Year,
+  commits: Commits | null,
+  locale: Locale,
+  /** The card of the pack the visitor turned to: it is the one they post. */
+  front: number | null = null,
+) {
   const { story: words, share: mine } = translations[locale];
   const labels = words.card;
   const language = languageOf(locale);
@@ -142,11 +167,23 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
   // 4 January 2026 was a Sunday
   const weekdayName = (weekday: number, length: "long" | "narrow" = "long") =>
     date(3 + weekday, { weekday: length }).replace("-feira", "");
+  const monthName = (
+    month: number,
+    length: "long" | "short" | "narrow" = "long",
+  ) => date(month * 30.5 + 10, { month: length }).replace(".", "");
   /** "a Friday", "uma sexta", "um sábado". */
   const someWeekday = (day: number) => {
     const weekday = dateOf(day).getUTCDay();
     const { one, oneOfWeekend } = words.weekday;
     return (weekday % 6 ? one : oneOfWeekend)({ name: weekdayName(weekday) });
+  };
+  /** The owner only shows when two projects of the year have the same name. */
+  const nameOf = (repo: string) => {
+    const name = repo.slice(repo.indexOf("/") + 1);
+    const twin = commits?.race?.some(
+      (other) => other.repo !== repo && other.repo.endsWith(`/${name}`),
+    );
+    return twin ? repo : name;
   };
   // read from a part of the commits, a count is only a floor
   const partial = commits !== null && commits.read < commits.of;
@@ -199,6 +236,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       figure: write(count),
       row: [write(count), labels.biggest],
       card: {
+        id: "biggest",
         title: mine.biggest.title,
         text: mine.biggest.text(values),
         figure: { kind: "giant", day, times },
@@ -258,6 +296,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       row: [days, labels.streak],
       after: alive ? undefined : 1.2, // what fell is still rolling
       card: {
+        id: "streak",
         title: mine.streak.title(values),
         text: alive ? mine.streak.textAlive(values) : mine.streak.text(values),
         figure: { kind: "tower", first, length, stands: alive },
@@ -325,6 +364,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       row: [capital(title), labels.weekday],
       card: {
+        id: "weekday",
         title: mine.weekday.title({ day: capital(title) }),
         text: mine.weekday.text(values),
         figure: { kind: "columns", totals, best },
@@ -390,8 +430,10 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       row: [String(age), labels.age],
       card: {
+        id: "age",
         ground: LAWN, // the only white one would be lost among the others
         ink: INK,
+        quiet: true,
         title: mine.age.title({ age: String(age) }),
         text: `${joke} ${mine.age.text}`,
         figure: {
@@ -417,8 +459,6 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     if (!race) return null;
     const told = words.projects;
     const [winner] = race;
-    const month = (at: number, length: "long" | "short" = "long") =>
-      date(at * 30.5 + 10, { month: length }).replace(".", "");
     // who was in front at the end of each month; a tie is the winner's
     const leaders = winner.months.map((_, at) => {
       const sums = race.map(({ months }) =>
@@ -432,7 +472,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const values = {
       repo: nameOf(winner.repo),
       commits: write(winner.commits),
-      month: month(since),
+      month: monthName(since),
       before: before ? nameOf(before.repo) : "",
     };
     const sudden = winner.months[since] === winner.commits;
@@ -453,14 +493,10 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       row: [values.repo, labels.project],
       card: {
+        id: "projects",
         title: breakName(values.repo),
         text: (took ? mine.projects.took : mine.projects.text)(values),
-        figure: {
-          kind: "bars",
-          totals: racers.map(({ commits }) => commits),
-          best: racers.indexOf(winner),
-        },
-        names: racers.map(({ repo }) => nameOf(repo)),
+        figure: { kind: "flag" },
         post: (took ? mine.projects.postTook : mine.projects.post)(values),
       },
       page: (landed) => (
@@ -507,7 +543,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
           racers.map(({ months }) => months),
           STAR,
           (at, leader) => {
-            count(month(at, "short"));
+            count(monthName(at, "short"));
             lanes.forEach((lane, i) => {
               lane.parentElement?.toggleAttribute("data-leads", i === leader);
             });
@@ -562,7 +598,12 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
         labels.night,
       ],
       card: {
-        under: true,
+        id: "night",
+        figure: {
+          kind: "digits",
+          text: ticks[8],
+          moon: Math.min(day, year.days.length - 1),
+        },
         title,
         text: mine.night.text(values),
         post: mine.night.post({
@@ -603,7 +644,8 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       row: [said, labels.word],
       card: {
-        under: true,
+        id: "word",
+        figure: { kind: "blocks", word: said.toUpperCase() },
         title: mine.word.title,
         text: mine.word.text({ commits: ofMine(count) }),
         post: mine.word.post({ word: said, commits: ofMine(count) }),
@@ -619,6 +661,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const of = onceIn(signed);
     const [first] = name.split(" ");
     const size = Math.min(0.92, Math.max(0.5, Math.sqrt(signed / read) * 1.35));
+    const color = name === "Claude" ? "#d97757" : SPONSOR;
     const values = { name: first, count: atLeast(signed) };
     return {
       id: "feat",
@@ -630,6 +673,9 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       row: [first, labels.feat],
       card: {
+        id: "feat",
+        figure: { kind: "duo", size, color },
+        quiet: true,
         title: told.title(values),
         text: mine.feat.text({ commits: ofMine(signed) }),
         post: mine.feat.post({ name: first, commits: ofMine(signed) }),
@@ -664,13 +710,130 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
         </div>
       ),
       play: (stage, { from, lanes, done }) =>
-        stage.duet(
-          lanes,
-          name === "Claude" ? "#d97757" : SPONSOR,
-          from,
-          LINK,
-          done,
-        ),
+        stage.duet(lanes, color, from, LINK, done),
+    };
+  }
+
+  /** "fantasma", out of "um fantasma". */
+  const bare = (name: string) =>
+    capital(name.slice(Math.max(0, name.indexOf(" ") + 1)));
+
+  function pack(): Fact | null {
+    const race = commits?.race;
+    if (!race) return null;
+    const told = words.pack;
+    const stickers = race.map((racer, at): Sticker => {
+      const { habit, months, commits } = racer;
+      const { name, seen = 0, count = 0, share = 0 } = habit;
+      const part = percent(share);
+      // the hours come from the commits read, the rest from them all
+      const timed = name === "owl" || name === "rooster";
+      const line =
+        name === "turtle" && seen === months.length
+          ? "turtleAlways"
+          : name === "rabbit" && count === commits
+            ? "rabbitOnce"
+            : name === "bee" && seen === 1
+              ? "beeOnce"
+              : name;
+      const most = Math.max(...months);
+      return {
+        name: nameOf(racer.repo),
+        language: racer.language,
+        color: racer.color,
+        animal: bare(words.pet.name[name]),
+        line: told.line[line]({
+          commits: write(commits),
+          month: monthName(habit.month ?? 0),
+          count: write(count),
+          seen: String(seen),
+          of: String(months.length),
+          share: timed && partial ? words.about({ share: part }) : part,
+        }),
+        cells: cellsOf(name, racer.color),
+        ground: CARDS[name],
+        months: Array.from({ length: 12 }, (_, month) => ({
+          level: Math.ceil(((months[month] ?? 0) / most) * 4),
+          letter: monthName(month, "narrow"),
+        })),
+        shiny: !at,
+        handle: year.login,
+        place: `${at + 1}/${race.length}`,
+      };
+    });
+    const first = front ?? 0;
+    const values = { count: String(race.length) };
+    const { name } = race[first].habit;
+    const { name: repo, line } = stickers[first];
+    return {
+      id: "pack",
+      ground: NIGHT,
+      ask: { title: told.ask },
+      answer: { title: told.title(values), text: told.text },
+      card: {
+        id: "pack",
+        figure: { kind: "hand", stickers, first },
+        title: mine.pack.title[name],
+        post: mine.pack.post({ repo, pet: words.pet.name[name], line }),
+      },
+      page: (landed) => (
+        <div className="group relative flex size-full items-center justify-between">
+          <div
+            data-lane
+            aria-hidden
+            // as big as it goes: over the air the page leaves around its squares
+            className="absolute inset-x-0 -top-2 mx-auto aspect-5/7 h-[calc(100%+1rem)] max-w-full select-none motion-safe:cursor-grab motion-safe:active:cursor-grabbing sm:-top-3 sm:h-[calc(100%+1.5rem)] short:-top-1 short:h-[calc(100%+0.5rem)]"
+          />
+          {landed &&
+            [-1, 1].map((way) => (
+              <button
+                key={way}
+                type="button"
+                data-way={way}
+                aria-label={way < 0 ? told.previous : told.next}
+                className="key land relative z-20 hidden size-12 cursor-pointer place-items-center rounded-full bg-(--ink) text-(--ground) group-data-played:grid"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className={`size-6 fill-none stroke-[2.4] stroke-current ${way > 0 ? "-scale-x-100" : ""}`}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m14.5 6-6 6 6 6" />
+                </svg>
+              </button>
+            ))}
+          <output className="sr-only">
+            {front !== null &&
+              `${stickers[front].name}: ${stickers[front].animal}. ${stickers[front].line}`}
+          </output>
+          {/* it is all printed on the cards: this is for who can't see them, or
+              has none */}
+          <ul
+            className={`absolute inset-0 m-auto flex h-fit max-w-lg flex-col gap-3 text-start group-data-played:sr-only ${landed ? "" : "invisible"}`}
+          >
+            {stickers.map(({ name, animal, line }) => (
+              <li key={name} className="font-medium text-sm leading-snug">
+                <strong className="block font-black text-lg leading-tight">
+                  {name}: {animal}
+                </strong>
+                {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+      play: (stage, { lanes, done, turned }) => {
+        const [lane] = lanes;
+        const page = lane.parentElement as HTMLElement;
+        page.dataset.played = "";
+        page.onclick = ({ target }) => {
+          const button = (target as Element).closest<HTMLElement>("[data-way]");
+          if (button) stage.flip(Number(button.dataset.way));
+        };
+        stage.unpack(lane, stickers, turned, done);
+      },
     };
   }
 
@@ -698,13 +861,15 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       name,
       id: "pet",
       ground: SPONSOR,
-      ask: { title: told.ask },
+      ask: { title: commits?.race ? told.too : told.ask },
       answer: {
         title: inTwo(told.answer({ pet: name })),
         text: why,
       },
-      row: [capital(name.slice(name.indexOf(" ") + 1)), labels.pet],
+      row: [bare(name), labels.pet],
       card: {
+        id: "pet",
+        quiet: true,
         title: inTwo(mine.pet.title({ pet: name })),
         text: said,
         post: mine.pet.post({ pet: name, why: said }),
@@ -722,36 +887,51 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     night: night(),
     word: word(),
     feat: feat(),
+    pack: pack(),
     pet: pet(),
   };
 
-  /** Everything on one card, the eight best lines of it at most. */
+  /** Everything on one card, the six best lines of it at most. */
   function finale(): Fact | null {
     if (!told.pet) return null; // a year with nothing in it
     const { cells, name: pet } = told.pet;
     const total = write(year.total);
     const [top] = year.languages;
-    const all: (Row | undefined)[] = [
-      [total, labels.total],
-      told.pet.row,
-      top && [top.name, labels.language],
-      told.projects?.row,
-      told.streak?.row,
-      told.night?.row,
-      told.word?.row,
-      told.feat?.row,
-      told.weekday?.row,
-      told.biggest?.row,
-      told.age?.row,
+    // each in the colours of its screen
+    const sticker = (fact: Fact | null): Badge[] =>
+      fact?.row
+        ? [
+            {
+              id: fact.card.id,
+              value: fact.row[0],
+              label: fact.row[1],
+              color: fact.card.ground ?? fact.ground,
+            },
+          ]
+        : [];
+    const badges: Badge[] = [
+      { id: "number", value: total, label: labels.total, color: LAWN },
+      ...sticker(told.streak),
+      ...sticker(told.projects),
     ];
-    const known = all.filter((row) => row !== undefined);
-    const rows = known.slice(0, Math.min(8, known.length & ~1)); // in pairs
+    if (top)
+      badges.push({
+        id: "languages",
+        value: top.name,
+        label: labels.language,
+        color: top.color,
+      });
+    const { night, word, feat, weekday, biggest, age } = told;
+    badges.push(...[night, word, feat, weekday, biggest, age].flatMap(sticker));
+    badges.splice(6);
+    badges.push({ ...sticker(told.pet)[0], color: PAPER });
     const card = {
+      id: "card" as const,
       title: mine.card.title,
       ground: NIGHT,
       ink: PAPER,
       sheet: {
-        rows,
+        badges,
         pet: cells,
         window: SPONSOR,
         shades: shadesOn(NIGHT),
@@ -780,7 +960,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
           <dl
             className={`m-auto grid w-full max-w-lg grid-cols-2 gap-x-5 gap-y-2.5 text-start group-data-played:sr-only sm:gap-y-6 short:gap-y-1.5 ${landed ? "" : "invisible"}`}
           >
-            {rows.map(([value, label], i) => (
+            {badges.map(({ value, label }, i) => (
               <div
                 key={label}
                 className={`@container flex flex-col-reverse ${landed ? "land" : ""}`}

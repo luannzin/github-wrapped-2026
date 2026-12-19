@@ -1,7 +1,7 @@
-// The eight animals a year can be, drawn in squares, 16 to a row. Most look
-// straight at you, and only their left half is here: the other is its mirror.
+// The animals a year and its projects can be, drawn in squares, 16 to a row. Most
+// look straight at you, and only their left half is here: the other is its mirror.
 
-import type { PetName } from "@/lib/pet";
+import type { Creature } from "@/lib/pack";
 
 const DARK = "#12161c";
 const WHITE = "#ffffff";
@@ -14,7 +14,99 @@ type Drawing = { colors: Record<string, string>; rows: string };
 // side only: K and k are scarf on the left, and # and o in the mirror.
 const MIRRORED: Record<string, string> = { K: "#", k: "o" };
 
-const DRAWINGS: Record<PetName, Drawing> = {
+const DRAWINGS: Record<Creature, Drawing> = {
+  // what is left of a project nobody opens anymore
+  ghost: {
+    colors: { "#": WHITE, o: "#d5deee" },
+    rows: `
+      ....####
+      ..######
+      .#######
+      .#######
+      ##ee####
+      ##ee####
+      ##ee###x
+      #######x
+      ########
+      cccccccc
+      ###KK###
+      ###KK###
+      o#######
+      o#######
+      oo##oo##
+      .o...o..`,
+  },
+  // and of one that is just out of its egg
+  chick: {
+    colors: {
+      "#": "#ffd33d",
+      d: "#f2b21b",
+      w: WHITE,
+      o: "#dfe6ef",
+      b: "#ff8a2b",
+    },
+    rows: `
+      ......#.
+      .....##.
+      ....####
+      ..######
+      .#######
+      .##ee###
+      .##ee##b
+      .######b
+      .#######
+      cccccccc
+      dd##KK##
+      wd##KKw#
+      www#KKww
+      wwwwwwww
+      owwwwwww
+      .owwwwww
+      ..oowwww`,
+  },
+  // of one that slept through the first months
+  bear: {
+    colors: { "#": "#8f5a36", d: "#6b4024", p: "#d8a878", o: "#f0d3ae" },
+    rows: `
+      .###....
+      ##pp#...
+      #pppp###
+      .#p#####
+      .#######
+      ..##ee##
+      ..##ee##
+      ..####oo
+      ..###oxx
+      ..###oox
+      ...##ooo
+      ..cccccc
+      .d#KK#oo
+      .d#KKooo
+      .d##oooo
+      ..##.###
+      .###.###`,
+  },
+  // and of the smallest one
+  mouse: {
+    colors: { "#": "#b4bfcc", d: "#8d99a8", p: "#ffa8c9", o: "#eef2f7" },
+    rows: `
+      ..###...
+      .#ppp#..
+      #ppppp#.
+      #ppppp##
+      #pppp###
+      .###ee##
+      ..##ee##
+      ..######
+      ..p###oo
+      ...##oop
+      ....#ooo
+      ...ccccc
+      ...#KKoo
+      ..d#KKoo
+      ..d##ooo
+      ...pp.##`,
+  },
   owl: {
     colors: { "#": "#8a5a3b", d: "#6b4229", o: "#f3d9ae", w: WHITE, b: SUN },
     rows: `
@@ -175,7 +267,7 @@ const DRAWINGS: Record<PetName, Drawing> = {
 export type Cell = { x: number; y: number; color: string; lid?: string };
 
 /** A pet's squares, from its feet up, on a grid 16 wide. */
-export function cellsOf(pet: PetName, scarf: string): Cell[] {
+export function cellsOf(pet: Creature, scarf: string): Cell[] {
   const { colors, rows: drawn } = DRAWINGS[pet];
   const shades: Record<string, string> = {
     ...colors,

@@ -3,22 +3,22 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { type Locale, translations } from "@/i18n/generated";
 import { daysSoFar, YEAR, type Year } from "@/lib/year";
-import { INK } from "@/story/colors";
-import { graph, number, type Slot } from "@/story/shapes";
+import { GRASS, INK, PAPER } from "@/story/colors";
+import { columnOf, graph, number, rowOf, type Slot } from "@/story/shapes";
 
-// The image of a pasted link, 1200 by 630. Often seen at the size of a thumb,
-// so it has one number, one graph and one name.
+// The image of a pasted link, 1200 by 630: the first poster, lying down. Often
+// seen at the size of a thumb, so it has one number, one graph and one face.
 
-const GROUND = "#0b8136";
-const PAPER = "#ffffff";
-const SHADE = "#075c26"; // under every square
+const SHADE = "#06491e"; // under every square
+const SIDE = "#a9ccb3"; // of a white one, with the ground on it
 /** GitHub's five shades, lit for a green ground: the busier, the whiter. */
 const SHADES = ["#2a9350", "#7fcf97", "#b4ebc3", "#e0f8e6", "#ffffff"];
 
 const SIZE = { width: 1200, height: 630 };
 const EDGE = 60;
 const WIDE = SIZE.width - EDGE * 2;
-const GRAPH = { top: 434, tall: 144 };
+const FLOOR = 468; // where the graph starts: everybody else stands on it
+const FACE = 290;
 
 // The weights the page uses, cut from its typeface: this renderer can't read a
 // variable font. Licence in fonts/OFL.txt
@@ -26,23 +26,58 @@ const cut = (name: string) =>
   readFile(join(process.cwd(), `src/share/fonts/${name}.ttf`));
 const fonts = Promise.all([cut("black"), cut("bold")]);
 
+const whole = {
+  width: SIZE.width,
+  height: SIZE.height,
+  viewBox: `0 0 ${SIZE.width} ${SIZE.height}`,
+  style: { position: "absolute", top: 0, left: 0 },
+} as const;
+
+/** The last weeks of the year printed on the ground, as on every poster, with
+ *  the light from over the left shoulder. */
+function Ground({ levels }: { levels: number[] }) {
+  const cell = SIZE.height / 7;
+  return (
+    <svg aria-hidden="true" {...whole}>
+      <defs>
+        <radialGradient id="light" cx="0" cy="0" r="1.2">
+          <stop offset="0.3" stopColor="#000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.3" />
+        </radialGradient>
+      </defs>
+      {levels.map((level, day) => {
+        const week = columnOf(levels.length - 1) - columnOf(day);
+        const x = SIZE.width - (week + 1) * cell;
+        if (!level || x < -cell) return null;
+        return (
+          <rect
+            key={`${x} ${rowOf(day)}`}
+            x={x + 4}
+            y={rowOf(day) * cell + 4}
+            width={cell - 8}
+            height={cell - 8}
+            rx="11"
+            fill={INK}
+            fillOpacity={level * 0.035}
+          />
+        );
+      })}
+      <rect width="1200" height="630" fill="url(#light)" />
+    </svg>
+  );
+}
+
 function Squares({ slots, levels }: { slots: Slot[]; levels: number[] }) {
   return (
-    <svg
-      aria-hidden="true"
-      width={SIZE.width}
-      height={SIZE.height}
-      viewBox={`0 0 ${SIZE.width} ${SIZE.height}`}
-      style={{ position: "absolute", top: 0, left: 0 }}
-    >
+    <svg aria-hidden="true" {...whole}>
       {slots.map(({ x, y, s }, day) => (
         <g key={`${x} ${y}`} fill={SHADES[levels[day] ?? 0]}>
           <rect
-            x={x - s / 2}
+            x={x - s / 2 + s * 0.05}
             y={-y - s / 2 + s * 0.16}
             width={s}
             height={s}
-            rx={s * 0.14}
+            rx={s * 0.12}
             fill={SHADE}
           />
           <rect
@@ -50,7 +85,7 @@ function Squares({ slots, levels }: { slots: Slot[]; levels: number[] }) {
             y={-y - s / 2}
             width={s}
             height={s}
-            rx={s * 0.14}
+            rx={s * 0.12}
           />
         </g>
       ))}
@@ -65,23 +100,34 @@ function Me({ size, scarf }: { size: number; scarf?: string }) {
   return (
     <svg
       aria-hidden="true"
-      width={size}
-      height={size * 1.05}
-      viewBox="0 0 100 105"
+      width={size * 1.3}
+      height={size * 1.2}
+      viewBox="-8 -14 130 120"
       style={{
         position: "absolute",
-        left: SIZE.width - EDGE - size,
-        top: GRAPH.top - size * 1.05 - 10,
+        left: SIZE.width - EDGE - size * 1.06,
+        top: FLOOR - size * 1.12,
       }}
     >
-      <rect y="5" width="100" height="100" rx="13" fill={SHADE} />
-      <rect width="100" height="100" rx="13" fill={PAPER} />
-      <rect x="20" y="32" width="14" height="15" rx="2.5" fill={INK} />
-      <rect x="54" y="32" width="14" height="15" rx="2.5" fill={INK} />
+      <rect x="12" y="5" width="98" height="95" rx="11" fillOpacity="0.2" />
+      {[6, 5, 4, 3, 2, 1].map((deep) => (
+        <rect
+          key={deep}
+          x={-deep}
+          y={-deep / 3}
+          width="100"
+          height="100"
+          rx="11"
+          fill={SIDE}
+        />
+      ))}
+      <rect width="100" height="100" rx="11" fill={PAPER} />
+      <rect x="17" y="33" width="23" height="25" rx="3.6" fill={INK} />
+      <rect x="61" y="33" width="23" height="25" rx="3.6" fill={INK} />
       {scarf && (
         <g fill={scarf}>
-          <rect y="64" width="100" height="14" />
-          <rect x="66" y="64" width="17" height="30" rx="2" />
+          <rect x="-6" y="70" width="106" height="14" />
+          <rect x="66" y="78" width="17" height="17" rx="2" />
         </g>
       )}
     </svg>
@@ -99,10 +145,11 @@ export async function linkCard(
     ? year.total.toLocaleString(locale === "pt" ? "pt-BR" : "en-US")
     : null;
   const days = daysSoFar();
-  // a digit of this face takes about 0.7em
-  const long = 0.7 * (total ?? String(YEAR)).length;
-  const tall = Math.min(236, WIDE / long);
-  const beside = Math.min(250, WIDE - long * tall - 30);
+  const digits = total ?? String(YEAR);
+  // a digit of this face takes about 0.62em, and what parts the thousands half
+  const long = 0.62 * digits.replace(/\D/g, "").length + 0.3;
+  const tall = Math.min(286, (WIDE - FACE - 40) / long);
+  const handle = `@${year?.login}`;
   const [black, bold] = await fonts;
   return new ImageResponse(
     <div
@@ -111,21 +158,22 @@ export async function linkCard(
         height: "100%",
         display: "flex",
         flexDirection: "column",
-        padding: `${EDGE - 8}px ${EDGE}px`,
-        background: GROUND,
+        padding: `${EDGE - 16}px ${EDGE}px`,
+        background: GRASS,
         color: PAPER,
         fontFamily: "bold",
         fontSize: 44,
         letterSpacing: "-0.015em",
       }}
     >
+      <Ground levels={year?.levels ?? []} />
       {year ? (
         <Squares
           slots={graph(year.days.length, {
             x: SIZE.width / 2,
-            y: -GRAPH.top - GRAPH.tall / 2,
-            w: WIDE,
-            h: GRAPH.tall,
+            y: -FLOOR - 90,
+            w: SIZE.width + 12,
+            h: 180,
           })}
           levels={year.levels}
         />
@@ -133,26 +181,36 @@ export async function linkCard(
         <Squares
           slots={number(String(YEAR), days, {
             x: SIZE.width / 2,
-            y: -372,
+            y: -385,
             w: WIDE,
-            h: 400,
+            h: 490,
           })}
           levels={Array.from({ length: days }, (_, day) => 2 + (day % 3))}
         />
       )}
-      {year && beside > 120 && (
-        <Me size={beside} scarf={year.languages[0]?.color} />
+      {year && <Me size={FACE} scarf={year.languages[0]?.color} />}
+      {year ? (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <span style={{ fontSize: Math.min(44, 1340 / handle.length) }}>
+            {handle}
+          </span>
+          <span>{words.dare}</span>
+        </div>
+      ) : (
+        words.yours
       )}
-      <div style={{ display: "flex", justifyContent: "space-between" }}>
-        <span>{year ? `@${year.login}` : words.yours}</span>
-        {year && <span>{words.dare}</span>}
-      </div>
       {year && (
         <div
           style={{
             position: "absolute",
             left: EDGE,
-            bottom: SIZE.height - GRAPH.top + 20,
+            bottom: SIZE.height - FLOOR + 12,
             display: "flex",
             flexDirection: "column",
           }}
@@ -161,14 +219,14 @@ export async function linkCard(
             style={{
               fontFamily: "black",
               fontSize: tall,
-              lineHeight: 1.07, // room for the comma to hang
+              lineHeight: 1.18, // room for the comma to hang
               letterSpacing: "-0.04em",
-              marginLeft: -6,
+              marginLeft: -tall * 0.02,
             }}
           >
-            {total ?? YEAR}
+            {digits}
           </span>
-          <span style={{ fontSize: 54, lineHeight: 1.1 }}>
+          <span style={{ fontSize: 46, lineHeight: 1.1 }}>
             {total ? words.contributions : words.quiet}
           </span>
         </div>

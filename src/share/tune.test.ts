@@ -5,13 +5,13 @@ const year = (seed: number) =>
   Array.from({ length: 350 }, (_, day) => (day * day * seed) % 11);
 
 test("a year has one tune, and another year has another", () => {
-  expect(tuneOf(year(3), 12)).toEqual(tuneOf(year(3), 12));
-  expect(tuneOf(year(3), 12)).not.toEqual(tuneOf(year(5), 12));
+  expect(tuneOf(year(3), 12, 7)).toEqual(tuneOf(year(3), 12, 7));
+  expect(tuneOf(year(3), 12, 7)).not.toEqual(tuneOf(year(5), 12, 7));
 });
 
 test("every screen lands on a low hit, and nothing plays outside the film", () => {
   const screens = 9;
-  const score = tuneOf(year(3), screens);
+  const score = tuneOf(year(3), screens, 7);
   for (let bar = 1; bar < screens; bar++)
     expect(
       score.some(({ at, play }) => play === "boom" && at === (bar * BAR) / FPS),
@@ -23,7 +23,7 @@ test("every screen lands on a low hit, and nothing plays outside the film", () =
 });
 
 test("a year with nothing in it still has a beat", () => {
-  const score = tuneOf(Array(350).fill(0), 3);
+  const score = tuneOf(Array(350).fill(0), 3, 1);
   expect(score.length).toBeGreaterThan(10);
   expect(score.every(({ level }) => Number.isFinite(level))).toBe(true);
 });

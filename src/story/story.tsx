@@ -41,6 +41,7 @@ import {
 } from "./facts";
 import { createSound, type Sound } from "./sound";
 import type { Stage } from "./stage";
+import { Steps } from "./steps";
 import { LEAVE, type Voice, Words } from "./words";
 
 type Scene =
@@ -92,6 +93,7 @@ export function Story({ locale }: { locale: Locale }) {
   );
   const [landed, setLanded] = useState(false);
   const [told, setTold] = useState(-1); // the chapter on screen, after the number
+  const [front, setFront] = useState<number | null>(null); // of the pack, once turned
   const [sent, setSent] = useState(""); // the screen the address asked for
   const [guess, setGuess] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -110,6 +112,7 @@ export function Story({ locale }: { locale: Locale }) {
   const stage = useRef<Stage | null>(null);
   const sound = useRef<Sound | null>(null);
   const closing = useRef(false); // too late for the commits to change the story
+  const landing = useRef(0); // the beat between the number and its buttons
 
   const language = languageOf(locale);
   const write = writer(language);
@@ -125,7 +128,7 @@ export function Story({ locale }: { locale: Locale }) {
   // in alphabetical order, so the lanes don't give the answer away
   const runners = languages.toSorted((a, b) => a.name.localeCompare(b.name));
   const winner = languages[0];
-  const facts = year && factsOf(year, commits, locale);
+  const facts = year && factsOf(year, commits, locale, front);
   // "languages" is a chapter of three scenes: the guess, the race, the winner.
   // What the commits tell comes late: they can arrive with the story running.
   const chapters = (
@@ -140,6 +143,7 @@ export function Story({ locale }: { locale: Locale }) {
           facts.night,
           facts.word,
           facts.feat,
+          facts.pack,
           facts.pet,
           facts.finale,
         ]
@@ -349,7 +353,9 @@ export function Story({ locale }: { locale: Locale }) {
       setScene("number");
     });
     // a beat late: the finger that lets go must not press the next button too
-    const land = () => setTimeout(() => setLanded(true), 400);
+    const land = () => {
+      landing.current = window.setTimeout(() => setLanded(true), 400);
+    };
     if (stage.current) stage.current.burst(write(year.total), land);
     else land();
   }
@@ -357,6 +363,7 @@ export function Story({ locale }: { locale: Locale }) {
   /** To a chapter, from where the visitor tapped. The number comes before all of
    *  them, and after the last one there is somebody else's year. */
   function visit(at: number, from: { x: number; y: number }) {
+    clearTimeout(landing.current); // it would give the answer of the next screen
     if (at < 0) return burst();
     const next = chapters[at];
     if (!next) return again();
@@ -372,6 +379,7 @@ export function Story({ locale }: { locale: Locale }) {
       flood(next.ground, from.x, from.y);
       setLanded(false);
       setTold(at);
+      setFront(null);
       setScene("fact");
     });
     const done = () => {
@@ -388,11 +396,12 @@ export function Story({ locale }: { locale: Locale }) {
         counter.firstElementChild.textContent = text;
         counter.style.scale = String(scale);
       },
+      turned: setFront,
       done,
     });
   }
 
-  /** To a screen by its name. The number has none here, and comes before all. */
+  /** To a screen by its name. The number isn't a chapter, and comes before all. */
   function replay(id: string) {
     visit(
       chapters.findIndex(
@@ -450,13 +459,19 @@ export function Story({ locale }: { locale: Locale }) {
   /** Is the number a lot? That's how many a day, next to the only fair ruler: the
    *  same person a year ago. */
   function measured(year: Year) {
-    const pace = year.total / year.days.length;
-    if (!pace) return words.number.none;
-    const often =
-      pace >= 1
-        ? words.number.daily({ pace: write(Math.round(pace)) })
-        : words.number.slowly({ pace: write(1 / pace) });
-    return `${often} ${compared(year)}`.trim();
+    return year.total
+      ? `${often(year, words.number)} ${compared(year)}`.trim()
+      : words.number.none;
+  }
+  type Pace = (values: { pace: string }) => string;
+  function often(
+    { total, days }: Year,
+    { daily, slowly }: { daily: Pace; slowly: Pace },
+  ) {
+    const pace = total / days.length;
+    return pace > 2 / 3 // "one every 1 days" is one a day
+      ? daily({ pace: write(Math.round(pace)) })
+      : slowly({ pace: write(1 / pace) });
   }
   function compared({ total, lastYear }: Year) {
     if (!lastYear) return "";
@@ -558,6 +573,8 @@ export function Story({ locale }: { locale: Locale }) {
 
   // What the person would post from the two screens that aren't a fact
   const languageCard = (): Fact["card"] => ({
+    id: "languages",
+    quiet: true,
     title: mine.language.title({ language: winner.name }),
     text: mine.language.text,
     figure: {
@@ -573,16 +590,12 @@ export function Story({ locale }: { locale: Locale }) {
   });
   function numberCard(year: Year): Fact["card"] {
     const total = write(year.total);
-    const pace = year.total / year.days.length;
     return {
-      under: true,
+      id: "number",
+      figure: { kind: "digits", text: total },
       title: mine.number.title,
-      text: !pace
-        ? mine.number.none
-        : pace >= 1
-          ? mine.number.daily({ pace: write(Math.round(pace)) })
-          : mine.number.slowly({ pace: write(1 / pace) }),
-      post: pace ? mine.number.post({ total }) : mine.number.postNone,
+      text: year.total ? often(year, mine.number) : mine.number.none,
+      post: year.total ? mine.number.post({ total }) : mine.number.postNone,
     };
   }
   const signed = (card: Fact["card"], on: string): Card => ({
@@ -608,7 +621,6 @@ export function Story({ locale }: { locale: Locale }) {
       // the poster is signed, but a post is whoever posts it
       ...(linked && { post: mine.link.title({ handle }) }),
     },
-    screen: fact?.id ?? (scene === "number" ? scene : "languages"),
     after: post.after,
     stage,
     locale,
@@ -621,19 +633,16 @@ export function Story({ locale }: { locale: Locale }) {
     const still = () => {};
     return [
       {
-        id: "start",
-        card: signed({ ...mine.film.opening, post: "" }, PAPER),
+        card: signed({ id: "start", post: "", ...mine.film.opening }, PAPER),
         play: still, // the stage already has the year on it
       },
       {
-        id: "number",
         card: signed(numberCard(year), GRASS),
         play: (stage) => stage.burst(write(year.total), still),
       },
       ...chapters.map((chapter): Screen => {
         if (chapter !== "languages")
           return {
-            id: chapter.id,
             card: signed(chapter.card, chapter.ground),
             page: () => chapter.page?.(true),
             play: (stage, lanes) =>
@@ -641,11 +650,11 @@ export function Story({ locale }: { locale: Locale }) {
                 from: { x: 0, y: 0 },
                 lanes,
                 count: still,
+                turned: still,
                 done: still,
               }),
           };
         return {
-          id: chapter,
           card: signed(languageCard(), winner.color),
           page: () =>
             runners.map(({ name }) => (
@@ -777,7 +786,7 @@ export function Story({ locale }: { locale: Locale }) {
         />
 
         <div className="mx-auto flex h-full max-w-5xl flex-col ps-[max(1.25rem,env(safe-area-inset-left))] pe-[max(1.25rem,env(safe-area-inset-right))] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <header className="relative z-20 flex h-11 items-center justify-between gap-4">
+          <header className="relative z-20 flex h-11 items-center justify-between gap-4 max-[22rem]:gap-1">
             {telling && told >= 0 && (
               <button
                 type="button"
@@ -797,30 +806,41 @@ export function Story({ locale }: { locale: Locale }) {
               </button>
             )}
             <span
-              className={`text-sm ${scene === "door" ? "text-balance" : "min-w-0 flex-1 truncate"} ${telling && told >= 0 ? "max-[22rem]:hidden" : ""}`}
+              className={`text-sm ${scene === "door" ? "text-balance" : "min-w-0 flex-1 truncate"} ${telling ? "max-[30rem]:hidden" : ""}`}
             >
               {scene === "door" ? words.door.note : year && `@${year.login}`}
             </span>
             {telling && (
-              // a little square per screen, and the ones already seen are full
-              <span
-                role="img"
-                aria-label={words.bar.step({
-                  at: String(told + 2),
-                  of: String(chapters.length + 1),
-                })}
-                className="flex gap-1"
-              >
-                {["number", ...chapters].map((_, i) => (
-                  <span
-                    // biome-ignore lint/suspicious/noArrayIndexKey: a screen is its place
-                    key={i}
-                    className={`size-2 rounded-[2px] bg-(--ink) transition-[opacity,scale] duration-300 ${
-                      i > told + 1 ? "opacity-25" : ""
-                    } ${i === told + 1 ? "scale-140" : ""}`}
-                  />
-                ))}
-              </span>
+              // beside the way back, where there is no room for the name
+              <div className="flex items-center gap-2 max-[30rem]:me-auto">
+                <button
+                  type="button"
+                  aria-label={words.bar.again}
+                  onClick={(event) => visit(told, spotOf(event))}
+                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-[rotate,scale] duration-150 motion-safe:active:-rotate-45 motion-safe:active:scale-88 max-[18rem]:hidden"
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="size-5 fill-none stroke-[2.6] stroke-current"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5" />
+                  </svg>
+                </button>
+                <Steps
+                  names={["number" as const, ...chapters].map(
+                    (step) =>
+                      words.bar.name[typeof step === "string" ? step : step.id],
+                  )}
+                  at={told + 1}
+                  label={words.bar.steps}
+                  say={words.bar.step}
+                  onPick={(step) => sound.current?.note(step, 0.1)}
+                  onGo={(step, from) => visit(step - 1, from)}
+                />
+              </div>
             )}
             <MuteToggle
               muted={muted}
@@ -938,7 +958,10 @@ export function Story({ locale }: { locale: Locale }) {
                 } ${below ? "sm:mt-4 sm:mb-14" : ""} ${racing ? row : ""}`}
               >
                 {fact?.page && (
-                  <Fragment key={fact.id}>{fact.page(landed)}</Fragment>
+                  // a new one every visit, or a replay starts with the old count
+                  <Fragment key={grounds.at(-1)?.id}>
+                    {fact.page(landed)}
+                  </Fragment>
                 )}
                 {racing &&
                   runners.map((runner) => (

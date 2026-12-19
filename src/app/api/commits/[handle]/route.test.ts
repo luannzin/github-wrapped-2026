@@ -7,6 +7,7 @@ const byRepository = (nameWithOwner: string, isPrivate = false) => ({
   repository: {
     nameWithOwner,
     isPrivate,
+    createdAt: "2020-05-01T00:00:00Z",
     primaryLanguage: null,
     defaultBranchRef: { target: { oid: "head" } },
   },

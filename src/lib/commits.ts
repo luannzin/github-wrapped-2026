@@ -1,6 +1,7 @@
 // The facts read from the commits themselves: public repositories only, and only
 // what this person wrote. Pure, like the year.
 
+import type { Habit } from "./pack";
 import { YEAR } from "./year";
 
 export type Commit = {
@@ -16,12 +17,18 @@ export type Commit = {
   others: { name: string; email: string; login: string | null }[];
 };
 
-export type Racer = {
+type Head = {
   /** `owner/name` */
   repo: string;
-  /** Its main language's. */
+  /** Its main language, and that language's colour. */
+  language: string | null;
   color: string;
   commits: number;
+  /** The month it was created in, from 0. Null when it is older than the year. */
+  born: number | null;
+};
+
+export type Racer = Head & {
   /** From January to the current month. */
   months: number[];
 };
@@ -70,7 +77,7 @@ export type Commits = {
    *  race counts them all. */
   read: number;
   of: number;
-  race: Racer[] | null;
+  race: (Racer & { habit: Habit })[] | null;
   /** Commits per hour of the person's day. */
   hours: number[] | null;
   peak: Peak | null;
@@ -79,12 +86,10 @@ export type Commits = {
   feat: Feat | null;
 };
 
-type Head = { repo: string; color: string; commits: number };
-
 /** Which commits to read when there isn't quota for all of them: eight pages of
  *  a hundred. A repository's second page is worth half its first, so a giant
  *  doesn't hide the rest, and its pages are spread over its whole year. */
-export function pagesOf<T extends Head>(
+export function pagesOf<T extends Pick<Head, "repo" | "commits">>(
   heads: T[],
 ): { head: T; skip: number }[] {
   const pages = heads
@@ -110,10 +115,10 @@ export function raceOf(
   months: Map<string, number>[],
 ): Racer[] | null {
   const racers = heads
-    .map(({ repo, color }) => {
+    .map(({ repo, language, color, born }) => {
       const own = months.map((month) => month.get(repo) ?? 0);
       const commits = own.reduce((sum, count) => sum + count, 0);
-      return { repo, color, commits, months: own };
+      return { repo, language, color, born, commits, months: own };
     })
     .filter(({ commits }) => commits > 0)
     .sort((a, b) => b.commits - a.commits)
