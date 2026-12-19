@@ -49,12 +49,13 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## Local Contracts
 
 - A square is loose (physics) or held (a spring), never both. A scene is a list of who lets go and who gets held
-- Never a cut: a scene starts from where the last one left the squares
+- Never a cut: a scene starts from where the last one left the squares. It can be asked for at any moment, even with another one halfway, so every scene opens with `begin()`
+- A scene counts time with `later` and `time` only, never with a timer of the browser: a tap makes it run faster (`pace`)
 - CSS owns the layout. The stage measures the `home` element (or the lanes) and fits the shape inside it, again on every resize. Change the page before calling the stage (`flushSync`), or it measures the old one
 - With `calm` (less motion) `later` runs at once and a scene ends with every square in place; a scene that lets squares go ends with `settle()`
 - Without WebGL the stage is absent and the story must still reach its end: every `stage.current` call has a path without it
 - Text on any ground reads at 4.5:1: take the ink from `inkOn`
-- Everything on screen is true. A joke carries a real number; a screen with nothing true to say is skipped
+- Everything on screen is true. A joke carries a real number; a screen with nothing true to say is skipped. When only part of the commits was read, say how often (`onceIn`), not how many
 - Nothing private leaves the server: languages count public repositories only
 - The link's image reads the year from `/api/year/{handle}`, never from GitHub, so a pasted link costs no points
 - A picture is ready before the button is pressed, and `stage.picture` leaves the scene exactly as it was. While it draws, `home` is a box and not an `Element`: a scene that stands on other elements asks `lanesOf`

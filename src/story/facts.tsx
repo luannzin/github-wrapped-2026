@@ -621,7 +621,6 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const values = {
       share: timed && partial ? words.about({ share }) : share,
       repo: nameOf(found.repo ?? ""),
-      times: write(found.times ?? 0),
       seen: String(found.seen),
       of: String(found.of),
     };

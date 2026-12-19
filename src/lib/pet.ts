@@ -20,9 +20,8 @@ export type Pet = {
   /** Of the commits, made at their hour or in `repo`. */
   share?: number;
   repo?: string;
-  /** How many normal days fit in the biggest one. */
-  times?: number;
-  /** Days or months with something in them. */
+  /** Days or months with something in them. A rabbit's are the days that hold half
+   *  of the year. */
   seen?: number;
   of?: number;
 };
@@ -62,11 +61,16 @@ export function petOf(
   }
 
   const biggest = biggestDayOf(days);
-  if (biggest)
+  if (biggest) {
+    const sorted = days.toSorted((a, b) => b - a);
+    let half = 0;
+    for (let left = sum(days) / 2; left > 0; half++) left -= sorted[half];
     found.push({
-      pet: { name: "rabbit", times: biggest.times },
+      // half of it in one day is in two as well, and that has a plural
+      pet: { name: "rabbit", seen: Math.max(2, half) },
       much: Math.log(biggest.times) / Math.log(30), // it has no ceiling
     });
+  }
 
   const worked = { seen: green, of: days.length };
   found.push({
@@ -81,7 +85,9 @@ export function petOf(
   const of = dateOf(days.length - 1).getUTCMonth() + 1;
   const best = found.reduce((a, b) => (b.much > a.much ? b : a));
   if (best.much >= 0.85) return best.pet;
-  // nothing stands out: a little nearly every month, or only when they feel it
+  // nothing stands out: there most days, a little nearly every month, or only
+  // when they feel like it
+  if (green / days.length > 0.6) return { name: "bee", ...worked };
   return months.size / of > 0.7 && green / days.length < 0.35
     ? { name: "turtle", seen: months.size, of }
     : { name: "cat", ...worked };

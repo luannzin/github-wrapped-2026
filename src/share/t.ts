@@ -150,8 +150,8 @@ export default {
         pt: "Bati ponto em {seen} dos {of} dias.",
       },
       rabbit: {
-        en: "I move in leaps: my biggest day was worth {times} normal ones.",
-        pt: "Vou de salto em salto: meu maior dia valeu por {times} normais.",
+        en: "I move in leaps: half of my year fit in {seen} days.",
+        pt: "Vou de salto em salto: metade do meu ano coube em {seen} dias.",
       },
       cat: {
         en: "I only show up when I feel like it: {seen} of {of} days.",

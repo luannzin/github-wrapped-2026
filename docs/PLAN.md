@@ -28,19 +28,25 @@ Each one answers a question the person already has in their head when they get t
 | 1 | The graph | "Is this really me?" | The year fills in week by week, as a tune. A tap knocks it all down from where the finger hit | Calendar |
 | 2 | The number | "How much did I do? Is that a lot? More than last year?" | Hold: the days fly up one by one into a ball while the count rises. Let go: it bursts and lands as the total | Calendar, and 2025's total |
 | 3 | The biggest day | "What on earth happened that day?" | The day's square grows beat by beat and shoves the others aside | Calendar |
-| 4 | The streak | "How long did I keep it up?" | The days stack into a tower that sways. A streak that ended falls; one that is still going stands | Calendar |
+| 4 | The streak | "How long did I keep it up?" | The days stack into a tower that sways. A streak that ended falls, and the words wait for it to hit the floor; one that is still going stands | Calendar |
 | 5 | Your day of the week | "When am I at my best?" | Seven equal columns, then each sheds its quiet days until one is left taller | Calendar |
 | 6 | Languages | "What do I really write?" | "Guess your number 1." Four towers rise out of the pile; the last two slow down | Commits per public repository, languages by size |
 | 7 | The age of your code | "What does that say about me?" | The squares become the number, in each language's colour | Each language's birth year, weighed by its share |
-| 8 | The repo race | "Where did my year go?" | Five repositories race month by month | Commits per repository and month |
+| 8 | The repo race | "Where did my year go?" | Five repositories race month by month. Whoever leads wears the page's ink, and the last change of leader takes its time | Commits per repository and month |
 | 9 | The latest night | "Was I really up at that hour?" | The squares are a clock that runs through the night, and one is the moon | Local hour of each public commit |
-| 10 | The word of the year | "What do I keep saying?" | The squares stamp the word, letter by letter | Public commit messages |
+| 10 | The word of the year | "What do I keep saying?" | The squares stamp the word, letter by letter, then whole, again and again, until it fills the screen | Public commit messages |
 | 11 | Feat. of the year | "Who was with me?" | Two days grow big, open their eyes and dance; the second one shows its face last | `Co-authored-by` |
 | 12 | Your animal | "So what does all this make me?" | The squares build it from the feet up. It blinks, follows the finger and jumps when poked | The habit that stands out most: hours, weekends, one project or many, steady or in leaps |
 | 13 | The card | "How do I show this to people?" | They go back to being the graph, over everything the story told | All of it |
 | 14 | Your double | "Is there somebody like me?" | Somebody whose year has the same shape: country and language, never a name | Our own table of years |
 
 A story with nothing true to say is skipped: no languages, no guess; no co-author, no feat. So two people rarely see the same sequence.
+
+**Nobody waits for the show.** A tap, the space bar, Enter or the right arrow plays a scene four times as fast, and the arrow at the top goes back to any screen already seen.
+
+**A link shows somebody else's year.** Opened with a handle in it, the story says whose year it is, and its last button is "Do mine", with an empty field behind it.
+
+**A sample says how often, not how many.** When only part of somebody's commits was read, "in 1 of every 6 commits I read" is true and "in 133 commits" isn't.
 
 **The animal** is one of eight, and it is a fact, not a horoscope: the line under it carries the number that picked it. Each habit is measured against what is already a lot of it, and the furthest past wins. It wears a scarf in the colour of the person's number 1 language.
 
@@ -75,7 +81,7 @@ Measured with the GitHub API on 2026-12-19, on a handful of accounts, a few runs
 | Commit messages, local hour, co-authors | One query per hundred commits of a repository: 1 point each, eight in parallel in under a second |
 | The same in one big query | 11 s, then `502`. Never do this. The last commit of a branch asked for a hundred repositories does it too |
 | Commit search (REST) | Hit the secondary limit within seconds. Never use it |
-| Local time of each commit | `author { date }` keeps the offset (`-03:00`), so "3 am" is the person's own 3 am. A server's commit says UTC, and only counts for people who live near it |
+| Local time of each commit | `author { date }` keeps the offset (`-03:00`), so "3 am" is the person's own 3 am. A server's commit says UTC, and only counts for people who live near it. One made by a button on the website (`committedViaWeb`) has no hour: whoever merged pressed it, on the author's clock |
 | Who signed a commit | `authors` reads the `Co-authored-by` lines and finds the account behind each address |
 | Private work | The owner's own token gets the total a stranger sees on the profile (luannzin: 5,742 on both), and no private repository in any list |
 | The profile's total against ours | The API counts fewer pull request reviews than the profile page, so a heavy reviewer reads up to 1.5% less here (gaearon: 959 against 972) |
@@ -86,8 +92,8 @@ Eight hundred commits are read at most, spread over the year, with the biggest r
 
 **This, not Vercel, is the ceiling.** [GitHub allows](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api) 5,000 points an hour, about 450 whole stories, and 60 seconds of GraphQL CPU per minute, which may be tighter. Sharing tokens to get past the limit is out (confirm the wording in GitHub's Terms, section H). What we do instead:
 
-1. **A year is read once** and served from cache after that.
-2. **Under load, the story ships with the calendar query alone**: 1 point, about 5,000 an hour. The screens that need commits are skipped.
+1. **A year is read once** and served from cache after that, for a day. A handle that doesn't exist is remembered for an hour.
+2. **Under load, the story ships with the calendar query alone**: 1 point, about 5,000 an hour. The last 1,000 points of the hour are kept for that, and the screens that need commits are skipped.
 3. **Optional GitHub sign-in**: your own quota, and it counts what your sign-in exposes. The handle alone always works.
 4. **Stock**: the most followed accounts are read before launch.
 
