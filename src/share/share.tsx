@@ -192,7 +192,7 @@ const addressOf = ({ handle }: Card) => `${window.location.origin}/${handle}`;
  *  take some languages' colours under 4.5:1. */
 const CHOICE =
   "min-h-12 rounded-xl ring-2 ring-(--ink)/25 ring-inset transition-[scale,--tw-ring-color] duration-150 hover:ring-(--ink) contrast-more:ring-(--ink) motion-safe:active:scale-96";
-export const ACT = `${CHOICE} flex cursor-pointer select-none items-center gap-3 px-4 font-bold`;
+export const ACT = `${CHOICE} flex cursor-pointer select-none items-center gap-3 px-4 font-bold tight:gap-2 tight:px-3 tight:text-sm`;
 
 /** The poster in the panel, flying in from the button. */
 export function Poster({
@@ -305,7 +305,10 @@ export function Frame({
     >
       <AnimatePresence>
         {open && (
-          <div key="panel" className="grid min-h-full place-items-center p-4">
+          <div
+            key="panel"
+            className="grid min-h-full grid-cols-1 place-items-center p-4"
+          >
             <motion.div
               role="presentation" // Escape and the close button do the same
               onClick={leave}

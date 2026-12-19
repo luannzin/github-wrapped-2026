@@ -118,10 +118,10 @@ export function ShareYear({
         animate={film ? { scale: [1, 1.08, 0.98, 1] } : {}}
         transition={{ duration: 0.5 }}
         style={{ "--fill": PAPER, "--round": "1rem" } as CSSProperties}
-        className="key group relative w-full cursor-pointer select-none rounded-2xl bg-(--ink) font-bold text-(--ground) text-lg"
+        className="key group relative w-full cursor-pointer select-none rounded-2xl bg-(--ink) font-bold text-(--ground) text-lg tight:text-base"
       >
         <Liquid level={level}>
-          <span className="flex h-14 items-center justify-center ps-15 pe-5">
+          <span className="flex h-14 items-center justify-center ps-15 pe-5 tight:ps-14 tight:pe-3">
             {words.button}
           </span>
         </Liquid>
@@ -164,7 +164,7 @@ export function ShareYear({
               style={{ "--round": "0.75rem" } as CSSProperties}
             >
               <Liquid level={level}>
-                <span className="flex h-12 items-center gap-3 px-4">
+                <span className="flex h-12 items-center gap-3 px-4 tight:gap-2 tight:px-3 tight:text-sm">
                   <Icon d={sheet ? UP : DOWN} />
                   {words.making}
                 </span>
@@ -178,7 +178,7 @@ export function ShareYear({
             : undefined,
           progress === null,
         )}
-        {choice(does.card, shot ? [shot.file] : undefined, false)}
+        {choice(words.card,shot ? [shot.file] : undefined, false)}
         {sheet ? (
           <Note>{film && words.fits}</Note>
         ) : (
@@ -257,7 +257,8 @@ function Player({
         src={src}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        className="size-full rounded-xl"
+        // it opens in white, and so is the panel
+        className="size-full rounded-xl outline-1 outline-(--ink)/15 -outline-offset-1"
       />
       <button
         type="button"
@@ -265,14 +266,14 @@ function Player({
         onClick={() =>
           playing ? video.current?.pause() : video.current?.play()
         }
-        className="absolute inset-0 grid cursor-pointer place-items-center rounded-xl"
+        className="absolute inset-0 cursor-pointer rounded-xl"
       >
         {!playing && (
-          <span className="grid size-16 place-items-center rounded-full bg-(--ink) text-(--ground)">
+          <span className="absolute start-2 bottom-2 grid size-11 place-items-center rounded-full bg-(--ink) text-(--ground)">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
-              className="size-8 fill-current"
+              className="size-6 fill-current"
             >
               <path d="M8 5.2v13.6a1 1 0 0 0 1.5.9l11-6.8a1 1 0 0 0 0-1.8l-11-6.8a1 1 0 0 0-1.5.9Z" />
             </svg>

@@ -212,7 +212,6 @@ export default {
         en: "Share {count} pictures",
         pt: "Compartilhar {count} imagens",
       },
-      card: { en: "Share just this card", pt: "Compartilhar só esse card" },
       done: { en: "Shared", pt: "Compartilhado" },
     },
     save: {
@@ -221,9 +220,9 @@ export default {
         en: "Save all {count} pictures",
         pt: "Salvar as {count} imagens",
       },
-      card: { en: "Save just this card", pt: "Salvar só esse card" },
       done: { en: "Saved", pt: "Salvo" },
     },
+    card: { en: "Just this card", pt: "Só esse card" },
     // "and where can I post it?"
     fits: {
       en: "The video works on Stories, Reels, TikTok, Status, X and LinkedIn.",
