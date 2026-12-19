@@ -12,6 +12,7 @@ export const WARNING = "#ff9b3d";
 export const STAR = "#ffd33d";
 export const DELETED = "#cf222e"; // the red of a deleted line
 export const LINK = "#0969da";
+export const FLAME = "#ffb62e";
 
 const channels = (hex: string) =>
   [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));

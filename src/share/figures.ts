@@ -2,7 +2,7 @@
 // the tower has already fallen there, or a chart says less than a face. Pure
 // geometry in the poster's pixels, with y up, so it goes negative.
 
-import { sink } from "@/story/colors";
+import { FLAME, sink } from "@/story/colors";
 import {
   around,
   type Box,
@@ -41,7 +41,6 @@ type Built = {
   parts: Box[];
 };
 
-const FLAME = "#ffb62e";
 const CREAM = "#ffffff";
 const DEEP = 280; // almost at the wall behind
 

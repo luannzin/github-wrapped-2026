@@ -84,6 +84,16 @@ export function breakName(name: string) {
   return `${name.slice(0, spot)}\n${name.slice(spot)}`;
 }
 
+export const languageOf = (locale: Locale) =>
+  locale === "pt" ? "pt-BR" : "en-US";
+
+/** "3.5" and "5,742", but never "88.3". */
+export function writer(language: string) {
+  const digits = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
+  return (value: number) =>
+    digits.format(value < 10 ? value : Math.round(value));
+}
+
 const nameOf = (repo: string) => repo.slice(repo.indexOf("/") + 1);
 
 /** The words there is a joke for, as the squares spell them. */
@@ -110,10 +120,8 @@ const lit = "bg-(--ink) text-(--ground)";
 export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
   const { story: words, share: mine } = translations[locale];
   const labels = words.card;
-  const language = locale === "pt" ? "pt-BR" : "en-US";
-  const digits = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
-  const write = (value: number) =>
-    digits.format(value >= 10 ? Math.round(value) : value);
+  const language = languageOf(locale);
+  const write = writer(language);
   /** "almost 8" for 7.7 and "more than 7" for 7.4, the way people say it. */
   const roughly = (value: number) => {
     const whole = Math.floor(value);
@@ -721,7 +729,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
   function finale(): Fact | null {
     if (!told.pet) return null; // a year with nothing in it
     const { cells, name: pet } = told.pet;
-    const total = digits.format(year.total);
+    const total = write(year.total);
     const [top] = year.languages;
     const all: (Row | undefined)[] = [
       [total, labels.total],

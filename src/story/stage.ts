@@ -3,7 +3,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { Pose } from "@/share/figures";
 import type { Print, Spot } from "@/share/picture";
-import { GRASS, INK, inkOn, PAPER, shadesOn, sink } from "./colors";
+import { FLAME, GRASS, INK, inkOn, PAPER, shadesOn, sink } from "./colors";
 import { createFaces, type Face, type Front } from "./faces";
 import type { Cell } from "./pets";
 import { BACK, createPhysics, FRONT } from "./physics";
@@ -39,7 +39,6 @@ const AREA = 269; // squares' worth of screen: how big one looks
 const HEAP = 175;
 const CHARGE_SECONDS = 3.4;
 const PATIENCE = 2; // seconds fully charged before it bursts on its own
-const FLAME = "#ffb62e";
 
 const ROTATIONS = symmetries();
 
@@ -333,13 +332,13 @@ export function createStage(
     for (const i of group) if (!loose[i]) velocity[i * 3 + 2] += force;
   }
 
-  /** Again and again until the next scene: what is being read never looks switched
-   *  off. */
+  /** Again until the next scene, so what is being read never looks switched off,
+   *  but less and less often: no beat to sway to while reading. */
   function every(seconds: number, run: () => void) {
     if (calm) return;
     later(seconds, () => {
       run();
-      every(seconds, run);
+      every(seconds * 1.5, run);
     });
   }
 
@@ -1049,7 +1048,7 @@ export function createStage(
       sound.boom();
       const shades = shadesOn(ground, inkOn(ground));
       won.forEach((i, place) => {
-        paint(i, shades[levels[i]]);
+        paint(i, shades[Math.max(2, levels[i])]); // words are written on it
         if (!calm) velocity[i * 3 + 1] += 14;
         const tick = place % 20 ? -1 : Math.floor((place / won.length) * 10);
         later(0.12 + (place / won.length) * 0.4, () =>
@@ -1578,13 +1577,13 @@ export function createStage(
       const across = streak.filter(
         (i) => slots[i]?.y === slots[first]?.y,
       ).length;
-      const every = Math.ceil(length / 28);
+      const heard = Math.ceil(length / 28); // one in so many
       const start = 0.8;
       const last = 2.8;
       streak.forEach((i, day) => {
         // the first ones one by one, then faster
         later(start + last * (day / length) ** 0.75, () => {
-          const tick = day % every ? -1 : Math.floor((day / length) * 14);
+          const tick = day % heard ? -1 : Math.floor((day / length) * 14);
           hold(i, 230, 0.7, tick);
           onDay(day + 1);
         });
@@ -2043,12 +2042,12 @@ export function createStage(
       const ground = -screen.height / 2;
       const grown = Math.max(1, width / screen.width);
       /** How high the corner of a loose square will be seen. */
-      const topOf = (i: number) =>
+      const crest = (i: number) =>
         ((position[i * 3 + 1] + size[i] * 0.7 - ground) * grown - height / 2) /
         nearer(position[i * 3 + 2] * grown);
       const tops: number[] = [];
       for (let i = 0; i < count; i++)
-        if (loose[i] && !places[i]) tops.push(topOf(i));
+        if (loose[i] && !places[i]) tops.push(crest(i));
       // The pile sinks until most of it is under the brim. The few still over it
       // aren't drawn: they were in the air, or on a shape that is elsewhere now
       const line = height / 2 - brim / unit;
@@ -2073,7 +2072,7 @@ export function createStage(
           );
           if (shade) paint(i, shade);
         } else {
-          if (!loose[i] || topOf(i) - sunk > line) size[i] = 0;
+          if (!loose[i] || crest(i) - sunk > line) size[i] = 0;
           position[p] *= grown;
           position[p + 1] =
             (position[p + 1] - ground) * grown - height / 2 - sunk;
@@ -2098,7 +2097,7 @@ export function createStage(
       frame(screen, pixels);
       slots = shape(); // a shape may remember how big it came out
       faces.show(true);
-      faces.step(9, 1, null);
+      faces.step(9, time, calm ? null : finger);
       write(0);
       look(0);
       renderer.render(scene, camera);

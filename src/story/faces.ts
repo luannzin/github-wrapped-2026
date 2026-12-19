@@ -62,7 +62,14 @@ export function createFaces(scene: THREE.Scene) {
       const ease = (speed: number) => 1 - Math.exp(-speed * dt);
       heads.forEach((head, i) => {
         const { face } = head;
-        const front = face?.on();
+        let front = face?.on();
+        // Eyes never jump from one head to another: they close there first. Unless
+        // all of it happens at once, for a picture or with less motion
+        const { last } = head;
+        if (front && head.grown > 0.05 && dt < 1) {
+          const away = Math.hypot(front.x - last.x, front.y - last.y);
+          if (away > last.s) front = null;
+        }
         if (front) head.last = front;
         head.grown += ((front ? 1 : 0) - head.grown) * ease(front ? 14 : 30);
         const { x, y, z, s, turn = straight } = head.last;

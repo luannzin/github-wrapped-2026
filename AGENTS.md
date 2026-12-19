@@ -40,6 +40,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/story/story.tsx`: the door, the fixed screens and what comes after what. `words.tsx` is the one big voice
 - `src/story/facts.tsx`: the chapters in between, one object each: its question, its scene, its answer and its `card`. A new story starts here
 - `src/story/stage.ts`: the squares and the scenes they play. `physics.ts` (Rapier) moves the loose ones, `shapes.ts` (pure) says where the held ones go, `sound.ts` makes every sound
+- `src/story/faces.ts`: the eyes, for whatever the squares build. A scene says who has them with `faces.wear`, and `begin()` closes them
 - `src/story/sheet.ts`: the card of the last screen, a 3D thing with springs of its own that the days sit on. The stage tells it when, and gives it the finger
 - `src/story/colors.ts`: the grounds and what the squares wear on each. `glyphs.ts`: the letters they spell. `pets.ts`: the animals they build
 - `src/story/t.ts`: every string of the story, `en` and `pt`. `src/share/t.ts`: what the person says when they post it, so all of it is "me"
@@ -55,7 +56,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - CSS owns the layout. The stage measures the `home` element (or the lanes) and fits the shape inside it, again on every resize. Change the page before calling the stage (`flushSync`), or it measures the old one
 - With `calm` (less motion) `later` runs at once and a scene ends with every square in place; a scene that lets squares go ends with `settle()`
 - Without WebGL the stage is absent and the story must still reach its end: every `stage.current` call has a path without it
-- Text on any ground reads at 4.5:1: take the ink from `inkOn`
+- Text on any ground reads at 4.5:1: take the ink from `inkOn`. Written on the squares it is large and bold, so 3:1 is enough there, measured on the render and not on the palette
+- `/{handle}#{chapter}` opens the story on that screen: the panel's code sends the phone there. A chapter's `id` is its address
 - Everything on screen is true. A joke carries a real number; a screen with nothing true to say is skipped. When only part of the commits was read, say how often (`onceIn`), not how many
 - Nothing private leaves the server: languages count public repositories only
 - The link's image reads the year from `/api/year/{handle}`, never from GitHub, so a pasted link costs no points

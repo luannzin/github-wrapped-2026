@@ -27,7 +27,14 @@ import type { Commits } from "@/lib/commits";
 import { dateOf, daysSoFar, HANDLE, type Year } from "@/lib/year";
 import { Share } from "@/share/share";
 import { GRASS, INK, inkOn, LAWN, NIGHT, PAPER } from "./colors";
-import { breakName, type Fact, factsOf, percent } from "./facts";
+import {
+  breakName,
+  type Fact,
+  factsOf,
+  languageOf,
+  percent,
+  writer,
+} from "./facts";
 import { createSound, type Sound } from "./sound";
 import type { Stage } from "./stage";
 import { LEAVE, type Voice, Words } from "./words";
@@ -97,11 +104,8 @@ export function Story({ locale }: { locale: Locale }) {
   const sound = useRef<Sound | null>(null);
   const closing = useRef(false); // too late for the commits to change the story
 
-  const language = locale === "pt" ? "pt-BR" : "en-US";
-  const digits = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
-  /** "3.5", but never "88.3". */
-  const roughly = (value: number) =>
-    digits.format(value < 10 ? value : Math.round(value));
+  const language = languageOf(locale);
+  const write = writer(language);
   const dates = new Intl.DateTimeFormat(language, {
     day: "numeric",
     month: "long",
@@ -308,7 +312,7 @@ export function Story({ locale }: { locale: Locale }) {
       onDay(last) {
         while (counted <= last) sum += year.days[counted++] ?? 0;
         if (!tally.current || !day.current) return;
-        tally.current.textContent = digits.format(sum);
+        tally.current.textContent = write(sum);
         tally.current.style.setProperty(
           "font-stretch",
           `${75 + (50 * last) / count}%`,
@@ -342,7 +346,7 @@ export function Story({ locale }: { locale: Locale }) {
     });
     // a beat late: the finger that lets go must not press the next button too
     const land = () => setTimeout(() => setLanded(true), 400);
-    if (stage.current) stage.current.burst(digits.format(year.total), land);
+    if (stage.current) stage.current.burst(write(year.total), land);
     else land();
   }
 
@@ -435,15 +439,15 @@ export function Story({ locale }: { locale: Locale }) {
     if (!pace) return words.number.none;
     const often =
       pace >= 1
-        ? words.number.daily({ pace: digits.format(Math.round(pace)) })
-        : words.number.slowly({ pace: roughly(1 / pace) });
+        ? words.number.daily({ pace: write(Math.round(pace)) })
+        : words.number.slowly({ pace: write(1 / pace) });
     return `${often} ${compared(year)}`.trim();
   }
   function compared({ total, lastYear }: Year) {
     if (!lastYear) return "";
     const times = total / lastYear;
-    const last = digits.format(lastYear);
-    if (times >= 2.5) return words.number.times({ times: roughly(times) });
+    const last = write(lastYear);
+    if (times >= 2.5) return words.number.times({ times: write(times) });
     if (times >= 1.05)
       return words.number.more({ percent: percent(times - 1) });
     return times > 0.95
@@ -559,7 +563,7 @@ export function Story({ locale }: { locale: Locale }) {
       };
     if (!landed) return null;
     if (scene !== "number") return fact;
-    const total = digits.format(year.total);
+    const total = write(year.total);
     const pace = year.total / year.days.length;
     return {
       card: {
@@ -568,8 +572,8 @@ export function Story({ locale }: { locale: Locale }) {
         text: !pace
           ? mine.number.none
           : pace >= 1
-            ? mine.number.daily({ pace: digits.format(Math.round(pace)) })
-            : mine.number.slowly({ pace: roughly(1 / pace) }),
+            ? mine.number.daily({ pace: write(Math.round(pace)) })
+            : mine.number.slowly({ pace: write(1 / pace) }),
         post: pace ? mine.number.post({ total }) : mine.number.postNone,
       },
     };
@@ -605,8 +609,7 @@ export function Story({ locale }: { locale: Locale }) {
   const below = scene === "number" || said?.small;
   // what the squares spell, for those who can't see them
   const figure =
-    landed &&
-    (scene === "number" ? year && digits.format(year.total) : fact?.figure);
+    landed && (scene === "number" ? year && write(year.total) : fact?.figure);
   const racing = scene === "guess" || scene === "race";
   const telling =
     scene === "number" || scene === "fact" || scene === "winner" || racing;
@@ -779,7 +782,7 @@ export function Story({ locale }: { locale: Locale }) {
                         className="font-black leading-none tracking-tight"
                         style={{
                           // the widest digits take about 0.7em each
-                          fontSize: `min(11rem, 22dvh, ${100 / (0.7 * Math.max(4, digits.format(year?.total ?? 0).length))}cqi)`,
+                          fontSize: `min(11rem, 22dvh, ${100 / (0.7 * Math.max(4, write(year?.total ?? 0).length))}cqi)`,
                         }}
                       />
                       <p ref={day} className="mt-2 font-medium text-xl" />

@@ -27,13 +27,13 @@ Each one answers a question the person already has in their head when they get t
 | --- | --- | --- | --- | --- |
 | 1 | The graph | "Is this really me?" | The year fills in week by week, as a tune. A tap knocks it all down from where the finger hit | Calendar |
 | 2 | The number | "How much did I do? Is that a lot? More than last year?" | Hold: the days fly up one by one into a ball while the count rises. Let go: it bursts and lands as the total | Calendar, and 2025's total |
-| 3 | The biggest day | "What on earth happened that day?" | The day's square grows beat by beat and shoves the others aside | Calendar |
-| 4 | The streak | "How long did I keep it up?" | The days stack into a tower that sways. A streak that ended falls, and the words wait for it to hit the floor; one that is still going stands | Calendar |
-| 5 | Your day of the week | "When am I at my best?" | Seven equal columns, then each sheds its quiet days until one is left taller | Calendar |
-| 6 | Languages | "What do I really write?" | "Guess your number 1." Four towers rise out of the pile; the last two slow down | Commits per public repository, languages by size |
-| 7 | The age of your code | "What does that say about me?" | The squares become the number, in each language's colour | Each language's birth year, weighed by its share |
+| 3 | The biggest day | "What on earth happened that day?" | The day's square grows beat by beat and shoves the others aside. Then a normal day, in its real proportion, comes to stare at it | Calendar |
+| 4 | The streak | "How long did I keep it up?" | The days stack into a tower that sways. A streak that ended falls, the words wait for it to hit the floor, and its last day is left there looking around; one that is still going stands | Calendar |
+| 5 | Your day of the week | "When am I at my best?" | Seven equal columns watch whose turn it is: each sheds its quiet days and falls asleep, until one is left taller | Calendar |
+| 6 | Languages | "What do I really write?" | "Guess your number 1." Four towers rise out of the pile; the last two slow down. The winner turns into a speech bubble | Commits per public repository, languages by size |
+| 7 | The age of your code | "What does that say about me?" | The squares become the number, in each language's colour, and each digit is a candle that gets lit | Each language's birth year, weighed by its share |
 | 8 | The repo race | "Where did my year go?" | Five repositories race month by month. Whoever leads wears the page's ink, and the last change of leader takes its time | Commits per repository and month |
-| 9 | The latest night | "Was I really up at that hour?" | The squares are a clock that runs through the night, and one is the moon | Local hour of each public commit |
+| 9 | The latest night | "Was I really up at that hour?" | The squares are a clock that runs through the night, and one is the moon, reading it | Local hour of each public commit |
 | 10 | The word of the year | "What do I keep saying?" | The squares stamp the word, letter by letter, then whole, again and again, until it fills the screen | Public commit messages |
 | 11 | Feat. of the year | "Who was with me?" | Two days grow big, open their eyes and dance; the second one shows its face last | `Co-authored-by` |
 | 12 | Your animal | "So what does all this make me?" | The squares build it from the feet up. It blinks, follows the finger and jumps when poked | The habit that stands out most: hours, weekends, one project or many, steady or in leaps |
@@ -54,7 +54,8 @@ A story with nothing true to say is skipped: no languages, no guess; no co-autho
 
 - **Type**: Mona Sans, GitHub's own open typeface. One big line at weight 900 and width 112%, one sentence at 500, nothing else.
 - **Colour**: one flat ground per scene, flooding in from where the finger was. GitHub's greens on the squares, the language's own colour on its win. Words are ink or paper, whichever reads at 4.5:1 or better.
-- **Motion**: a square is loose (physics) or held (a spring). Nothing else moves on its own. A tap answers on the press, with movement and sound together.
+- **Motion**: a square is loose (physics) or held (a spring). Nothing else moves on its own. A tap answers on the press, with movement and sound together. What stands while it is being read stirs now and then, each time after a longer wait, so there is no beat to sway to.
+- **Eyes**: whatever the squares build can have them. They look at what matters in the scene, else at the finger, and a day that has nothing left to do sleeps.
 - **Sound**: made in the browser, from struck wood, marimba and glass in a small room. Everything pitched is in one pentatonic scale, so any two notes agree and a year is a tune.
 - **Components**: the page's own pieces (the button that fills while held, rolling digits, letters that cascade) start from [beUI](https://beui.dev) and [Magic UI](https://magicui.design), both MIT, copied in and adapted.
 - **Words**: plain and spoken. Portuguese with "tu", English written as English and not translated.
@@ -158,7 +159,7 @@ Every picture carries the address, and the address is the whole instruction: swa
 **The button carries the picture.** A poster of the screen is drawn when the squares settle and peeks out of the button, so the tap shares something already there: Safari refuses a share that starts after a wait. Instagram and TikTok write over the top 250 pixels, the bottom 340 and the right 120, so no word goes there.
 
 - A phone gets its own share sheet with the picture and the text. On iOS the picture goes alone, because [Safari drops the files when a text comes with them](https://bugs.webkit.org/show_bug.cgi?id=251500).
-- Anywhere else, a panel: save, copy, copy the link, WhatsApp, X, LinkedIn, and a code that takes the story to the phone. LinkedIn's share address takes only a link, so the text is left on the clipboard.
+- Anywhere else, a panel: save, copy, copy the link, WhatsApp, X, LinkedIn, and a code that takes the phone straight to the same screen (`/{handle}#night`). LinkedIn's share address takes only a link, so the text is left on the clipboard.
 
 **The link's image costs GitHub nothing.** It asks our own address for the year, which the CDN already has, and stays in the CDN as long as the year does: a day, an hour for a handle that doesn't exist, a minute when GitHub is busy.
 

@@ -64,7 +64,7 @@ export function Words({
       {text && (
         <p
           key={text}
-          className="land mx-auto mt-3 max-w-md text-balance font-medium text-xl leading-[1.4] short:mt-2 short:max-w-none short:text-base short:leading-[1.4]"
+          className="land mx-auto mt-3 max-w-md text-balance break-words font-medium text-xl leading-[1.4] short:mt-2 short:max-w-none short:text-base short:leading-[1.4]"
           style={{ "--late": "260ms" } as CSSProperties}
         >
           {text}
