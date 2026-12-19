@@ -1,14 +1,17 @@
 import { YEAR } from "@/lib/year";
+import { INK } from "@/story/colors";
 import type { Cell } from "@/story/pets";
+import { type Box, graph } from "@/story/shapes";
 import type { Stage } from "@/story/stage";
+import { build, type Figure } from "./figures";
 
 /** A screen of the story, as somebody would post it. */
 export type Card = {
-  /** The big line. \n breaks it by hand. */
+  /** The big lines, broken by hand with \n. */
   title: string;
   /** The sentence that goes with it. */
   text?: string;
-  /** The scene's flat colour and what is written on it, as six-digit hex. */
+  /** A flat colour and what is written on it, as six-digit hex. */
   ground: string;
   ink: string;
   handle: string;
@@ -16,28 +19,40 @@ export type Card = {
   post: string;
   /** The words go below the squares: the squares are the number they explain. */
   under?: boolean;
-  /** Written on the squares: a big line and a small one, in the ground's colour
-   *  unless it brings another. */
-  face?: [big: string, small: string, color?: string];
-  /** Who each group of squares is, the best one lit: written under columns, or
-   *  over bars that lie down. */
-  lanes?: { names: string[]; best: number; down?: boolean };
-  /** A value and what it is, in two columns at the foot. */
-  rows?: [string, string][];
-  /** The animal of the year, beside the title. */
-  pet?: Cell[];
+  /** What the squares build here, when it isn't what they are on the screen. */
+  figure?: Figure;
+  /** Written on the squares: a big line and a small one. */
+  face?: [big: string, small: string];
+  /** Who each bar or column of the figure is. */
+  names?: string[];
+  /** The card that sums the year up. */
+  sheet?: {
+    /** A value and what it is, in two columns. */
+    rows: [string, string][];
+    pet: Cell[];
+    /** The colour behind the animal. */
+    window: string;
+    /** What the five shades of a day look like on it, and each day's. */
+    shades: string[];
+    levels: number[];
+  };
 };
 
-const WIDTH = 1080;
-const HEIGHT = 1920;
+type Summary = Card & Required<Pick<Card, "sheet">>;
+const isSummary = (card: Card): card is Summary => card.sheet !== undefined;
 
-// Instagram and TikTok write over the top 250 pixels, the bottom 340 and, down
-// the right side, the last 120. Squares can go there, words can't.
+/** A box of the poster, from its top left corner. */
+export type Spot = { x: number; y: number; w: number; h: number };
+
+export const WIDTH = 1080;
+export const HEIGHT = 1920;
+
+// Instagram and TikTok write over the top 250 pixels, the bottom 340 and the
+// last 120 on the right. Squares can go there, words can't.
 const LEFT = 84;
-const WIDE = WIDTH - LEFT * 2;
+const WIDE = WIDTH - LEFT - 120;
 const TOP = 256;
 const FOOT = 1576;
-const ROW = 88; // the address, from its top to FOOT
 
 type Face = { weight: number; leading: number; tracking: number };
 const LOUD: Face = { weight: 900, leading: 0.98, tracking: -0.03 };
@@ -105,158 +120,325 @@ function write(pen: Pen, block: Block, x: number, y: number) {
   });
 }
 
-/** The address with its handle selected, the way one is about to be typed over. */
-function address(pen: Pen, { handle, ink, ground }: Card, y: number) {
+/** Every line of the title as wide as the rest, so the short word is the loud
+ *  one, and all of them no taller than `high`. The lines stand apart by what is
+ *  really drawn: the tail of a big letter would cross the small line under it. */
+function lockup(pen: Pen, title: string, wide: number, high: number) {
+  const apart = 24;
+  for (let largest = 420; ; largest -= 10) {
+    let height = -apart;
+    const lines = title.split("\n").map((line) => {
+      const { size } = set(pen, line, LOUD, largest, 1, wide);
+      const drawn = pen.measureText(line);
+      const base = height + apart + drawn.actualBoundingBoxAscent;
+      height = base + drawn.actualBoundingBoxDescent;
+      return { line, size, base };
+    });
+    if (height > high && largest > 60) continue;
+    return {
+      height,
+      draw(y: number) {
+        for (const { line, size, base } of lines) {
+          use(pen, LOUD, size);
+          pen.fillText(line, LEFT, y + base);
+        }
+      },
+    };
+  }
+}
+
+/** The address with its handle selected, the way one is about to be typed over.
+ *  In two lines where one would be too small. */
+function address(pen: Pen, { handle, ink, ground }: Card, wide = WIDE) {
   const host = `${window.location.host}/`;
-  const whole = set(pen, host + handle, BOLD, 56, 1);
-  const size = Math.max(whole.size, 40);
-  const row = size * 1.5;
-  use(pen, BOLD, size);
-  const split = whole.size < size; // too long for one line
-  const start = pen.measureText(host).width;
-  const typed = set(pen, handle, BOLD, size, 1);
-  const x = LEFT + (split ? 0 : start + size * 0.12);
-  const top = y - row;
-  const middle = row / 2 + size * 0.35;
-  use(pen, BOLD, size);
-  pen.fillStyle = ink;
-  pen.fillText(host, LEFT, (split ? top - row : top) + middle);
-  use(pen, BOLD, typed.size);
-  const long = pen.measureText(handle).width;
-  pen.fillRect(x - size * 0.08, top, long + size * 0.16, row);
-  pen.fillRect(x + long + size * 0.08, top - size * 0.16, 6, row + size * 0.32);
-  pen.fillStyle = ground;
-  pen.fillText(handle, x, top + middle);
+  const whole = set(pen, host + handle, BOLD, 56, 1, wide - 12);
+  const split = whole.size < 40;
+  const first = split ? set(pen, host, BOLD, 52, 1, wide) : whole;
+  const typed = split ? set(pen, handle, BOLD, 64, 1, wide - 24) : whole;
+  const row = typed.size * 1.5;
+  const over = split ? first.size * 1.36 : 0;
+  return {
+    height: over + row,
+    draw(top: number) {
+      const drop = (size: number, tall: number) => tall / 2 + size * 0.35;
+      pen.fillStyle = ink;
+      use(pen, BOLD, first.size);
+      const start = split ? typed.size * 0.1 : pen.measureText(host).width;
+      pen.fillText(host, LEFT, top + drop(first.size, split ? over : row));
+      use(pen, BOLD, typed.size);
+      const long = pen.measureText(handle).width;
+      const x = LEFT + start + (split ? 0 : typed.size * 0.12);
+      const y = top + over;
+      const pad = typed.size * 0.08;
+      pen.fillRect(x - pad, y, long + pad * 2, row);
+      pen.fillRect(x + long + pad, y - pad * 2, 6, row + pad * 4);
+      pen.fillStyle = ground;
+      pen.fillText(handle, x, y + drop(typed.size, row));
+    },
+  };
 }
 
-/** The names the stage left room for, when it split the room between lanes. */
-function label(pen: Pen, card: Card, room: DOMRect, shape: DOMRect) {
-  if (!card.lanes) return;
-  const { names, best, down } = card.lanes;
-  const part = (down ? room.height : room.width) / names.length;
-  names.forEach((name, i) => {
-    const block = set(pen, name, BOLD, down ? 38 : 46, 1);
-    const long = widest(pen, block.lines);
-    const y = down
-      ? shape.y + i * part - block.height - 8
-      : shape.y + shape.height + 24;
-    const x = down ? LEFT : room.x + (i + 0.5) * part - long / 2;
-    if (i === best) {
-      const aside = Math.max(down ? 18 : 0, (block.height - long) / 2 + 4);
-      pen.beginPath();
-      pen.roundRect(x - aside, y, long + aside * 2, block.height, 99);
-      pen.fill();
-      pen.fillStyle = card.ground;
-    }
-    write(pen, block, x, y);
-    pen.fillStyle = card.ink;
-  });
-}
-
-const LINE = 116; // a line of the table: a value over what it is
-
-function table(pen: Pen, rows: [string, string][], y: number) {
-  const wide = (WIDE - 36) / 2;
-  rows.forEach(([value, label], i) => {
-    const x = LEFT + (i % 2) * (wide + 36);
-    const top = y + Math.floor(i / 2) * LINE;
-    const big = set(pen, value, LOUD, 64, 1, wide);
-    // a long name is set smaller, and still stands on the same line
-    write(pen, big, x, top + 63 - big.height);
-    write(pen, set(pen, label, PLAIN, 33, 1, wide), x, top + 61);
-  });
-}
-
-/** Stands on `foot`, against the right edge. */
-function portrait(pen: Pen, cells: Cell[], foot: number, tall: number) {
-  const cell = tall / (Math.max(...cells.map(({ y }) => y)) + 1);
-  for (const { x, y, color } of cells) {
-    pen.fillStyle = color;
+/** Two eyes on a face as wide as `w`, with its middle at a point, or asleep. */
+function eyes(pen: Pen, x: number, y: number, w: number, open = true) {
+  const s = w * 0.24;
+  for (const apart of [-0.22, 0.22]) {
     pen.beginPath();
-    pen.roundRect(
-      WIDTH - LEFT - (16 - x) * cell,
-      foot - (y + 1) * cell,
-      cell - 1.5,
-      cell - 1.5,
-      cell * 0.16,
-    );
+    if (open)
+      pen.roundRect(x + w * apart - s / 2, y - s / 2, s, s * 1.1, s * 0.16);
+    else pen.roundRect(x + w * apart - s / 2, y, s, s * 0.26, s);
     pen.fill();
   }
 }
 
-function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
+/** What goes written on the squares of a figure. */
+function caption(pen: Pen, { figure, names, ...card }: Card, parts: Box[]) {
+  if (figure?.kind === "bars")
+    names?.forEach((name, i) => {
+      const { x, y, w, h } = parts[i];
+      const block = set(pen, name, BOLD, 42, 1, WIDE - 40);
+      const top = -y - h / 2 - block.height - 14;
+      if (i === figure.best) {
+        pen.beginPath();
+        const long = widest(pen, block.lines);
+        pen.roundRect(LEFT - 20, top - 4, long + 40, block.height + 8, 99);
+        pen.fill();
+        pen.fillStyle = card.ground;
+        eyes(pen, x + w / 2 - h * 0.6, -y, h);
+      }
+      write(pen, block, LEFT, top);
+      pen.fillStyle = card.ink;
+    });
+
+  if (figure?.kind === "columns")
+    // the best day is awake and the others aren't
+    parts.forEach(({ x, y, w, h }, i) => {
+      const top = -y - h / 2;
+      pen.fillStyle = i === figure.best ? INK : card.ground;
+      eyes(pen, x, top + w * 0.5, w, i === figure.best);
+      const name = set(pen, names?.[i] ?? "", LOUD, 64, 1);
+      pen.fillStyle = card.ink;
+      pen.textAlign = "center";
+      write(pen, name, x, Math.min(top - 12, FOOT) - name.height);
+      pen.textAlign = "left";
+    });
+
+  if (!card.face) return;
+  const [face, other] = parts;
+  const [big, small] = card.face;
+  pen.fillStyle = figure?.kind === "bubble" ? card.ground : INK;
+  pen.textAlign = "center";
+  const number = set(pen, big, LOUD, 340, 1, face.w * 0.82);
+  const about = set(pen, small, BOLD, 56, 3, face.w * 0.76);
+  const tall = number.height + about.height;
+  const top = Math.min(-face.y - tall / 2, FOOT - tall);
+  write(pen, number, face.x, top);
+  write(pen, about, face.x, top + number.height);
+  // a normal day looks up at it
+  if (other)
+    eyes(pen, other.x - other.w * 0.1, -other.y - other.w * 0.15, other.w);
+  pen.textAlign = "left";
+}
+
+const blank = (): [HTMLCanvasElement, Pen] => {
   const page = document.createElement("canvas");
   page.width = WIDTH;
   page.height = HEIGHT;
-  const pen = page.getContext("2d") as Pen;
+  return [page, page.getContext("2d") as Pen];
+};
 
-  const what = set(pen, `GitHub ${YEAR}`, PLAIN, 44, 1);
-  const who = set(pen, `@${card.handle}`, BOLD, 44, 1, 600);
-  const hand = card.title.split("\n").length;
-  const wide = card.pet ? WIDE / 2 : WIDE; // the animal takes the other half
-  const loud = set(pen, card.title, LOUD, 196, Math.max(2, hand), wide);
-  const plain = card.text ? set(pen, card.text, PLAIN, 50, 3, 860) : null;
-  const words = loud.height + (plain ? plain.height + 28 : 0);
+// ---- the card that sums the year up
 
-  const rows = card.rows ?? [];
-  const start = TOP + what.height + 40;
-  // the table, the address and the air over them
-  const end = FOOT - ROW - 76 - Math.ceil(rows.length / 2) * LINE;
-  const room = card.under
-    ? new DOMRect(LEFT, start + 16, WIDE, end - words - start - 76)
-    : rows.length
-      ? new DOMRect(LEFT, start + words + 44, WIDE, end - words - start - 88)
-      : new DOMRect(LEFT, start + words + 64, WIDE, end - words - start - 64);
-  if (card.lanes && !card.lanes.down) room.height -= 70; // for the names
+const FRAME = 44; // around the window
+const WINDOW: Spot = { x: FRAME, y: FRAME, w: WIDTH - FRAME * 2, h: 740 };
+const STRIP: Spot = { x: FRAME, y: 1668, w: WIDTH - FRAME * 2, h: 160 };
+const TABLE = 1010;
+const LINE = 116; // a line of the table: a value over what it is
+/** Between the feet of the animal, and the size of one of its squares. */
+const STAND = { x: WIDTH / 2, y: WINDOW.y + WINDOW.h, cell: 42 };
 
-  // With nothing but a pile, or no squares at all, the address follows the
-  // words and the pile gets what is left
-  const shape = stage?.picture(pen, room, FOOT + 64);
-  const foot = shape ? FOOT : start + words + 76 + ROW;
-  if (!shape) {
-    pen.clearRect(0, 0, WIDTH, HEIGHT);
-    stage?.picture(pen, room, foot + 64);
-  }
-  pen.globalCompositeOperation = "destination-over";
+/** What the card is made of: a picture for each side, and the lines of its
+ *  table apart, because they are stamped one by one. */
+export function print(card: Summary) {
+  const [front, pen] = blank();
+  const { rows, window, shades } = card.sheet;
   pen.fillStyle = card.ground;
   pen.fillRect(0, 0, WIDTH, HEIGHT);
-  pen.globalCompositeOperation = "source-over";
-
+  pen.fillStyle = window;
+  pen.beginPath();
+  pen.roundRect(WINDOW.x, WINDOW.y, WINDOW.w, WINDOW.h, 28);
+  pen.fill();
   pen.fillStyle = card.ink;
-  write(pen, who, LEFT, TOP + (what.height - who.height) / 2);
-  pen.textAlign = "right";
-  write(pen, what, WIDTH - LEFT, TOP);
-  pen.textAlign = "left";
-  const y = card.under && shape ? end - words : start;
-  write(pen, loud, LEFT, y);
-  if (plain) write(pen, plain, LEFT, y + loud.height + 28);
-  table(pen, rows, end);
-  address(pen, card, foot);
-  if (card.pet) portrait(pen, card.pet, y + loud.height, loud.height);
-  pen.fillStyle = card.ink;
-  if (shape) label(pen, card, room, shape);
+  write(
+    pen,
+    set(pen, card.title, LOUD, 190, 1),
+    LEFT,
+    WINDOW.y + WINDOW.h + 26,
+  );
+  const link = address(pen, card);
+  link.draw(FOOT - link.height);
 
-  if (card.face && shape) {
-    const [big, small, color = card.ground] = card.face;
-    pen.fillStyle = color;
-    pen.textAlign = "center";
-    const number = set(pen, big, LOUD, 320, 1, shape.width * 0.8);
-    const about = set(pen, small, BOLD, 54, 3, shape.width * 0.75);
-    const middle = shape.y + (shape.height - number.height - about.height) / 2;
-    write(pen, number, WIDTH / 2, middle);
-    write(pen, about, WIDTH / 2, middle + number.height);
+  const [table, ink] = blank();
+  ink.fillStyle = card.ink;
+  const wide = (WIDE - 36) / 2;
+  const lines = rows.map(([value, label], i): Spot => {
+    const x = LEFT + (i % 2) * (wide + 36);
+    const y = TABLE + Math.floor(i / 2) * LINE;
+    const big = set(ink, value, LOUD, 64, 1, wide);
+    // a long name is set smaller, and still stands on the same line
+    write(ink, big, x, y + 63 - big.height);
+    write(ink, set(ink, label, PLAIN, 37, 1, wide), x, y + 58);
+    return { x: x - 10, y: y - 6, w: wide + 20, h: LINE - 4 };
+  });
+
+  return {
+    front,
+    back: reverse(card),
+    rows: table,
+    lines,
+    shades,
+    strip: STRIP,
+    stand: STAND,
+  };
+}
+export type Print = ReturnType<typeof print>;
+
+/** Its back, seen when it spins: the five shades of a day, from the edges in. */
+function reverse({ sheet: { shades }, ground }: Summary) {
+  const [page, pen] = blank();
+  pen.fillStyle = ground;
+  pen.fillRect(0, 0, WIDTH, HEIGHT);
+  const cell = WIDTH / 9;
+  for (let i = 0; i < 9 * 16; i++) {
+    const [x, y] = [i % 9, Math.floor(i / 9)];
+    const ring = Math.min(x, y, 8 - x, 15 - y);
+    pen.fillStyle = shades[ring];
+    pen.beginPath();
+    pen.roundRect(x * cell + 8, y * cell + 8, cell - 16, cell - 16, 18);
+    pen.fill();
   }
   return page;
 }
 
+function summary(card: Summary, stage: Stage | null): HTMLCanvasElement {
+  const [page, pen] = blank();
+  const { front, rows } = print(card);
+  if (stage) stage.picture(pen, WINDOW, HEIGHT);
+  else {
+    const { pet, shades, levels } = card.sheet;
+    const { x, y, cell } = STAND;
+    for (const at of pet) {
+      pen.fillStyle = at.color;
+      pen.fillRect(
+        x + (at.x - 8) * cell,
+        y - (at.y + 1) * cell,
+        cell - 2,
+        cell - 2,
+      );
+    }
+    const strip = { ...STRIP, x: WIDTH / 2, y: -STRIP.y - STRIP.h / 2 };
+    graph(levels.length, strip).forEach((day, i) => {
+      pen.fillStyle = shades[levels[i]];
+      pen.fillRect(day.x - day.s / 2, -day.y - day.s / 2, day.s, day.s);
+    });
+  }
+  pen.globalCompositeOperation = "destination-over";
+  pen.drawImage(rows, 0, 0);
+  pen.drawImage(front, 0, 0);
+  return page;
+}
+
+// ---- every other screen
+
+function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
+  if (isSummary(card)) return summary(card, stage);
+  const [words, pen] = blank();
+  pen.fillStyle = card.ink;
+
+  // a tower is as tall as the poster, and the words keep to its side
+  const { figure } = card;
+  const beside = figure?.kind === "tower";
+  const wide = beside ? 452 : WIDE;
+  const what = set(pen, `GitHub ${YEAR}`, PLAIN, 44, 1, wide);
+  if (beside) write(pen, what, LEFT, TOP);
+  else {
+    const who = set(pen, `@${card.handle}`, BOLD, 44, 1, 560);
+    write(pen, who, LEFT, TOP + (what.height - who.height) / 2);
+    pen.textAlign = "right";
+    write(pen, what, LEFT + WIDE, TOP);
+    pen.textAlign = "left";
+  }
+
+  const start = TOP + what.height + 44;
+  const loud = lockup(pen, card.title, wide, beside ? 760 : 400);
+  const plain = card.text
+    ? set(pen, card.text, PLAIN, 50, beside ? 6 : 3, wide)
+    : null;
+  const link = address(pen, card, wide);
+  const said = loud.height + (plain ? plain.height + 34 : 0);
+  const below = card.under && stage;
+  const top = below ? FOOT - link.height - 48 - said : start;
+  loud.draw(top);
+  if (plain) write(pen, plain, LEFT, top + loud.height + 34);
+  link.draw(top + said + 48);
+  const from = top + said + 48 + link.height;
+
+  const [page, squares] = blank();
+  if (below) {
+    const room = { x: LEFT, y: start + 16, w: WIDE, h: top - start - 90 };
+    stage.picture(squares, room, HEIGHT);
+  } else if (stage && figure) {
+    const box = boxOf(figure, from);
+    const { x, y, w, h } = box;
+    const built = build(
+      figure,
+      stage.count,
+      { x: x + w / 2, y: -y - h / 2, w, h },
+      card,
+    );
+    stage.picture(squares, box, y + h + 10, built.poses);
+    squares.fillStyle = card.ink;
+    caption(squares, card, built.parts);
+  } else if (stage) {
+    // it stands at the foot of the poster, as big as it goes
+    const room = { x: 30, y: from + 50, w: WIDTH - 60, h: HEIGHT - from - 110 };
+    stage.picture(squares, room, HEIGHT - 150);
+  }
+
+  // the words go over the shadows of the squares, and the ground under all
+  squares.drawImage(words, 0, 0);
+  squares.globalCompositeOperation = "destination-over";
+  squares.fillStyle = card.ground;
+  squares.fillRect(0, 0, WIDTH, HEIGHT);
+  return page;
+}
+
+/** The room of a figure under the words, which end at `from`. What has words on
+ *  it stops where Instagram starts to write. */
+function boxOf({ kind }: Figure, from: number): Spot {
+  switch (kind) {
+    case "tower":
+      return { x: 610, y: 120, w: 400, h: HEIGHT - 120 };
+    case "columns":
+      return { x: 37, y: from + 140, w: 970, h: HEIGHT - from - 140 };
+    case "cake":
+      return { x: 50, y: from + 50, w: WIDTH - 100, h: HEIGHT - from - 50 };
+    case "bars":
+      return { x: -20, y: from + 80, w: WIDTH, h: FOOT + 40 - from };
+    case "bubble":
+      return { x: 50, y: from + 56, w: WIDTH - 100, h: FOOT + 40 - from };
+    case "giant":
+      return { x: LEFT, y: from + 56, w: WIDTH - 114, h: HEIGHT - from - 96 };
+  }
+}
+
 /**
- * A 9:16 poster of the screen: its colour, its words and its squares, lit and
- * piled as they are right now. Without a stage (no WebGL) it is made of words.
+ * A 9:16 poster of the screen: its colour, its words and its squares, in the
+ * light of the stage. Without a stage (no WebGL) it is made of words.
  */
 export async function picture(card: Card, stage: Stage | null): Promise<File> {
   // a canvas doesn't wait for a font: it writes with whatever is there
   const { fontFamily } = getComputedStyle(document.body);
-  const said = `${card.title}${card.text ?? ""}${card.face ?? ""}${card.rows ?? ""}${card.lanes?.names ?? ""}@${card.handle}`;
+  const said = `${card.title}${card.text ?? ""}${card.face ?? ""}${card.sheet?.rows ?? ""}${card.names ?? ""}@${card.handle}`;
   await Promise.all(
     [900, 700, 500].map((weight) =>
       document.fonts.load(`${weight} 40px ${fontFamily}`, said),

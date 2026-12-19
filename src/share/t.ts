@@ -26,10 +26,13 @@ export default {
     },
   },
   weekday: {
-    title: { en: "My day\nis {day}", pt: "Meu dia é\n{day}" },
+    title: {
+      en: "On {day}s\nI’m unstoppable",
+      pt: "{day}\nninguém me segura",
+    },
     text: {
-      en: "{count} contributions, more than on any other.",
-      pt: "{count} contribuições, mais que em qualquer outro.",
+      en: "{count} contributions, more than on any other day.",
+      pt: "{count} contribuições, mais que em qualquer outro dia.",
     },
     post: {
       en: "{day} is when I get things done: {count} contributions in 2026. Which day is yours?",
@@ -40,16 +43,16 @@ export default {
     title: { en: "My biggest\nday", pt: "Meu maior\ndia" },
     face: { en: "contributions", pt: "contribuições" },
     text: {
-      en: "It was {date}. A normal day of mine has {normal}.",
-      pt: "Foi em {date}. Um dia normal meu tem {normal}.",
+      en: "{date} was worth {times} normal days.",
+      pt: "{date} valeu por {times} dias normais.",
     },
     post: {
-      en: "On {date} I made {count} contributions in a single day. A normal one has {normal}.",
-      pt: "Em {date} eu fiz {count} contribuições num dia só. Um dia normal meu tem {normal}.",
+      en: "I made {count} contributions on {date}. That one day was worth {times} normal ones.",
+      pt: "Fiz {count} contribuições em {date}. Esse dia valeu por {times} normais.",
     },
   },
   streak: {
-    title: { en: "{days} days\nin a row", pt: "{days} dias\nseguidos" },
+    title: { en: "{days}\ndays\nin a row", pt: "{days}\ndias\nseguidos" },
     text: {
       en: "From {first} to {last}, without missing one.",
       pt: "De {first} a {last}, sem falhar nenhum.",
@@ -68,6 +71,7 @@ export default {
     },
   },
   language: {
+    title: { en: "I speak\n{language}", pt: "Eu falo\n{language}" },
     text: { en: "My number 1 of 2026.", pt: "Minha número 1 de 2026." },
     face: { en: "of my public commits", pt: "dos meus commits públicos" },
     post: {
@@ -76,10 +80,21 @@ export default {
     },
   },
   age: {
-    title: { en: "years old,\nmy code", pt: "anos tem\no meu código" },
-    text: {
-      en: "That’s the average age of the languages I write.",
-      pt: "É a idade média das linguagens que eu escrevo.",
+    title: {
+      en: "My code is\n{age} years old",
+      pt: "Meu código\ntem {age} anos",
+    },
+    minor: {
+      en: "Too young to vote. It’s the average age of my languages.",
+      pt: "Ainda não pode dirigir. É a idade média das minhas linguagens.",
+    },
+    adult: {
+      en: "Old enough to vote. It’s the average age of my languages.",
+      pt: "Já pode dirigir. É a idade média das minhas linguagens.",
+    },
+    old: {
+      en: "Older than the web. It’s the average age of my languages.",
+      pt: "Mais velho que a web. É a idade média das minhas linguagens.",
     },
     post: {
       en: "I worked out the average age of the languages I write: {age} years. How old is your code?",
@@ -88,8 +103,8 @@ export default {
   },
   projects: {
     text: {
-      en: "{commits} of my commits went here.",
-      pt: "{commits} commits meus foram pra cá.",
+      en: "Took my 2026: {commits} commits.",
+      pt: "Levou meu 2026: {commits} commits.",
     },
     post: {
       en: "{repo} took my 2026: {commits} commits. Where did your year go?",
@@ -169,7 +184,7 @@ export default {
     },
   },
   card: {
-    title: { en: "My\n2026", pt: "Meu\n2026" },
+    title: { en: "My 2026", pt: "Meu 2026" },
     post: {
       en: "My 2026 on GitHub: {total} contributions, and it turns out I’m {pet}. Show me yours:",
       pt: "Meu 2026 no GitHub: {total} contribuições, e descobri que eu sou {pet}. Me mostra o teu:",

@@ -476,8 +476,13 @@ export function Story({ locale }: { locale: Locale }) {
     if (scene === "winner")
       return {
         card: {
-          title: winner.name,
+          title: mine.language.title({ language: winner.name }),
           text: mine.language.text,
+          figure: {
+            kind: "bubble",
+            shares: runners.map((runner) => runner.share),
+            best: runners.indexOf(winner),
+          },
           face: [percent(winner.share), mine.language.face],
           post: mine.language.post({
             language: winner.name,
@@ -823,7 +828,12 @@ export function Story({ locale }: { locale: Locale }) {
                 {post && (
                   <Share
                     key={`share${told}`}
-                    card={{ ...post.card, ground, ink, handle }}
+                    card={{
+                      ground,
+                      ink,
+                      handle: year?.login ?? handle,
+                      ...post.card,
+                    }}
                     after={post.after}
                     stage={stage}
                     locale={locale}

@@ -297,9 +297,10 @@ export default {
     },
   },
   card: {
+    making: { en: "Putting it\nall together", pt: "Juntando\ntudo" },
     title: { en: "And that was\nyour 2026", pt: "E esse foi\no teu 2026" },
     // what each number on the card is
-    total: { en: "contributions", pt: "contribuições" },
+    total: { en: "contributions on GitHub", pt: "contribuições no GitHub" },
     pet: { en: "animal of the year", pt: "bicho do ano" },
     language: { en: "top language", pt: "linguagem nº 1" },
     project: { en: "project of the year", pt: "projeto do ano" },

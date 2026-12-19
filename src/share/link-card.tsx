@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { type Locale, translations } from "@/i18n/generated";
 import { daysSoFar, YEAR, type Year } from "@/lib/year";
+import { INK } from "@/story/colors";
 import { graph, number, type Slot } from "@/story/shapes";
 
 // The image of a pasted link, 1200 by 630. Often seen at the size of a thumb,
@@ -57,6 +58,36 @@ function Squares({ slots, levels }: { slots: Slot[]; levels: number[] }) {
   );
 }
 
+/** The square that is the person in the story (the feat. scene), on top of the
+ *  graph, with the scarf their animal wears: the colour of their language. The
+ *  animal itself takes the commits, and those cost GitHub points. */
+function Me({ size, scarf }: { size: number; scarf?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size * 1.05}
+      viewBox="0 0 100 105"
+      style={{
+        position: "absolute",
+        left: SIZE.width - EDGE - size,
+        top: GRAPH.top - size * 1.05 - 10,
+      }}
+    >
+      <rect y="5" width="100" height="100" rx="13" fill={SHADE} />
+      <rect width="100" height="100" rx="13" fill={PAPER} />
+      <rect x="20" y="32" width="14" height="15" rx="2.5" fill={INK} />
+      <rect x="54" y="32" width="14" height="15" rx="2.5" fill={INK} />
+      {scarf && (
+        <g fill={scarf}>
+          <rect y="64" width="100" height="14" />
+          <rect x="66" y="64" width="17" height="30" rx="2" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 /** Somebody's year, or an invitation when there is no year to show. */
 export async function linkCard(
   year: Year | null,
@@ -68,6 +99,10 @@ export async function linkCard(
     ? year.total.toLocaleString(locale === "pt" ? "pt-BR" : "en-US")
     : null;
   const days = daysSoFar();
+  // a digit of this face takes about 0.7em
+  const long = 0.7 * (total ?? String(YEAR)).length;
+  const tall = Math.min(236, WIDE / long);
+  const beside = Math.min(250, WIDE - long * tall - 30);
   const [black, bold] = await fonts;
   return new ImageResponse(
     <div
@@ -105,6 +140,9 @@ export async function linkCard(
           levels={Array.from({ length: days }, (_, day) => 2 + (day % 3))}
         />
       )}
+      {year && beside > 120 && (
+        <Me size={beside} scarf={year.languages[0]?.color} />
+      )}
       <div style={{ display: "flex", justifyContent: "space-between" }}>
         <span>{year ? `@${year.login}` : words.yours}</span>
         {year && <span>{`GitHub ${YEAR}`}</span>}
@@ -122,8 +160,7 @@ export async function linkCard(
           <span
             style={{
               fontFamily: "black",
-              // a digit of this face takes about 0.7em
-              fontSize: Math.min(236, WIDE / (0.7 * (total ?? "2026").length)),
+              fontSize: tall,
               lineHeight: 1.07, // room for the comma to hang
               letterSpacing: "-0.04em",
               marginLeft: -6,

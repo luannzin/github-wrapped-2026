@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { confetti } from "@/beui/confetti";
 import { type Locale, translations } from "@/i18n/generated";
 import type { Commits } from "@/lib/commits";
 import { petOf } from "@/lib/pet";
@@ -10,7 +11,7 @@ import {
   weekdayOf,
   type Year,
 } from "@/lib/year";
-import type { Card } from "@/share/picture";
+import { type Card, print } from "@/share/picture";
 import {
   DELETED,
   INK,
@@ -21,6 +22,7 @@ import {
   PAPER,
   SPONSOR,
   STAR,
+  shadesOn,
   WARNING,
 } from "./colors";
 import { type Cell, cellsOf } from "./pets";
@@ -47,8 +49,10 @@ export type Fact = {
   answer: Voice;
   /** What only the squares say, for those who can't see them. */
   figure?: string;
-  /** The same thing said by the person, on the picture they post. */
-  card: Omit<Card, "ground" | "ink" | "handle">;
+  /** The same thing said by the person, on the picture they post. It has the
+   *  scene's colours unless it brings its own. */
+  card: Omit<Card, "ground" | "ink" | "handle"> &
+    Partial<Pick<Card, "ground" | "ink">>;
   /** Seconds the squares still move after the answer, before that picture. */
   after?: number;
   /** Its line on the card that sums the year up. */
@@ -121,7 +125,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
   function biggest(): Fact | null {
     const found = biggestDayOf(year.days);
     if (!found) return null;
-    const { day, count, normal, times } = found;
+    const { day, count, times } = found;
     const told = words.biggest;
     const length = write(count).length;
     const why = told.answer({
@@ -145,7 +149,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const values = {
       date: tied(dayOf(day)),
       count: write(count),
-      normal: write(normal),
+      times: write(times),
     };
     return {
       id: "biggest",
@@ -156,7 +160,8 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       card: {
         title: mine.biggest.title,
         text: mine.biggest.text(values),
-        face: [write(count), mine.biggest.face, INK], // on a white square
+        figure: { kind: "giant", day, times },
+        face: [write(count), mine.biggest.face],
         post: mine.biggest.post(values),
       },
       answer: {
@@ -213,6 +218,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       card: {
         title: mine.streak.title(values),
         text: alive ? mine.streak.textAlive(values) : mine.streak.text(values),
+        figure: { kind: "tower", first, length, stands: alive },
         post: alive ? mine.streak.postAlive(values) : mine.streak.post(values),
       },
       page: () => (
@@ -272,12 +278,10 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       row: [capital(title), labels.weekday],
       card: {
-        title: mine.weekday.title({ day: title }),
+        title: mine.weekday.title({ day: capital(title) }),
         text: mine.weekday.text(values),
-        lanes: {
-          names: totals.map((_, at) => weekdayName(at, "narrow")),
-          best,
-        },
+        figure: { kind: "columns", totals, best },
+        names: totals.map((_, at) => weekdayName(at, "narrow")),
         post: mine.weekday.post({ ...values, day: title }),
       },
       page: (landed) => (
@@ -330,9 +334,16 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       row: [String(age), labels.age],
       card: {
-        under: true,
-        title: mine.age.title,
-        text: mine.age.text,
+        ground: LAWN, // the only white one would be lost among the others
+        ink: INK,
+        title: mine.age.title({ age: String(age) }),
+        text: mine.age[age < 18 ? "minor" : age > 37 ? "old" : "adult"],
+        figure: {
+          kind: "cake",
+          age: String(age),
+          shares: year.languages.map((language) => language.share),
+          colors: year.languages.map((language) => language.color),
+        },
         post: mine.age.post({ age: String(age) }),
       },
       play: (stage, { done }) =>
@@ -385,11 +396,12 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       card: {
         title: breakName(values.repo),
         text: mine.projects.text(values),
-        lanes: {
-          names: racers.map(({ repo }) => nameOf(repo)),
+        figure: {
+          kind: "bars",
+          totals: racers.map(({ commits }) => commits),
           best: racers.indexOf(winner),
-          down: true,
         },
+        names: racers.map(({ repo }) => nameOf(repo)),
         post: mine.projects.post(values),
       },
       page: (landed) => (
@@ -632,6 +644,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
   /** Everything on one card, the eight best lines of it at most. */
   function finale(): Fact | null {
     if (!told.pet) return null; // a year with nothing in it
+    const { cells, name: pet } = told.pet;
     const total = digits.format(year.total);
     const [top] = year.languages;
     const all: (Row | undefined)[] = [
@@ -649,28 +662,40 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     ];
     const known = all.filter((row) => row !== undefined);
     const rows = known.slice(0, Math.min(8, known.length & ~1)); // in pairs
+    const card = {
+      title: mine.card.title,
+      ground: NIGHT,
+      ink: PAPER,
+      sheet: {
+        rows,
+        pet: cells,
+        window: SPONSOR,
+        shades: shadesOn(NIGHT),
+        levels: year.levels,
+      },
+      post: mine.card.post({ total, pet }),
+    };
     return {
       id: "card",
       ground: LAWN,
-      ask: { title: labels.title },
+      ask: { title: labels.making },
       answer: { title: labels.title },
-      card: {
-        title: mine.card.title,
-        rows,
-        pet: told.pet.cells,
-        post: mine.card.post({ total, pet: told.pet.name }),
-      },
+      card,
       page: (landed) => (
-        <div className="m-auto flex size-full max-w-4xl flex-col gap-5">
-          <div data-lane aria-hidden className="min-h-0 w-full flex-1" />
+        <div
+          data-landed={landed}
+          className="finale group relative flex size-full"
+        >
+          <div data-lane aria-hidden className="absolute inset-0" />
+          {/* the squares have it all printed on the card: this is for who can't
+              see them, or has none */}
           <dl
-            className={`relative z-20 grid grid-cols-2 gap-x-5 gap-y-2.5 text-start sm:grid-cols-4 sm:gap-y-6 short:grid-cols-2 short:gap-y-1.5 ${landed ? "" : "invisible"}`}
+            className={`m-auto grid w-full max-w-lg grid-cols-2 gap-x-5 gap-y-2.5 text-start group-data-played:sr-only sm:gap-y-6 short:gap-y-1.5 ${landed ? "" : "invisible"}`}
           >
             {rows.map(([value, label], i) => (
               <div
                 key={label}
-                // a low screen keeps four of them: the graph needs its room
-                className={`@container flex flex-col-reverse [@container(height<23rem)]:nth-[n+5]:hidden ${landed ? "land" : ""}`}
+                className={`@container flex flex-col-reverse ${landed ? "land" : ""}`}
                 style={{ "--late": `${i * 80}ms` } as CSSProperties}
               >
                 <dt className="truncate font-medium text-sm">{label}</dt>
@@ -687,7 +712,20 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
           </dl>
         </div>
       ),
-      play: (stage, { lanes, done }) => stage.finale(lanes[0], LAWN, done),
+      play: (stage, { lanes, done }) => {
+        const [lane] = lanes;
+        lane.parentElement?.toggleAttribute("data-played", true);
+        stage.finale(
+          lane,
+          print({ ...card, handle: year.login }),
+          cells,
+          () => {
+            const { left, top, width } = lane.getBoundingClientRect();
+            confetti(left + width / 2, top + 80, [INK, PAPER, SPONSOR, STAR]);
+            done();
+          },
+        );
+      },
     };
   }
 

@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import type { Pose } from "@/share/figures";
+import type { Print, Spot } from "@/share/picture";
 import { GRASS, INK, inkOn, PAPER, shadesOn, sink } from "./colors";
 import type { Cell } from "./pets";
 import { BACK, createPhysics, FRONT } from "./physics";
@@ -18,6 +20,7 @@ import {
   towers,
   word,
 } from "./shapes";
+import { createSheet, type Sheet } from "./sheet";
 import type { Sound } from "./sound";
 
 // The one actor of the story: a little square per day of the year. A square is
@@ -147,7 +150,9 @@ export function createStage(
   let heft = 1; // a year of busy days is made of smaller squares
   let teams: number[][] = [];
   let waiting = false; // the empty graph ripples until the days arrive
-  let finger: { x: number; y: number } | null = null;
+  let finger: { x: number; y: number; down: boolean } | null = null;
+  let sheet: Sheet | null = null; // the card of the last screen
+  let creature: Cell[] = []; // the animal the squares are being, if they are one
   let charge: {
     progress: number;
     joined: number;
@@ -349,6 +354,11 @@ export function createStage(
     waiting = false;
     charge = null;
     script = null;
+    creature = [];
+    if (calm) {
+      sheet?.destroy();
+      sheet = null;
+    } else sheet?.leave();
     shape = () => [];
     slots = [];
     sound.charge(null);
@@ -381,7 +391,7 @@ export function createStage(
       velocity[p] += (x * k - velocity[p] * c) * dt;
       velocity[p + 1] += (y * k - velocity[p + 1] * c) * dt;
       velocity[p + 2] += (z * k - velocity[p + 2] * c) * dt;
-      if (finger && !charge) {
+      if (finger && !charge && !sheet) {
         const fx = position[p] - finger.x;
         const fy = position[p + 1] - finger.y;
         const far = Math.hypot(fx, fy) || 0.01;
@@ -554,8 +564,12 @@ export function createStage(
       for (const task of due) task.run();
     }
     swirl(dt);
+    if (sheet?.step(dt, finger)) {
+      sheet.destroy();
+      sheet = null;
+    }
     script?.(dt);
-    physics.touch(finger && !charge ? finger : null);
+    physics.touch(finger && !charge && !sheet ? finger : null);
     physics.step(dt, loose, (i, force) => {
       const strength = Math.min(1, force / 3200);
       sound.knock(size[i], strength, side(i));
@@ -673,11 +687,15 @@ export function createStage(
   };
   const follow = (event: PointerEvent) => {
     if (event.pointerType === "mouse" || event.buttons)
-      finger = at(event.clientX, event.clientY);
+      finger = {
+        ...at(event.clientX, event.clientY),
+        down: event.buttons > 0,
+      };
   };
   const lift = (event: PointerEvent) => {
     if (event.pointerType !== "mouse" || event.type === "pointerleave")
       finger = null;
+    else if (finger) finger.down = false;
   };
   const listening = new AbortController();
   const { signal } = listening;
@@ -690,6 +708,8 @@ export function createStage(
   // ---- the scenes
 
   return {
+    count,
+
     /** The door: squares rain in behind the question. */
     rain() {
       begin();
@@ -1394,6 +1414,7 @@ export function createStage(
     creature(cells: Cell[], onDone: () => void) {
       begin();
       const body = cells.slice(0, count);
+      creature = body;
       const tall = body[body.length - 1].y + 1;
       const frame = () => {
         const { x, y, w, h } = boxOf(home);
@@ -1491,39 +1512,120 @@ export function createStage(
       if (calm) settle();
     },
 
-    /** The whole year goes back to the graph it came from, inside `element`. */
-    finale(element: Element, ground: string, onDone: () => void) {
+    /** The whole year on one card, inside `element`: it slams in, the days fly
+     *  back into the graph on it, its lines are stamped and the animal of the
+     *  last scene lands on it. Then it is the visitor's, to lean and to spin. */
+    finale(element: Element, print: Print, cells: Cell[], onDone: () => void) {
+      const [leaving] = creature;
       begin();
-      dress(ground);
-      // a poster brings a box of its own
-      build(() => flat(home instanceof Element ? element : home));
-      for (let i = 0; i < count; i++)
-        later((i / count) * 1.1 + Math.random() * 0.15, () =>
-          hold(i, 120, 0.66, i % 16 ? -1 : Math.floor((i / count) * 14)),
-        );
-      later(1.8, () => {
-        trauma = 0.5;
-        sound.boom(0.6);
-        sound.chord([0, 2, 4, 5, 7, 9]);
-        if (!calm)
+      sheet?.destroy();
+      const card = createSheet(scene, squares, print, cells, calm, {
+        slam() {
+          sound.boom(0.9);
+          trauma = 0.8;
+          navigator.vibrate?.(30);
           for (let i = 0; i < count; i++)
-            later((position[i * 3] / width + 0.5) * 0.5, () => {
-              velocity[i * 3 + 2] += 12;
-            });
+            if (loose[i]) physics.kick(i, 0, 4 + Math.random() * 10, 0);
+        },
+        stamp(line) {
+          sound.boom(0.3, 1.9 - line * 0.05);
+          sound.note(line + 2, 0.24, line % 2 ? 0.4 : -0.4);
+          trauma = Math.max(trauma, 0.3);
+          navigator.vibrate?.(8);
+        },
+        land(hard) {
+          sound.boom(hard, 1.9 - hard);
+          trauma = Math.max(trauma, hard * 0.8);
+        },
+        jump() {
+          sound.note(7, 0.26);
+          later(0.09, () => sound.note(9, 0.26));
+        },
+        tilt: (step) => sound.note(step, 0.1),
+      });
+      sheet = card;
+      // made ready while the pile falls, or it would hang in the air
+      renderer.compile(card.group, camera, scene);
+      card.maps.forEach((map, i) => {
+        later(0.1 + i * 0.1, () => map && renderer.initTexture(map));
+      });
+      if (leaving) {
+        // it was made of days, and those have somewhere to be: what jumps off
+        // the screen is the animal alone
+        const cell = size[0] / 0.98;
+        card.leap({
+          x: position[0] - (leaving.x - 7.5) * cell,
+          y: position[1] - (leaving.y + 0.5) * cell,
+          cell,
+        });
+      }
+      const days = Array.from({ length: count }, (_, i) => i);
+      build(() => {
+        card.rest(boxOf(element), distance);
+        return days.map((i) => card.seat(i));
+      });
+      for (const i of days) {
+        sizeTo[i] = 0.42;
+        if (calm) continue;
+        tumble(i, 16);
+        release(i, (Math.random() - 0.5) * 14, Math.random() * 9);
+      }
+      const called = new Float32Array(count).fill(Number.POSITIVE_INFINITY);
+      const facing = new Float32Array(count * 4); // how each sits on the card
+      for (const i of days)
+        later(1.15 + (i / count) * 1.3 + Math.random() * 0.1, () => {
+          paint(i, print.shades[levels[i]]);
+          hold(i, 130, 0.8, i % 16 ? -1 : Math.floor((i / count) * 14));
+          facing.set(goalTurn.subarray(i * 4, i * 4 + 4), i * 4);
+          called[i] = time;
+        });
+      if (!calm)
+        script = () => {
+          for (const i of days) {
+            const age = time - called[i];
+            if (age < 0) continue;
+            // it comes from the front, over the edge of the card
+            const slot = card.seat(i, Math.max(0, 1 - age / 0.4) ** 2 * 420);
+            slots[i] = slot;
+            turn
+              .fromArray(facing, i * 4)
+              .premultiply(card.group.quaternion)
+              .toArray(goalTurn, i * 4);
+            aim(i);
+            // once there, wherever the card goes they go
+            if (age > 0.6) place(i, slot);
+          }
+        };
+      if (!calm) later(0.5, card.enter);
+      const first = 2.95;
+      const beat = 0.17;
+      print.lines.forEach((_, line) => {
+        if (!calm) later(first + line * beat, () => card.stamp(line));
+      });
+      const last = first + print.lines.length * beat + 0.25;
+      if (!calm) later(last, card.drop);
+      if (!calm) later(last + 0.85, card.wake);
+      later(last + 1.1, () => {
+        sound.chord([0, 2, 4, 5, 7, 9]);
         onDone();
       });
     },
 
     /** Draws the squares on a poster, with this camera and this light: the shape
-     *  built again to fill `box`, and the loose ones at the foot, piled no
-     *  higher than `brim`. All in the poster's pixels. Says where the shape
-     *  went, or null when every square is loose. */
-    picture(poster: CanvasRenderingContext2D, box: DOMRect, brim: number) {
+     *  built again to fill `box`, or the `figure` that says where each one goes,
+     *  and the loose ones at the foot, piled no higher than `brim`. All in the
+     *  poster's pixels, the figure's with y up. */
+    picture(
+      poster: CanvasRenderingContext2D,
+      box: Spot,
+      brim: number,
+      figure?: (Pose | undefined)[],
+    ) {
       const { width: w, height: h } = poster.canvas;
       const { clientWidth, clientHeight } = canvas;
       const view = canvas.getBoundingClientRect();
       const screen = { unit, width, height, distance, home };
-      const poses = [position, rotation, size, color];
+      const poses = [position, rotation, size, color, colorTo];
       const kept = poses.map((values) => values.slice());
       const frame = (shown: typeof screen, ratio: number) => {
         ({ unit, width, height, distance, home } = shown);
@@ -1551,19 +1653,73 @@ export function createStage(
               new DOMRect(
                 view.left + box.x + (clientWidth - w) / 2,
                 view.top + box.y + (clientHeight - h) / 2,
-                box.width,
-                box.height,
+                box.w,
+                box.h,
               ),
           } as Element,
         },
         1,
       );
 
+      const nearer = (z: number) => 1 - z / distance;
+      /** A pose was measured on the picture: whatever its depth, behind the
+       *  front of the tray, its face is seen there and as big as that. */
+      const behind = ({ x, y, z, s }: Pose): Slot => {
+        const front = (FRONT + z / scale) / (1 + z / scale / distance);
+        const near = nearer(front) / scale;
+        return {
+          x: (x - w / 2) * near,
+          y: (y + h / 2) * near,
+          z: front - (s / 2) * near,
+          s: s * near,
+        };
+      };
       // Some shapes stand on the page's lanes and not on `home`, so what comes
       // out is fitted to the box as it will be seen
-      const places = shape();
-      const nearer = (z: number) => 1 - z / distance;
-      const edges = [Infinity, Infinity, -Infinity, -Infinity];
+      const fitted = (places: typeof slots) => {
+        const held = places.filter((slot, i) => slot && !loose[i]) as Slot[];
+        const edge = (side: "x" | "y", way: number) =>
+          way *
+          Math.max(
+            ...held.map(
+              (slot) => (way * slot[side] + slot.s / 2) / nearer(slot.z),
+            ),
+          );
+        const [left, right] = [edge("x", -1), edge("x", 1)];
+        const [bottom, top] = [edge("y", -1), edge("y", 1)];
+        const fit = Math.min(
+          box.w / unit / (right - left),
+          box.h / unit / (top - bottom),
+        );
+        const { x, y } = boxOf(home);
+        return places.map((slot, i): Slot | undefined => {
+          if (!slot || loose[i]) return undefined;
+          // It grows towards the back, with its front where it was: what stands
+          // on a face still does. The wall stops it, unless it is too big to
+          // fit between the two.
+          const s = slot.s * fit;
+          const z = Math.max(
+            Math.min(BACK, FRONT - s) + s / 2,
+            FRONT + (slot.z - FRONT) * fit,
+          );
+          const near = nearer(z);
+          const grow = (fit * near) / nearer(slot.z);
+          return {
+            x: slot.x * grow + (x - ((left + right) / 2) * fit) * near,
+            y: slot.y * grow + (y - ((bottom + top) / 2) * fit) * near,
+            z,
+            s,
+          };
+        });
+      };
+      const card = figure ? null : sheet;
+      const unlie = card?.lie(width, distance);
+      const places = figure
+        ? figure.map((pose) => pose && behind(pose))
+        : card
+          ? slots.map((_, i) => card.seat(i))
+          : fitted(shape());
+
       const ground = -screen.height / 2;
       const grown = Math.max(1, width / screen.width);
       /** How high the corner of a loose square will be seen. */
@@ -1571,24 +1727,8 @@ export function createStage(
         ((position[i * 3 + 1] + size[i] * 0.7 - ground) * grown - height / 2) /
         nearer(position[i * 3 + 2] * grown);
       const tops: number[] = [];
-      for (let i = 0; i < count; i++) {
-        const slot = places[i];
-        if (loose[i]) tops.push(topOf(i));
-        else if (slot) {
-          const half = slot.s / 2;
-          const near = nearer(slot.z);
-          edges[0] = Math.min(edges[0], (slot.x - half) / near);
-          edges[1] = Math.min(edges[1], (slot.y - half) / near);
-          edges[2] = Math.max(edges[2], (slot.x + half) / near);
-          edges[3] = Math.max(edges[3], (slot.y + half) / near);
-        }
-      }
-      const [left, bottom, right, top] = edges;
-      const fit = Math.min(
-        box.width / unit / (right - left),
-        box.height / unit / (top - bottom),
-      );
-      const { x, y } = boxOf(home);
+      for (let i = 0; i < count; i++)
+        if (loose[i] && !places[i]) tops.push(topOf(i));
       // The pile sinks until most of it is under the brim. The few still over it
       // aren't drawn: they were in the air, or on a shape that is elsewhere now
       const line = height / 2 - brim / unit;
@@ -1600,25 +1740,14 @@ export function createStage(
       for (let i = 0; i < count; i++) {
         const p = i * 3;
         const slot = places[i];
-        if (!loose[i] && slot) {
-          // It grows towards the back, with its front where it was: what stands
-          // on a face still does. The wall stops it, unless it is too big to
-          // fit between the two.
-          const s = slot.s * fit;
-          const z = Math.max(
-            Math.min(BACK, FRONT - s) + s / 2,
-            FRONT + (slot.z - FRONT) * fit,
-          );
-          const near = nearer(z);
-          const grow = (fit * near) / nearer(slot.z);
-          position[p] = slot.x * grow + (x - ((left + right) / 2) * fit) * near;
-          position[p + 1] =
-            slot.y * grow + (y - ((bottom + top) / 2) * fit) * near;
-          position[p + 2] = z;
-          size[i] = s;
-          rotation.set(goalTurn.subarray(i * 4, i * 4 + 4), i * 4);
+        if (slot) {
+          position.set([slot.x, slot.y, slot.z], p);
+          size[i] = slot.s;
+          const { turn: lean = 0, shade } = figure?.[i] ?? {};
+          rotation.set([0, 0, Math.sin(lean / 2), Math.cos(lean / 2)], i * 4);
+          if (shade) paint(i, shade);
         } else {
-          if (topOf(i) - sunk > line) size[i] = 0;
+          if (!loose[i] || topOf(i) - sunk > line) size[i] = 0;
           position[p] *= grown;
           position[p + 1] =
             (position[p + 1] - ground) * grown - height / 2 - sunk;
@@ -1631,29 +1760,22 @@ export function createStage(
       write(9); // long enough for every colour to arrive
       renderer.render(scene, camera);
       poster.drawImage(canvas, 0, 0);
-      const wide = (right - left) * fit * unit;
-      const tall = (top - bottom) * fit * unit;
 
       // and the screen is as it was, before anybody sees it
       poses.forEach((values, i) => {
         values.set(kept[i]);
       });
+      unlie?.();
       frame(screen, pixels);
       slots = shape(); // a shape may remember how big it came out
       write(0);
       look(0);
       renderer.render(scene, camera);
-      if (left > right) return null;
-      return new DOMRect(
-        box.x + (box.width - wide) / 2,
-        box.y + (box.height - tall) / 2,
-        wide,
-        tall,
-      );
     },
 
     destroy() {
       renderer.setAnimationLoop(null);
+      sheet?.destroy();
       observer.disconnect();
       listening.abort();
       sound.charge(null);
