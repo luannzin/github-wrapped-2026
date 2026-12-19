@@ -258,32 +258,54 @@ function lockup(
 }
 
 /** The address with its handle selected, the way one is about to be typed over.
- *  In two lines where one would be too small. */
-function address(pen: Pen, { handle, ink, ground }: Card, wide = WIDE) {
+ *  In two lines where one would be too small, or where the handle is to be `big`:
+ *  then it is from edge to edge, in as many lines as that takes. */
+function address(
+  pen: Pen,
+  { handle, ink, ground }: Card,
+  wide = WIDE,
+  big = false,
+) {
   const host = `${window.location.host}/`;
   const whole = set(pen, host + handle, BOLD, 46, 1, wide - 14);
-  const split = whole.size < 38;
+  const split = big || whole.size < 38;
   const first = split ? set(pen, host, BOLD, 46, 1, wide) : whole;
-  const typed = split ? set(pen, handle, BOLD, 46, 1, wide - 24) : whole;
-  const row = typed.size * 1.42;
+  const typed = big
+    ? fit(pen, handle, 260, wide - 60, 420)
+    : split
+      ? set(pen, handle, BOLD, 46, 1, wide - 24)
+      : whole;
+  const lines = split ? typed.lines : [handle];
+  const { size, face } = typed;
+  const row = size * (big ? 1.2 : 1.42);
   const over = split ? first.size * 1.4 : 0;
   return {
-    height: over + row,
+    height: over + lines.length * row,
     draw(top: number) {
       const drop = (size: number, tall: number) => tall / 2 + size * 0.35;
       pen.fillStyle = ink;
       use(pen, BOLD, first.size);
-      const start = split ? typed.size * 0.1 : pen.measureText(host).width;
+      const start = split ? size * 0.1 : pen.measureText(host).width;
       pen.fillText(host, LEFT, top + drop(first.size, split ? over : row));
-      use(pen, BOLD, typed.size);
-      const long = pen.measureText(handle).width;
-      const x = LEFT + start + (split ? 0 : typed.size * 0.14);
-      const y = top + over;
-      const pad = typed.size * 0.1;
-      pen.fillRect(x - pad, y, long + pad * 2, row);
-      pen.fillRect(x + long + pad, y - pad, 5, row + pad * 2);
-      pen.fillStyle = ground;
-      pen.fillText(handle, x, y + drop(typed.size, row));
+      use(pen, face, size);
+      const x = LEFT + start + (split ? 0 : size * 0.14);
+      const pad = size * 0.1;
+      lines.forEach((line, i) => {
+        const y = top + over + i * row;
+        const long = pen.measureText(line).width;
+        pen.fillStyle = ink;
+        pen.fillRect(x - pad, y, long + pad * 2, row);
+        if (i === lines.length - 1)
+          // one pixel over the other, or the light comes through between them
+          pen.fillRect(
+            x + long + pad - 1,
+            y - pad,
+            big ? 13 : 6,
+            row + pad * 2,
+          );
+        pen.fillStyle = ground;
+        pen.fillText(line, x, y + drop(size, row));
+      });
       pen.fillStyle = ink;
     },
   };
@@ -295,7 +317,7 @@ function head(pen: Pen, card: Card) {
   const what = set(pen, `GitHub ${YEAR}`, PLAIN, 44, 1);
   write(pen, what, LEFT, TOP);
   place(pen, card, TOP);
-  const link = address(pen, card);
+  const link = address(pen, card, WIDE, card.id === "start");
   link.draw(TOP + what.height + 6);
   return TOP + what.height + 6 + link.height;
 }
@@ -330,6 +352,9 @@ export function eyes(
 function caption(pen: Pen, { figure, names, ...card }: Card, parts: Part[]) {
   pen.fillStyle = INK;
   switch (figure?.kind) {
+    case "me":
+      eyes(pen, parts[0], { glance: [0, -0.5] });
+      break;
     case "digits":
       for (const moon of parts) eyes(pen, moon, { glance: [-0.6, -1] });
       break;
@@ -337,17 +362,20 @@ function caption(pen: Pen, { figure, names, ...card }: Card, parts: Part[]) {
       for (const last of parts) eyes(pen, last);
       break;
     case "columns":
-      // the best day is awake and the others aren't
-      parts.forEach((part, i) => {
+      // the best day is awake and looks where it flies, and the others sleep
+      for (const [i, part] of parts.entries()) {
         const { x, w, h } = part;
+        pen.fillStyle = i === figure.best ? INK : card.ground;
+        if (i === figure.best) {
+          eyes(pen, part, { glance: [Math.sign(x - WIDTH / 2) * 0.7, -0.7] });
+          continue;
+        }
         const top = -part.y - h / 2;
-        const open = i === figure.best;
-        pen.fillStyle = open ? INK : card.ground;
-        eyes(pen, { x, y: -top - w * 0.5, w, h: w }, { open });
-        const name = set(pen, names?.[i] ?? "", LOUD, 64, 1);
+        eyes(pen, { x, y: -top - w * 0.5, w, h: w }, { open: false });
+        const name = set(pen, names?.[i] ?? "", LOUD, 60, 1);
         pen.fillStyle = card.ink;
         write(pen, name, x, top - 12 - name.height, "center");
-      });
+      }
       break;
     case "blocks":
       pen.fillStyle = card.ground;
@@ -370,9 +398,13 @@ function caption(pen: Pen, { figure, names, ...card }: Card, parts: Part[]) {
   if (!card.face) return;
   const [face, other] = parts;
   const [big, small] = card.face;
-  if (figure?.kind === "bubble") pen.fillStyle = card.ground;
-  const number = set(pen, big, LOUD, 420, 1, face.w * 0.82);
+  const spoken = figure?.kind === "bubble";
+  // who says it looks up at it
+  if (other) eyes(pen, other, spoken ? { glance: [0.7, -0.9] } : {});
+  if (spoken) pen.fillStyle = card.ground;
   const about = set(pen, small, BOLD, 60, 3, face.w * 0.76);
+  const high = Math.min(420, (face.h * 0.84 - about.height) / LOUD.leading);
+  const number = set(pen, big, LOUD, high, 1, face.w * 0.82);
   const tall = number.height + about.height;
   // in the middle of what Instagram leaves in sight
   const over = -face.y - face.h / 2;
@@ -380,7 +412,6 @@ function caption(pen: Pen, { figure, names, ...card }: Card, parts: Part[]) {
   const top = over + (under - over - tall) / 2;
   write(pen, number, face.x, top, "center");
   write(pen, about, face.x, top + number.height, "center");
-  if (other) eyes(pen, other);
 }
 
 export const blank = (): [HTMLCanvasElement, Pen] => {
@@ -439,6 +470,30 @@ const FOOTER = { ...STRIP, x: WIDTH / 2, y: -STRIP.y - STRIP.h / 2 };
  *  width of the window. */
 const STAND = { x: 704, y: WINDOW.y + WINDOW.h, cell: 33 };
 
+/** The light something gives off: this much of a colour, and less the further
+ *  from its middle. */
+function glow(pen: Pen, { x, y, w, h }: Spot, color: string) {
+  const light = pen.createRadialGradient(0, 0, 0, 0, 0, 1);
+  for (const [at, much] of [
+    [0, 0.62],
+    [0.25, 0.4],
+    [0.6, 0.1],
+    [1, 0],
+  ])
+    light.addColorStop(
+      at,
+      `${color}${Math.round(much * 255)
+        .toString(16)
+        .padStart(2, "0")}`,
+    );
+  pen.save();
+  pen.translate(x + w / 2, y + h / 2);
+  pen.scale(w / 2, h / 2);
+  pen.fillStyle = light;
+  pen.fillRect(-1, -1, 2, 2);
+  pen.restore();
+}
+
 /** The sky behind the animal: rays from where it is, so that the eye goes there. */
 function sky(pen: Pen, color: string) {
   const { x, y, w, h } = WINDOW;
@@ -468,9 +523,12 @@ function sky(pen: Pen, color: string) {
 /** The card in the order it is put together. */
 function pages(card: Summary) {
   const [ground, under] = blank();
-  const { badges, window } = card.sheet;
+  const { badges, window, shades } = card.sheet;
   under.fillStyle = card.ground;
   under.fillRect(0, 0, WIDTH, HEIGHT);
+  // the year lights it from the foot, and the window from over the title
+  glow(under, { x: -360, y: 1340, w: WIDTH + 720, h: 900 }, shades[3]);
+  glow(under, { x: 0, y: 110, w: 1400, h: 780 }, window);
   sky(under, window);
   const [words, pen] = blank();
   pen.fillStyle = card.ink;
@@ -584,14 +642,12 @@ export function layers(card: Card, stage: Stage | null): Layers {
   const { figure } =
     stage || card.figure?.kind === "hand" ? card : { figure: undefined };
   const start = head(pen, card) + 44;
-  const raise = (made: Figure, from: number) => {
+  const raise = (made: Figure, from: number, said?: number) => {
     const box = boxOf(made, from);
     const { x, y, w, h } = box;
     const middle = { x: x + w / 2, y: -y - h / 2, w, h };
-    return { box, ...build(made, stage?.count ?? 0, middle, card) };
+    return { box, ...build(made, stage?.count ?? 0, middle, card, said) };
   };
-  // the words go under a number, because it is what they explain
-  const number = figure?.kind === "digits" ? raise(figure, start) : null;
   // they keep to the side of a tower, and of who stands on a big day, and are
   // quieter where the squares are to be read
   const beside = figure?.kind === "tower";
@@ -607,31 +663,27 @@ export function layers(card: Card, stage: Stage | null): Layers {
   const plain = card.text
     ? set(pen, card.text, PLAIN, 50, beside ? 6 : 3, aside)
     : null;
+  const tall = loud.height + (plain ? plain.height + 30 : 0);
+  // the words go under a number, because it is what they explain
+  const number =
+    figure?.kind === "digits" ? raise(figure, start, 64 + tall + 40) : null;
   const top = number?.foot ? 64 - number.foot : start;
   loud.draw(top);
   if (plain) write(pen, plain, LEFT, top + loud.height + 30);
-  const from = top + loud.height + (plain ? plain.height + 30 : 0);
 
-  if (!figure)
-    // whatever is on the screen, on the pile and as big as it goes
-    return {
-      ground,
-      squares: {
-        box: { x: 36, y: from + 40, w: WIDTH - 72, h: HEIGHT - from - 90 },
-        brim: HEIGHT - 150,
-      },
-      over: [words],
-    };
-
-  const { box, poses, parts, brim } =
-    number ?? raise(figure, beside ? start : from);
-  if (figure.kind === "hand")
-    fan(ground.getContext("2d") as Pen, figure, box, !stage);
+  const built =
+    number ?? (figure && raise(figure, beside ? start : top + tall));
+  if (figure?.kind === "hand" && built)
+    fan(ground.getContext("2d") as Pen, figure, built.box, !stage);
   const [faces, marker] = blank();
-  caption(marker, card, parts);
+  caption(marker, card, built?.parts ?? []);
   return {
     ground,
-    squares: { box, brim: brim ? -brim : HEIGHT * 2, poses },
+    squares: {
+      box: built?.box ?? WINDOW,
+      brim: HEIGHT * 2,
+      poses: built?.poses,
+    },
     over: [words, faces],
   };
 }
@@ -647,22 +699,26 @@ export function spelled({ title, face, figure }: Card) {
 function boxOf(figure: Figure, from: number): Spot {
   const left = HEIGHT - from;
   switch (figure.kind) {
+    case "me":
+      return { x: 54, y: from + 60, w: WIDTH - 108, h: left - 60 };
+    case "animal":
+      return { x: 50, y: from + 40, w: WIDTH - 100, h: left - 190 };
     case "giant":
       return { x: 60, y: from, w: WIDTH - 120, h: left + 90 };
     case "tower":
       return { x: 612, y: from + 90, w: 456, h: left - 60 };
     case "columns":
-      return { x: 37, y: from + 130, w: 970, h: left - 130 };
+      return { x: 37, y: from + 40, w: 1006, h: left - 40 };
     case "cake":
       return { x: 50, y: from + 50, w: WIDTH - 100, h: left - 50 };
     case "bubble":
-      return { x: 50, y: from + 56, w: WIDTH - 100, h: FOOT + 60 - from };
+      return { x: 50, y: from + 56, w: WIDTH - 100, h: left - 56 };
     case "flag":
       return { x: -40, y: from + 120, w: WIDTH + 80, h: left + 60 };
     case "blocks":
       return { x: LEFT, y: from + 50, w: WIDE, h: left - 50 };
     case "duo":
-      return { x: 0, y: from + 60, w: WIDTH, h: left - 10 };
+      return { x: 0, y: from + 50, w: WIDTH, h: left - 50 };
     case "hand": {
       const w = 760;
       return { x: (WIDTH - w) / 2, y: from + 56, w, h: (w * CARD.h) / CARD.w };

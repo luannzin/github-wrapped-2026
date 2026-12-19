@@ -2,7 +2,8 @@
 // they have one still to say it all. Pure geometry in the poster's pixels, with y
 // up, so it goes negative.
 
-import { FLAME, INK, LAWN, PAPER, SPONSOR, sink } from "@/story/colors";
+import { FLAME, INK, LAWN, PAPER, SPONSOR, STAR, sink } from "@/story/colors";
+import type { Cell } from "@/story/pets";
 import {
   around,
   type Box,
@@ -17,15 +18,18 @@ import {
 import { CARD, STAND, type Sticker } from "./sticker";
 
 export type Figure =
+  /** Somebody made of the whole year, each day in its shade. */
+  | { kind: "me"; shades: string[] }
   /** A number as tall as it goes, with the moon over it if it is a time. */
   | { kind: "digits"; text: string; moon?: number }
   /** The biggest day beside a normal one, as much bigger as it was busier. */
   | { kind: "giant"; day: number; times: number }
   /** The days of a streak, about to fall if it ended. */
   | { kind: "tower"; first: number; length: number; stands: boolean }
-  /** A column per weekday, Sunday first. */
+  /** A column per weekday, Sunday first, but for the best: that one took off. */
   | { kind: "columns"; totals: number[]; best: number }
-  /** A speech bubble made of the number 1 language's share of the year. */
+  /** A speech bubble made of the number 1 language's share of the year, and who
+   *  says it, standing in the other languages. */
   | { kind: "bubble"; shares: number[]; best: number }
   /** The age in candles on a cake, as much of each language as there is. */
   | { kind: "cake"; age: string; shares: number[]; colors: string[] }
@@ -33,8 +37,11 @@ export type Figure =
   | { kind: "flag" }
   /** A word in toy blocks, a letter on each, again and again. */
   | { kind: "blocks"; word: string }
-  /** Two days cheek to cheek, the second this big next to the first. */
+  /** Two days singing into the same microphone, the second this big next to the
+   *  first. */
   | { kind: "duo"; size: number; color: string }
+  /** An animal, up to its feet in the days that aren't in it. */
+  | { kind: "animal"; cells: Cell[] }
   /** The trading cards in a hand, with the one at `first` in front: they are
    *  printed, and its animal stands on it. */
   | { kind: "hand"; stickers: Sticker[]; first: number };
@@ -47,12 +54,10 @@ export type Pose = Slot & { turn?: number; shade?: string };
 export type Part = Box & { turn?: number; letter?: string };
 
 type Built = {
-  /** By day. The ones left out stay in the pile. */
+  /** By day. The ones left out aren't in the picture. */
   poses: (Pose | undefined)[];
   /** In the order of the figure. */
   parts: Part[];
-  /** How high the pile at its foot goes, if there is one. */
-  brim?: number;
   /** Where it ends, when the words go under it. */
   foot?: number;
 };
@@ -67,11 +72,99 @@ const order = (count: number) => Array.from({ length: count }, (_, i) => i);
 
 const partOf = ({ x, y, s, turn }: Pose): Part => ({ x, y, w: s, h: s, turn });
 
+/** Always the same luck for the same one, from 0 to 1. */
+const luck = (i: number, throwing: number) =>
+  Math.abs(Math.sin(i * 12.9898 + throwing * 78.233) * 43758.5453) % 1;
+
+/** Puts the days that have no place yet in a heap at the foot of the poster, from
+ *  side to side and never over `top`: what doesn't fit is out of the picture. Two
+ *  deep, laid like bricks so that none goes into another, and as tall for a few
+ *  big ones as for a lot of small ones. */
+function heap(
+  poses: Built["poses"],
+  count: number,
+  top: number,
+  shade?: (i: number) => string,
+) {
+  const rest = order(count).filter((day) => !poses[day]);
+  const many = rest.length;
+  const room = Math.max(0, 1920 + top);
+  const pitch = Math.max(64, Math.min(110, Math.sqrt((2160 * room) / many)));
+  const s = pitch * 0.9;
+  const across = Math.ceil(1080 / pitch) + 1;
+  const rows = Math.ceil(many / across / 2);
+  // the corner of the highest there can be, and the top of it seen from above
+  const crest = (rows * 0.92 + 1.1) * pitch;
+  const foot = -1920 - Math.max(0, crest - room);
+  rest.forEach((day, i) => {
+    const [a, b, c] = [1, 2, 3].map((throwing) => luck(i, throwing));
+    const behind = i % 2;
+    const at = Math.floor(i / 2);
+    const row = Math.floor(at / across);
+    const last = row === rows - 1;
+    // the last row has holes here and there, and is where they lie as they fell
+    const col = last ? (at * (across % 7 ? 7 : 5)) % across : at % across;
+    poses[day] = {
+      x: (col + ((row + behind) % 2) / 2 + (a - 0.5) * 0.24) * pitch,
+      y: foot + (0.4 + (row + behind / 2) * 0.92 + b * 0.2) * pitch,
+      // and no two neighbours at the same depth
+      z: -behind * s * 1.1 + ((at * 2 + row) % 3) * s * 0.3,
+      s,
+      turn: (c - 0.5) * (last ? 1.4 : 0.7),
+      shade: shade?.(i),
+    };
+  });
+}
+
+/** A drawing in squares of this size, around a point. A dot is nobody. */
+function drawn(
+  rows: string[],
+  shades: Record<string, string>,
+  { x, y, z, s, turn = 0 }: Pose,
+): Pose[] {
+  const [wide, high] = [rows[0].length, rows.length];
+  return rows.flatMap((row, down) =>
+    [...row].flatMap((ink, at) => {
+      if (ink === ".") return [];
+      const [dx, dy] = [at - (wide - 1) / 2, (high - 1) / 2 - down];
+      return {
+        x: x + (dx * Math.cos(turn) - dy * Math.sin(turn)) * s,
+        y: y + (dx * Math.sin(turn) + dy * Math.cos(turn)) * s,
+        z,
+        s: s * 0.97,
+        turn,
+        shade: shades[ink],
+      };
+    }),
+  );
+}
+
+/** As wide as the box and off the foot of the poster, with the days in lines, as
+ *  small as they can be and still fill it. */
+function me(shades: string[], count: number, box: Box): Built {
+  let cols = 1;
+  while (Math.floor(count / (cols + 1)) / (cols + 1) >= box.h / box.w) cols++;
+  const cell = box.w / cols;
+  const top = box.y + box.h / 2;
+  const whole = count - (count % cols);
+  return {
+    poses: order(whole).map((day) => ({
+      x: box.x + ((day % cols) - (cols - 1) / 2) * cell,
+      y: top - (Math.floor(day / cols) + 0.5) * cell,
+      z: -WALL * 0.3,
+      s: cell * 0.97,
+      shade: shades[day],
+    })),
+    parts: [{ x: box.x, y: top - box.w * 0.36, w: box.w, h: box.w }],
+  };
+}
+
 function digits(
   text: string,
   moon: number | undefined,
   count: number,
   box: Box,
+  said: number,
 ): Built {
   const poses: Built["poses"] = Array(count);
   const days = order(count).filter((day) => day !== moon);
@@ -90,60 +183,22 @@ function digits(
       shade: night ? LAWN : undefined,
     };
   });
-  // the days that aren't in it are the stars, or a heap at the foot of the
-  // poster, and no word goes where they are
-  days.slice(slots.length).forEach((day, i, { length }) => {
-    const [a, b, c] = [1, 2, 3].map(
-      (k) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1,
-    );
-    poses[day] = night ? star(i, a, b, c) : fallen(i, length, a, b, c);
-  });
   const foot = box.y + box.h / 2 - h;
-  if (!night) return { poses, parts: [], foot };
+  // the days that aren't in it are the stars, or a heap under the words
+  if (!night) {
+    heap(poses, count, foot - said);
+    return { poses, parts: [], foot };
+  }
+  days.slice(slots.length).forEach((day, i) => {
+    const [a, b, c] = [1, 2, 3].map((throwing) => luck(i, throwing));
+    const s = 6 + c ** 3 * 20;
+    const y = i % 3 ? -1400 - b * 520 : -b * 240;
+    poses[day] = { x: a * 1080, y, z: against(s), s, turn: c, shade: MOON };
+  });
   // under the words, looking up at the time
   const up = { x: 760, y: -1580, z: -60, s: 360, turn: 0.13, shade: MOON };
   poses[moon] = up;
   return { poses, parts: [partOf(up)], foot };
-}
-
-function star(i: number, a: number, b: number, c: number): Pose {
-  const s = 6 + c ** 3 * 20;
-  return {
-    x: a * 1080,
-    y: i % 3 ? -1400 - b * 520 : -b * 240,
-    z: against(s),
-    s,
-    turn: c,
-    shade: MOON,
-  };
-}
-
-/** One of a heap of so many: two deep, laid like bricks so that none goes into
- *  another, and as tall for a few big ones as for a lot of small ones. */
-function fallen(
-  i: number,
-  many: number,
-  a: number,
-  b: number,
-  c: number,
-): Pose {
-  const pitch = Math.min(110, Math.sqrt(1_080_000 / many));
-  const s = pitch * 0.9;
-  const across = Math.ceil(1080 / pitch) + 1;
-  const behind = i % 2;
-  const at = Math.floor(i / 2);
-  const row = Math.floor(at / across);
-  const top = (row + 1) * across * 2 >= many;
-  // the last row has holes here and there, and is where they lie as they fell
-  const col = top ? (at * (across % 7 ? 7 : 5)) % across : at % across;
-  return {
-    x: (col + ((row + behind) % 2) / 2 + (a - 0.5) * 0.24) * pitch,
-    y: -1920 + (0.4 + (row + behind / 2) * 0.92 + b * 0.2) * pitch,
-    // and no two neighbours at the same depth
-    z: -behind * s * 1.1 + ((at * 2 + row) % 3) * s * 0.3,
-    s,
-    turn: (c - 0.5) * (top ? 1.4 : 0.7),
-  };
 }
 
 function giant(day: number, times: number, count: number, box: Box): Built {
@@ -175,7 +230,8 @@ function giant(day: number, times: number, count: number, box: Box): Built {
   const poses: Built["poses"] = Array(count);
   poses[day] = pair[0];
   poses[day ? day - 1 : 1] = pair[1];
-  return { poses, parts: pair.map(partOf), brim: on ? undefined : floor + 10 };
+  if (!on) heap(poses, count, floor + 40);
+  return { poses, parts: pair.map(partOf) };
 }
 
 function tower(
@@ -250,6 +306,8 @@ function tower(
   return { poses, parts: [partOf(last)] };
 }
 
+/** The week is a town that sleeps, and its best day flies over it: one of them is
+ *  the hero, and all the others its cape. */
 function columns(
   totals: number[],
   best: number,
@@ -261,37 +319,84 @@ function columns(
     order(count).filter((day) => rowOf(day) === weekday),
   );
   const most = Math.min(...groups.map((group) => group.length));
-  const parts = totals.map((total) =>
-    Math.max(1, Math.round((most * total) / totals[best])),
+  const others = totals.map((total, weekday) => (weekday === best ? 0 : total));
+  const second = others.indexOf(Math.max(...others));
+  const parts = others.map((total) =>
+    Math.max(1, Math.round((most * total) / (others[second] || 1))),
   );
+  const town = Math.min(400, box.h * 0.4);
+  const floor = box.y - box.h / 2;
   const lane = box.w / totals.length;
   const boxes = totals.map((_, weekday) => ({
-    ...box,
     x: box.x + (weekday - 3) * lane,
+    y: floor + town / 2,
     w: lane * 0.97,
+    h: town,
   }));
   const raised = towers(parts, boxes, 1);
-  const first = raised[best][0].y;
-  const floor = raised[best].findIndex(({ y }) => y !== first); // how wide it is
-  const built = raised.map((slots, weekday) => {
-    if (floor < 0) return slots;
-    // a floor that isn't full would be a broken forehead, and one that came close
-    // is still a floor short: only one is the best
-    const whole = (many: number) => many - (many % floor);
-    const high = weekday === best ? slots.length : raised[best].length - floor;
-    return slots.slice(0, Math.max(floor, whole(Math.min(slots.length, high))));
-  });
+  const first = raised[second][0].y;
+  const wide = raised[second].findIndex(({ y }) => y !== first);
+  // a floor that isn't full would be a broken forehead
+  const built = raised.map((slots) =>
+    wide < 0
+      ? slots
+      : slots.slice(0, Math.max(wide, slots.length - (slots.length % wide))),
+  );
   const poses: Built["poses"] = Array(count);
   built.forEach((slots, weekday) => {
+    if (weekday === best) return;
     slots.forEach((slot, i) => {
       poses[groups[weekday][i]] = {
         ...slot,
         z: against(slot.s), // nobody in anybody's shadow
-        shade: weekday === best ? undefined : dim,
+        shade: dim,
       };
     });
   });
-  return { poses, parts: built.map(around) };
+
+  // it took off from its place in the week, to where there is more sky
+  const way = best > 3 ? -1 : 1;
+  const sky = box.h - town - 90; // over the names
+  const s = Math.min(470, sky * 0.78);
+  const hero: Pose = {
+    x: box.x + way * (box.w / 2 - s * 0.62),
+    y: floor + box.h - s * 0.62,
+    z: 0,
+    s,
+    turn: way * 0.14,
+    shade: PAPER,
+  };
+  const [day, ...cape] = groups[best];
+  poses[day] = hero;
+  // off the side of the picture, in the wind: the further from the hero, the
+  // wider it is and the more it waves
+  const across = 5;
+  const long = cape.length / across;
+  const cell = (s * 0.7) / across;
+  const step = (box.w - s * 0.7) / long;
+  cape.forEach((day, i) => {
+    const [at, down] = [
+      (i % across) - (across - 1) / 2,
+      Math.floor(i / across),
+    ];
+    const far = down / long;
+    const phase = down * 0.8 + at * 0.15;
+    const tall = cell * (1 + far * 0.5);
+    poses[day] = {
+      x: hero.x - way * (s * 0.4 + down * step),
+      y: hero.y - s * 0.04 + at * tall - Math.sin(phase) * far * cell * 0.8,
+      z: -cell * 1.6 - Math.sin(phase + 1) * cell * 0.5,
+      s: Math.max(tall, step) * 0.99,
+      turn: way * Math.cos(phase) * far * 0.45,
+      shade: STAR,
+    };
+  });
+  return {
+    poses,
+    parts: built.map((slots, weekday) =>
+      weekday === best ? partOf(hero) : around(slots),
+    ),
+  };
 }
 
 function bubble(
@@ -303,13 +408,16 @@ function bubble(
 ): Built {
   const dealt = deal(shares, count); // the same days it has on the screen
   const first = dealt.slice(0, best).reduce((a, b) => a + b, 0);
-  const said = speech(dealt[best], box);
+  const s = Math.min(250, box.h * 0.26);
+  const under = s * 1.7; // what who says it and the heap take
+  const air = { ...box, y: box.y + under / 2, h: box.h - under };
+  const said = speech(dealt[best], air);
   // there its tail hangs out of the box, and here it has to fit too
   const whole = around(said);
-  const fit = Math.min(box.w / whole.w, box.h / whole.h);
+  const fit = Math.min(air.w / whole.w, air.h / whole.h);
   const placed = said.map(({ x, y, z, s }) => ({
-    x: box.x + (x - whole.x) * fit,
-    y: box.y + (y - whole.y) * fit,
+    x: air.x + (x - whole.x) * fit,
+    y: air.y + (y - whole.y) * fit,
     z: z * fit,
     s: s * fit,
     shade, // all of them, or the words on it would read worse here and there
@@ -318,11 +426,18 @@ function bubble(
   placed.forEach((slot, i) => {
     poses[first + i] = slot;
   });
-  return {
-    poses,
-    parts: [around(placed.slice(3))],
-    brim: box.y - box.h / 2 - 10,
+  const tip = placed[2];
+  const who: Pose = {
+    x: tip.x + s * 0.3,
+    y: tip.y - tip.s / 2 - s * 0.66,
+    z: 0,
+    s,
+    turn: 0.09,
+    shade: PAPER,
   };
+  poses[(first + dealt[best]) % count] = who;
+  heap(poses, count, who.y - s * 0.22);
+  return { poses, parts: [around(placed.slice(3)), partOf(who)] };
 }
 
 /** A flame, in squares on their corners: how far up its wick and aside, how big
@@ -459,66 +574,109 @@ function blocks(word: string, count: number, box: Box, dim: string): Built {
   return { poses, parts };
 }
 
-/** So close to the picture that a tenth of each is out of it. */
+const MIC = [".lmlm.", "lmlmlm", "mlmlml", "lmlmlm", ".lmlm.", ".ssss."];
+const METAL = { l: "#f0f3f6", m: "#9aa4af", s: STAR, d: INK };
+const NOTES = [
+  ["..#..", "..##.", "..#.#", "..#..", "###..", "###.."],
+  [".######", ".######", ".#....#", ".#....#", "##...##", "##...##"],
+];
+
+/** Into the same microphone, with the rest of the year as the crowd. */
 function duo(size: number, color: string, count: number, box: Box): Built {
   const floor = box.y - box.h / 2;
-  const big = Math.min(box.h, box.w / (0.9 + size * 0.9));
+  const left = box.x - box.w / 2;
+  // the sides take some of each, so that the microphone has room between them
+  const inside = 0.8;
+  const big = Math.min(box.h * 0.68, box.w / (inside * (1 + size) + 0.24));
   const small = big * size;
-  const left = box.x - box.w / 2 - big / 10;
+  const stand = floor + 190;
   const pair: Pose[] = [
     {
-      x: left + big / 2,
-      y: floor + big / 2,
-      z: 0,
+      x: left + big * (inside - 0.5),
+      y: stand + big / 2,
+      z: -60,
       s: big,
-      turn: -0.05,
+      turn: -0.08,
       shade: PAPER,
     },
     {
-      x: left + big + small / 2,
-      y: floor + small / 2,
-      z: 0,
+      x: left + box.w - small * (inside - 0.5),
+      y: stand + small / 2,
+      z: -60,
       s: small,
       turn: 0.1,
       shade: color,
     },
   ];
-  return {
-    poses: [...pair, ...Array<undefined>(count - 2)],
-    parts: pair.map(partOf),
-  };
+  const [right, next] = [left + big * inside, left + box.w - small * inside];
+  const cell = big * 0.055;
+  // its foot is out of the picture
+  const high = Math.ceil((stand + small * 0.62 - floor) / cell);
+  const pole = Array<string>(high - MIC.length).fill("..dd..");
+  const mic = drawn([...MIC, ...pole], METAL, {
+    x: (right + next) / 2,
+    y: floor + (high / 2 - 1) * cell,
+    z: 60,
+    s: cell,
+  });
+  const over = stand + big * 1.08;
+  const room = box.y + box.h / 2 - over;
+  const notes = [
+    { x: left + box.w * 0.6, y: over + room * 0.3, turn: -0.2, shape: 0 },
+    { x: left + box.w * 0.84, y: over + room * 0.1, turn: 0.16, shape: 1 },
+    { x: left + box.w * 0.2, y: over + room * 0.42, turn: 0.12, shape: 1 },
+  ].flatMap(({ shape, ...at }) =>
+    drawn(NOTES[shape], { "#": STAR }, { ...at, z: -120, s: 26 }),
+  );
+  const poses: Built["poses"] = [...pair, ...mic, ...notes];
+  poses.length = count;
+  heap(poses, count, stand + 60);
+  return { poses, parts: pair.map(partOf) };
 }
 
-/** An animal in the window of the card that fills the box. The other days are at
- *  its foot. */
-function standing({ cells }: Sticker, count: number, box: Box): Built {
-  const size = box.w / CARD.w;
-  const cell = STAND.cell * size;
-  const feet = box.y + box.h / 2 - STAND.y * size;
-  return {
-    poses: cells.slice(0, count).map(({ x, y, color }) => ({
-      x: box.x + (x - 7.5) * cell,
+/** An animal in squares of this size, with its feet in the heap. */
+function animal(cells: Cell[], count: number, box: Box): Built {
+  const tall = cells[cells.length - 1].y + 1;
+  const cell = Math.min(box.w / 16, box.h / tall);
+  const feet = box.y - box.h / 2;
+  return standing(cells, count, { x: box.x, feet, cell }, feet + cell * 0.7);
+}
+
+function standing(
+  cells: Cell[],
+  count: number,
+  { x: middle, feet, cell }: { x: number; feet: number; cell: number },
+  top: number,
+): Built {
+  const poses: Built["poses"] = cells
+    .slice(0, count)
+    .map(({ x, y, color }) => ({
+      x: middle + (x - 7.5) * cell,
       y: feet + (y + 0.5) * cell,
       z: against(cell),
       s: cell * 0.97,
       shade: color,
-    })),
-    parts: [],
-    brim: box.y - box.h / 2 + 30,
-  };
+    }));
+  poses.length = count;
+  heap(poses, count, top);
+  return { poses, parts: [] };
 }
 
-/** Builds a figure inside its box, on a ground. */
+/** Builds a figure inside its box, on a ground. `said` is how far under a number
+ *  what is written goes. */
 export function build(
   figure: Figure,
   count: number,
   box: Box,
   { ground, ink }: { ground: string; ink: string },
+  said = 0,
 ): Built {
-  const dim = sink(ink, ground, figure.kind === "blocks" ? 0.82 : 0.7);
+  const dim = sink(ink, ground, figure.kind === "blocks" ? 0.91 : 0.7);
   switch (figure.kind) {
+    case "me":
+      return me(figure.shades, count, box);
     case "digits":
-      return digits(figure.text, figure.moon, count, box);
+      return digits(figure.text, figure.moon, count, box, said);
     case "giant":
       return giant(figure.day, figure.times, count, box);
     case "tower":
@@ -535,7 +693,15 @@ export function build(
       return blocks(figure.word, count, box, dim);
     case "duo":
       return duo(figure.size, figure.color, count, box);
-    case "hand":
-      return standing(figure.stickers[figure.first], count, box);
+    case "animal":
+      return animal(figure.cells, count, box);
+    case "hand": {
+      // in the window of the card that fills the box
+      const { cells } = figure.stickers[figure.first];
+      const size = box.w / CARD.w;
+      const feet = box.y + box.h / 2 - STAND.y * size;
+      const at = { x: box.x, feet, cell: STAND.cell * size };
+      return standing(cells, count, at, box.y - box.h / 2 + 50);
+    }
   }
 }

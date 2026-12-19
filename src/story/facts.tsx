@@ -884,6 +884,7 @@ export function factsOf(
       row: [bare(name), labels.pet],
       card: {
         id: "pet",
+        figure: { kind: "animal", cells },
         quiet: true,
         title: inTwo(mine.pet.title({ pet: name })),
         text: said,
@@ -949,7 +950,8 @@ export function factsOf(
         pet: cells,
         world,
         window: SPONSOR,
-        shades: shadesOn(NIGHT),
+        // a shade up: they are small there, and what lights the card
+        shades: [...shadesOn(NIGHT).filter((_, i) => i !== 1), "#a5f0b4"],
         levels: year.levels,
       },
       post: mine.card.post({ total, pet }),
