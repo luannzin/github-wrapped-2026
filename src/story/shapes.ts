@@ -80,15 +80,14 @@ export const number = (digits: string, count: number, box: Box) =>
   spell(write(digits, DIGITS, 12), count, box);
 
 /** A word said again and again until it fills its box, in lines, as many times as
- *  there are squares for. Each time takes as many of them, in reading order. A
- *  long one in a tall box climbs it, like the title on the spine of a book. */
+ *  there are squares for. Each time takes as many of them, in reading order. */
 export function word(letters: string, count: number, box: Box) {
-  const ways = [7, 8, 9].flatMap((tall) => {
+  const ways = [7, 8, 9, 10].flatMap((tall) => {
     const once = write(letters, LETTERS, tall);
     return [1, 2, 3, 4].flatMap((lines) =>
-      [1, 2, 3].flatMap((across) => {
+      [1, 2, 3].map((across) => {
         const times = lines * across;
-        const level: Writing = {
+        const writing: Writing = {
           cells: Array.from({ length: times }, (_, time) =>
             once.cells.map(({ x, y }) => ({
               x: x + (time % across) * (once.w + 3),
@@ -98,23 +97,13 @@ export function word(letters: string, count: number, box: Box) {
           w: across * (once.w + 3) - 3,
           h: lines * (tall + 2) - 2,
         };
-        const climbing: Writing = {
-          cells: level.cells.map(({ x, y }) => ({ x: y, y: level.w - 1 - x })),
-          w: level.h,
-          h: level.w,
-        };
-        return [level, climbing].map((writing) => ({
-          writing,
-          times,
-          // Big letters are worth more than many, but twice is not yet a habit,
-          // and nobody tilts their head for a little more
-          worth:
-            cellOf(writing, box) ** 2.5 *
-            writing.w *
-            writing.h *
-            (times < 3 ? 0.7 : 1) *
-            (writing === climbing ? 0.6 : 1),
-        }));
+        // Big letters are worth more than many, but twice is not yet a habit
+        const worth =
+          cellOf(writing, box) ** 2.5 *
+          writing.w *
+          writing.h *
+          (times < 3 ? 0.7 : 1);
+        return { writing, times, worth };
       }),
     );
   });
@@ -134,22 +123,50 @@ export function deal(shares: number[], count: number): number[] {
   return parts;
 }
 
-/** A solid block that stands on the bottom of its box. The squares that don't
- *  complete a row hide at the back. */
-export function block(count: number, box: Box): Slot[] {
-  const faces = Math.max(1, Math.floor(count / 2));
-  const columns = Math.max(1, Math.round(Math.sqrt((faces * box.w) / box.h)));
-  const rows = Math.max(1, Math.floor(faces / columns));
-  const cell = Math.min(box.w / columns, box.h / rows);
+/** A speech bubble with its body in the middle of the box and its tail hanging
+ *  under it, from the tail up. The squares that don't complete a row hide at the
+ *  back. */
+export function bubble(count: number, box: Box): Slot[] {
+  const wide = Math.max(
+    4,
+    Math.min(count >> 2, Math.round(Math.sqrt((count * box.w) / box.h))),
+  );
+  const high = Math.max(2, Math.floor(count / wide));
+  const cell = Math.min(box.w / wide, box.h / high);
+  const tail = [
+    [1, -1],
+    [2, -1],
+    [1, -2],
+  ];
+  const body: typeof tail = [];
+  for (let y = 0; y < high; y++)
+    for (let x = 0; x < wide; x++)
+      // the corners are cut
+      if ((x && x < wide - 1) || (y && y < high - 1)) body.push([x, y]);
   return Array.from({ length: count }, (_, i) => {
-    const spot = i % (columns * rows);
+    const spot = i - tail.length;
+    const [x, y] = tail[i] ?? body[spot % body.length];
     return {
-      x: box.x + ((spot % columns) - (columns - 1) / 2) * cell,
-      y: box.y - box.h / 2 + (Math.floor(spot / columns) + 0.5) * cell,
-      z: -Math.floor(i / (columns * rows)) * cell,
+      x: box.x + (x - (wide - 1) / 2) * cell,
+      y: box.y + (y - (high - 1) / 2) * cell,
+      z: spot < body.length ? 0 : -cell,
       s: cell, // no gaps: words are written on it
     };
   });
+}
+
+/** The box around some squares. */
+export function around(slots: Slot[]): Box {
+  const edge = (side: "x" | "y", way: number) =>
+    way * Math.max(...slots.map((slot) => way * slot[side] + slot.s / 2));
+  const [left, right] = [edge("x", -1), edge("x", 1)];
+  const [bottom, top] = [edge("y", -1), edge("y", 1)];
+  return {
+    x: (left + right) / 2,
+    y: (bottom + top) / 2,
+    w: right - left,
+    h: top - bottom,
+  };
 }
 
 /** A slim tower in the middle of its box, about four times taller than wide. */

@@ -81,6 +81,7 @@ export function Story({ locale }: { locale: Locale }) {
   );
   const [landed, setLanded] = useState(false);
   const [told, setTold] = useState(-1); // the chapter on screen, after the number
+  const [sent, setSent] = useState(""); // the screen the address asked for
   const [guess, setGuess] = useState(0);
   const [muted, setMuted] = useState(false);
   // "none": no WebGL here, so the story is told in words alone
@@ -204,7 +205,7 @@ export function Story({ locale }: { locale: Locale }) {
     // For the CDN, /Ana and /ana are two answers
     const same = wanted.toLowerCase();
     // Nobody waits for the commits. Without them the story is only shorter.
-    fetch(`/api/commits/${same}`, { signal })
+    const reading = fetch(`/api/commits/${same}`, { signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((read: Commits | null) => {
         if (!closing.current) setCommits(read);
@@ -224,10 +225,33 @@ export function Story({ locale }: { locale: Locale }) {
     // a day that began after the page opened has no square to tell it
     const found = { ...answer, days: answer.days.slice(0, count) };
     setYear(found);
-    const show = () => setScene("graph");
+    const screen = window.location.hash.slice(1);
+    const show = () => {
+      setScene("graph");
+      // that screen can be one that only the commits tell
+      if (screen) void reading.then(() => setSent(screen));
+    };
     if (stage.current) stage.current.fill(found, show);
     else show();
   });
+
+  /** The code on a computer's panel sends the phone to the screen it was on, and
+   *  whoever pointed the phone there is the person themself. */
+  const arrive = useEffectEvent(() => {
+    window.history.replaceState(null, "", window.location.pathname);
+    if (scene !== "graph") return; // they went ahead on their own
+    setLinked(false);
+    visit(
+      chapters.findIndex(
+        (chapter) =>
+          (typeof chapter === "string" ? chapter : chapter.id) === sent,
+      ),
+      { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+    );
+  });
+  useEffect(() => {
+    if (sent) arrive();
+  }, [sent]);
 
   // A tap makes the scene hurry, and so does a key that has no button to press
   const running = scene === "race" || (scene === "fact" && !landed);
@@ -314,15 +338,14 @@ export function Story({ locale }: { locale: Locale }) {
     });
     // a beat late: the finger that lets go must not press the next button too
     const land = () => setTimeout(() => setLanded(true), 400);
-    if (stage.current) stage.current.burst(String(year.total), land);
+    if (stage.current) stage.current.burst(digits.format(year.total), land);
     else land();
   }
 
   /** To a chapter, from where the visitor tapped. The number comes before all of
    *  them, and after the last one there is somebody else's year. */
-  function visit(at: number, event: MouseEvent) {
+  function visit(at: number, from: { x: number; y: number }) {
     if (at < 0) return burst();
-    const from = spotOf(event);
     const next = chapters[at];
     if (!next) return again();
     closing.current = next === facts?.pet || next === facts?.finale;
@@ -401,14 +424,19 @@ export function Story({ locale }: { locale: Locale }) {
 
   const counting = charging === "yes" || charging === "full";
 
-  /** Is the number a lot? The only fair ruler is the same person a year ago. */
-  function compared({ total, lastYear, days }: Year) {
-    const pace = total / days.length;
-    if (!total) return words.number.none;
-    if (!lastYear)
-      return pace >= 1
+  /** Is the number a lot? That's how many a day, next to the only fair ruler: the
+   *  same person a year ago. */
+  function measured(year: Year) {
+    const pace = year.total / year.days.length;
+    if (!pace) return words.number.none;
+    const often =
+      pace >= 1
         ? words.number.daily({ pace: digits.format(Math.round(pace)) })
         : words.number.slowly({ pace: digits.format(1 / pace) });
+    return `${often} ${compared(year)}`.trim();
+  }
+  function compared({ total, lastYear }: Year) {
+    if (!lastYear) return "";
     const times = total / lastYear;
     const last = digits.format(lastYear);
     if (times >= 2.5)
@@ -447,13 +475,16 @@ export function Story({ locale }: { locale: Locale }) {
       case "graph": {
         const green = String(year?.days.filter(Boolean).length);
         const days = String(year?.days.length);
+        const who = year?.login ?? handle;
         return {
           title: linked
-            ? words.graph.theirs({ handle: breakName(year?.login ?? handle) })
+            ? words.graph.theirs({ handle: breakName(who) })
             : words.graph.title,
-          text: year?.total
-            ? words.graph.text({ green, days })
-            : words.graph.none({ days }),
+          text: !year?.total
+            ? words.graph.none({ days })
+            : linked
+              ? words.graph.visiting({ green, days, handle: who })
+              : words.graph.text({ green, days }),
         };
       }
       case "hold":
@@ -467,7 +498,7 @@ export function Story({ locale }: { locale: Locale }) {
         return {
           small: true,
           title: words.number.title,
-          text: compared(year),
+          text: measured(year),
         };
       case "fact":
         return fact && (landed ? fact.answer : fact.ask);
@@ -477,19 +508,27 @@ export function Story({ locale }: { locale: Locale }) {
         return { title: words.guess.race({ guess: runners[guess].name }) };
       case "winner": {
         const { name, share } = runners[guess];
-        const { right, close, wrong, far } = words.winner;
+        const { right, close, wrong, far, place, tiny } = words.winner;
+        const said = (part: number) => percent(part).replace("<1%", tiny);
         const near = share / winner.share;
+        const at = languages.indexOf(runners[guess]);
         return {
           title: winner.name,
           text:
             runners[guess] === winner
               ? right({
                   second: languages[1].name,
-                  share: percent(languages[1].share),
+                  share: said(languages[1].share),
                 })
-              : (near > 0.75 ? close : near < 0.3 ? far : wrong)({
+              : (near < 0.3 ? far : at === 1 ? close : wrong)({
                   guess: name,
-                  share: percent(share),
+                  place:
+                    at === 1
+                      ? place.second
+                      : at === languages.length - 1
+                        ? place.last
+                        : place.third,
+                  share: said(share),
                 }),
         };
       }
@@ -536,6 +575,8 @@ export function Story({ locale }: { locale: Locale }) {
   }
   const post = postable();
   const last = told === chapters.length - 1;
+  // the end of one's own year is for posting, the end of a friend's for doing one
+  const posting = last && told >= 0 && !linked;
 
   function again() {
     if (linked) setHandle(""); // a friend's: the door waits for their own
@@ -554,7 +595,7 @@ export function Story({ locale }: { locale: Locale }) {
   };
   const onward = {
     label: !last ? words.go : linked ? words.mine : words.again,
-    run: (event: MouseEvent) => visit(told + 1, event),
+    run: (event: MouseEvent) => visit(told + 1, spotOf(event)),
   };
   if (scene === "winner" || landed)
     next.number = next.fact = next.winner = onward;
@@ -639,7 +680,7 @@ export function Story({ locale }: { locale: Locale }) {
               <button
                 type="button"
                 aria-label={words.bar.back}
-                onClick={(event) => visit(told - 1, event)}
+                onClick={(event) => visit(told - 1, spotOf(event))}
                 className="-ms-3 -me-4 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-[scale] duration-150 motion-safe:active:scale-88"
               >
                 <svg
@@ -654,7 +695,7 @@ export function Story({ locale }: { locale: Locale }) {
               </button>
             )}
             <span
-              className={`text-sm ${scene === "door" ? "" : "min-w-0 flex-1 truncate"} ${telling && told >= 0 ? "max-[22rem]:hidden" : ""}`}
+              className={`text-sm ${scene === "door" ? "text-balance" : "min-w-0 flex-1 truncate"} ${telling && told >= 0 ? "max-[22rem]:hidden" : ""}`}
             >
               {scene === "door" ? words.door.note : year && `@${year.login}`}
             </span>
@@ -787,10 +828,10 @@ export function Story({ locale }: { locale: Locale }) {
               // watches it and keeps the shape inside.
               <div
                 ref={slot}
-                className={`[container-type:size] my-4 flex min-h-0 w-full flex-1 self-center sm:my-8 short:col-start-2 short:row-start-1 short:my-4 short:h-full short:justify-self-center ${
+                className={`[container-type:size] my-4 flex min-h-0 w-full flex-1 self-center sm:my-8 short:col-start-2 short:row-start-1 short:my-4 short:justify-self-center ${
                   scene === "winner"
-                    ? "mb-20 max-w-[min(80%,28rem)] sm:mb-20 short:mb-20"
-                    : ""
+                    ? "mb-20 max-w-[min(80%,28rem)] sm:mb-20 short:mb-10 short:h-[calc(100%-3.5rem)]"
+                    : "short:h-full"
                 } ${below ? "sm:mt-4 sm:mb-14" : ""} ${racing ? row : ""}`}
               >
                 {fact?.page && (
@@ -807,13 +848,15 @@ export function Story({ locale }: { locale: Locale }) {
                 {scene === "winner" && (
                   <p
                     // written on the squares, which wear the ink, when there are any
-                    className={`land relative z-20 m-auto max-w-64 text-balance font-bold text-xl leading-tight ${squares === "none" ? "" : "text-(--ground)"}`}
+                    className={`land relative z-20 m-auto text-balance font-bold text-xl leading-tight ${squares === "none" ? "" : "text-(--ground)"}`}
                     style={{ "--late": "750ms" } as CSSProperties}
                   >
                     <span className="block font-black text-[min(9rem,35cqi,45cqb)] leading-none tracking-tight">
                       <NumberTicker text={percent(winner.share)} late={0.7} />
                     </span>
-                    {words.winner.share}
+                    <span className="mx-auto block max-w-52">
+                      {words.winner.share}
+                    </span>
                   </p>
                 )}
               </div>
@@ -832,7 +875,7 @@ export function Story({ locale }: { locale: Locale }) {
                     disabled={scene === "race"}
                     data-down={scene === "race"}
                     onClick={() => bet(i)}
-                    className={`key relative z-20 flex min-h-16 min-w-0 max-w-44 flex-1 flex-col items-center justify-center rounded-xl px-1 text-center font-bold text-xs leading-tight sm:text-base ${
+                    className={`key relative z-20 flex min-h-16 min-w-0 max-w-44 flex-1 flex-col items-center justify-center rounded-xl px-1 text-center font-bold text-xs leading-tight sm:text-base short:text-xs ${
                       scene === "race" && guess !== i
                         ? "bg-[color-mix(in_srgb,var(--ink)_20%,var(--ground))]"
                         : "cursor-pointer bg-(--ink) text-(--ground)"
@@ -866,11 +909,16 @@ export function Story({ locale }: { locale: Locale }) {
                       ink,
                       handle: year?.login ?? handle,
                       ...post.card,
+                      // the poster is signed, but a post is whoever posts it
+                      ...(linked && { post: mine.link.title({ handle }) }),
                     }}
+                    screen={
+                      fact?.id ?? (scene === "number" ? scene : "languages")
+                    }
                     after={post.after}
                     stage={stage}
                     locale={locale}
-                    main={last && told >= 0}
+                    main={posting}
                   />
                 )}
                 {step && (
@@ -879,7 +927,7 @@ export function Story({ locale }: { locale: Locale }) {
                     type="button"
                     // biome-ignore lint/a11y/noAutofocus: the last button is gone, and a keyboard would start over from the top
                     autoFocus
-                    className={`${button} land ${last && told >= 0 ? outlined : filled}`}
+                    className={`${button} land ${posting ? outlined : filled}`}
                     onClick={step.run}
                   >
                     {step.label}

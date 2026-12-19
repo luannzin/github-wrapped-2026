@@ -114,6 +114,15 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
   const digits = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
   const write = (value: number) =>
     digits.format(value >= 10 ? Math.round(value) : value);
+  /** "almost 8" for 7.7 and "more than 7" for 7.4, the way people say it. */
+  const roughly = (value: number) => {
+    const whole = Math.floor(value);
+    const rest = value - whole;
+    if (rest < 0.1) return write(whole);
+    return rest < 0.6
+      ? words.over({ count: write(whole) })
+      : words.almost({ count: write(whole + 1) });
+  };
   const date = (day: number, options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(language, { ...options, timeZone: "UTC" }).format(
       dateOf(day),
@@ -153,7 +162,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const length = write(count).length;
     const why = told.answer({
       weekday: capital(someWeekday(day)),
-      times: write(times),
+      times: roughly(times),
     });
     const peak = commits?.peak;
     const where = () => {
@@ -161,6 +170,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       if (peak.hidden * 2 > count) return told.hidden;
       const repo = nameOf(peak.repo ?? "");
       if (peak.commits === count) return told.all({ repo });
+      if (peak.commits > count * 0.9) return told.nearly({ repo });
       if (peak.commits * 3 >= count)
         return told.most({ repo, commits: write(peak.commits) });
       if (peak.repos < 3) return "";
@@ -172,7 +182,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const values = {
       date: tied(dayOf(day)),
       count: write(count),
-      times: write(times),
+      times: roughly(times),
     };
     return {
       id: "biggest",
@@ -201,7 +211,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
         >
           <p
             className="font-black leading-none tracking-tight"
-            style={{ fontSize: `${50 / (0.7 * Math.max(2, length))}cqmin` }}
+            style={{ fontSize: `${60 / (0.7 * Math.max(2, length))}cqmin` }}
           />
           {told.unit}
         </div>
@@ -209,6 +219,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       play: (stage, { from, count: show, done }) =>
         stage.swell(
           day,
+          times,
           from,
           SPONSOR,
           (grown) =>
@@ -283,10 +294,14 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const { totals, best, weekends } = found;
     const told = words.weekday;
     const title = weekdayName(best);
+    const low = Math.min(...totals);
+    const worst = weekdayName(totals.indexOf(low));
     const values = {
       count: write(totals[best]),
       worked: String(weekends.worked),
       of: String(weekends.of),
+      worst: locale === "en" ? capital(worst) : worst,
+      low: write(low),
     };
     return {
       id: "weekday",
@@ -298,7 +313,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
           ? told.never(values)
           : weekends.worked / weekends.of > 0.85
             ? told.always(values)
-            : told.some(values),
+            : (low ? told.some : told.nothing)(values),
       },
       row: [capital(title), labels.weekday],
       card: {
@@ -380,7 +395,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
         post: mine.age.post({ age: String(age) }),
       },
       play: (stage, { done }) =>
-        stage.digits(
+        stage.candles(
           String(age),
           year.languages.map((language) => language.share),
           year.languages.map((language) => language.color),
@@ -410,7 +425,10 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       repo: nameOf(winner.repo),
       commits: write(winner.commits),
       month: month(since),
+      before: before ? nameOf(before.repo) : "",
     };
+    const sudden = winner.months[since] === winner.commits;
+    const took = winner.commits * 2 > commits.of;
     // in alphabetical order, so the lanes don't give the answer away
     const racers = race.toSorted((a, b) =>
       nameOf(a.repo).localeCompare(nameOf(b.repo)),
@@ -422,20 +440,20 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       answer: {
         title: breakName(values.repo),
         text: before
-          ? told.passed({ ...values, before: nameOf(before.repo) })
-          : told.led(values),
+          ? (sudden ? told.overtook : told.passed)(values)
+          : (sudden ? told.sudden : told.led)(values),
       },
       row: [values.repo, labels.project],
       card: {
         title: breakName(values.repo),
-        text: mine.projects.text(values),
+        text: (took ? mine.projects.took : mine.projects.text)(values),
         figure: {
           kind: "bars",
           totals: racers.map(({ commits }) => commits),
           best: racers.indexOf(winner),
         },
         names: racers.map(({ repo }) => nameOf(repo)),
-        post: mine.projects.post(values),
+        post: (took ? mine.projects.postTook : mine.projects.post)(values),
       },
       page: (landed) => (
         <div
@@ -556,7 +574,15 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const told = words.word;
     const of = onceIn(count);
     const quips = Object.keys(QUIPS) as (keyof typeof QUIPS)[];
-    const quip = quips.find((name) => QUIPS[name].test(letters)) ?? "any";
+    // "pedal", from somebody whose project is GuitarPedal
+    const named =
+      letters.length > 3 &&
+      commits.race?.some(({ repo }) =>
+        nameOf(repo).toUpperCase().includes(letters),
+      );
+    const quip =
+      quips.find((name) => QUIPS[name].test(letters)) ??
+      (named ? "name" : "any");
     return {
       id: "word",
       ground: DELETED,
@@ -584,6 +610,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const told = words.feat;
     const of = onceIn(signed);
     const [first] = name.split(" ");
+    const size = Math.min(0.92, Math.max(0.5, Math.sqrt(signed / read) * 1.35));
     const values = { name: first, count: atLeast(signed) };
     return {
       id: "feat",
@@ -601,23 +628,36 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       page: (landed) => (
         <div aria-hidden className="m-auto flex size-full max-w-2xl gap-2">
-          {[year.login, name].map((who) => (
-            <div
-              key={who}
-              className="flex min-w-0 flex-1 flex-col items-center gap-3"
-            >
-              <div data-lane className="min-h-0 w-full flex-1" />
-              <span className={`max-w-full truncate px-3 py-1 ${badge} ${lit}`}>
-                {landed || who === year.login ? who : "?"}
-              </span>
-            </div>
-          ))}
+          {[
+            [year.login, 1],
+            [name, size],
+          ].map(([who, share]) => {
+            const side = `min(82%, 60cqb) * ${share}`;
+            return (
+              <div
+                key={who}
+                className="flex min-w-0 flex-1 flex-col items-center justify-end"
+              >
+                {/* over the head, where the pile doesn't reach: they hop */}
+                <span
+                  className={`max-w-full truncate px-3 py-1 ${badge} ${lit}`}
+                  style={{ marginBlockEnd: `calc(${side} * 0.32)` }}
+                >
+                  {landed || who === year.login ? who : "?"}
+                </span>
+                <div
+                  data-lane
+                  className="aspect-square shrink-0"
+                  style={{ width: `calc(${side})` }}
+                />
+              </div>
+            );
+          })}
         </div>
       ),
       play: (stage, { from, lanes, done }) =>
         stage.duet(
           lanes,
-          Math.min(0.92, Math.max(0.5, Math.sqrt(signed / read) * 1.35)),
           name === "Claude" ? "#d97757" : SPONSOR,
           from,
           LINK,
@@ -641,8 +681,9 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       seen: String(found.seen),
       of: String(found.of),
     };
-    const why = told.text[found.name](values);
-    const said = mine.pet.text[found.name](values);
+    const always = found.name === "turtle" && found.seen === found.of;
+    const why = always ? told.everyMonth : told.text[found.name](values);
+    const said = always ? why : mine.pet.text[found.name](values);
     const cells = cellsOf(found.name, top?.color ?? LAWN);
     return {
       cells,

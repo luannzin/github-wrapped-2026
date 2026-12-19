@@ -257,8 +257,8 @@ section:has(+ * > .finale[data-played]) {
   @media (max-aspect-ratio: 5 / 4) {
     &:has(+ * > [data-landed="true"]) {
       animation:
-        bow-out 300ms 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards,
-        make-room 1ms 2.4s forwards;
+        bow-out 300ms 3.6s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+        make-room 1ms 3.8s forwards;
       @media (prefers-reduced-motion: reduce) {
         animation-duration: 0s;
         animation-delay: 0s;

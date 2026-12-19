@@ -145,7 +145,7 @@ export async function linkCard(
       )}
       <div style={{ display: "flex", justifyContent: "space-between" }}>
         <span>{year ? `@${year.login}` : words.yours}</span>
-        {year && <span>{`GitHub ${YEAR}`}</span>}
+        {year && <span>{words.dare}</span>}
       </div>
       {year && (
         <div

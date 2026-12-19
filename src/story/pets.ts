@@ -1,5 +1,5 @@
-// The eight animals a year can be, drawn in squares. Only the left half of each
-// is here: they look straight at you, so the other half is its mirror.
+// The eight animals a year can be, drawn in squares, 16 to a row. Most look
+// straight at you, and only their left half is here: the other is its mirror.
 
 import type { PetName } from "@/lib/pet";
 
@@ -8,7 +8,7 @@ const WHITE = "#ffffff";
 const SUN = "#ffb62e";
 const TONGUE = "#ff5a6e";
 
-type Drawing = { colors: Record<string, string>; half: string };
+type Drawing = { colors: Record<string, string>; rows: string };
 
 // e is an eye, x anything else as dark, c the scarf. Its loose end hangs on one
 // side only: K and k are scarf on the left, and # and o in the mirror.
@@ -17,7 +17,7 @@ const MIRRORED: Record<string, string> = { K: "#", k: "o" };
 const DRAWINGS: Record<PetName, Drawing> = {
   owl: {
     colors: { "#": "#8a5a3b", d: "#6b4229", o: "#f3d9ae", w: WHITE, b: SUN },
-    half: `
+    rows: `
       .##.....
       .####...
       .#######
@@ -36,7 +36,7 @@ const DRAWINGS: Record<PetName, Drawing> = {
   },
   rabbit: {
     colors: { "#": WHITE, p: "#ffa8c9", o: "#e8edf5", n: TONGUE },
-    half: `
+    rows: `
       ..##....
       .#pp#...
       .#pp#...
@@ -56,7 +56,7 @@ const DRAWINGS: Record<PetName, Drawing> = {
   },
   cat: {
     colors: { "#": "#ff9b3d", d: "#e0701a", o: "#fff1dc", n: TONGUE },
-    half: `
+    rows: `
       ##......
       #n#.....
       #nn#####
@@ -75,7 +75,7 @@ const DRAWINGS: Record<PetName, Drawing> = {
   },
   dog: {
     colors: { "#": "#d9964f", d: "#9c5f2a", o: "#fff1dc", r: TONGUE },
-    half: `
+    rows: `
       ...#####
       ..######
       dd######
@@ -94,7 +94,7 @@ const DRAWINGS: Record<PetName, Drawing> = {
   },
   octopus: {
     colors: { "#": "#8250df", d: "#6636bd", w: WHITE, n: TONGUE },
-    half: `
+    rows: `
       ....####
       ..######
       .##d####
@@ -113,7 +113,7 @@ const DRAWINGS: Record<PetName, Drawing> = {
   },
   bee: {
     colors: { "#": "#ffd33d", w: "#e9f6ff" },
-    half: `
+    rows: `
       ....x...
       .....x..
       ....####
@@ -132,25 +132,25 @@ const DRAWINGS: Record<PetName, Drawing> = {
       .......x`,
   },
   turtle: {
-    colors: { "#": "#7bd67f", s: "#2f8f4e", d: "#1f6b38" },
-    half: `
-      .....ddd
-      ...ddsss
-      ..dsssds
-      .dssdsss
-      .dsssssd
-      dssdsssd
-      dddddddd
-      ###.####
-      ###.#ee#
-      ##..#ee#
-      ....####
-      ....cccc
-      .....###`,
+    colors: { "#": "#7bd67f", s: "#2f8f4e", d: "#1f6b38", o: "#f3e7a8" },
+    rows: `
+      ..........#####.
+      .........#######
+      ...ddddd.###ee##
+      .ddsssssdd##ee##
+      .dsssdsssd######
+      dsssdddsssd####.
+      dssdsssdssdccc..
+      dsssdddsssdccc..
+      ddsssdsssddKK...
+      .dddddddddoKK...
+      #ooooooooooo....
+      .###...###......
+      .###...###......`,
   },
   rooster: {
     colors: { "#": WHITE, r: "#e5343d", o: "#dfe6ef", b: SUN },
-    half: `
+    rows: `
       .......r
       .....r.r
       .....rrr
@@ -176,7 +176,7 @@ export type Cell = { x: number; y: number; color: string; lid?: string };
 
 /** A pet's squares, from its feet up, on a grid 16 wide. */
 export function cellsOf(pet: PetName, scarf: string): Cell[] {
-  const { colors, half } = DRAWINGS[pet];
+  const { colors, rows: drawn } = DRAWINGS[pet];
   const shades: Record<string, string> = {
     ...colors,
     e: DARK,
@@ -185,12 +185,12 @@ export function cellsOf(pet: PetName, scarf: string): Cell[] {
     K: scarf,
     k: scarf,
   };
-  const rows = half.trim().split(/\s+/);
+  const rows = drawn.trim().split(/\s+/);
   return rows
     .flatMap((row, at) => {
-      const right = [...row].reverse().map((ink) => MIRRORED[ink] ?? ink);
+      const mirror = [...row].reverse().map((ink) => MIRRORED[ink] ?? ink);
       const y = rows.length - 1 - at;
-      return [...row, ...right].map((ink, x) => ({ x, y, ink }));
+      return [...row, ...mirror].slice(0, 16).map((ink, x) => ({ x, y, ink }));
     })
     .filter(({ ink }) => ink !== ".")
     .map(({ x, y, ink }) => ({

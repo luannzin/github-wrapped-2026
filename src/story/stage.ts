@@ -4,12 +4,14 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import type { Pose } from "@/share/figures";
 import type { Print, Spot } from "@/share/picture";
 import { GRASS, INK, inkOn, PAPER, shadesOn, sink } from "./colors";
+import { createFaces, type Face, type Front } from "./faces";
 import type { Cell } from "./pets";
 import { BACK, createPhysics, FRONT } from "./physics";
 import {
+  around,
   type Box,
   bars,
-  block,
+  bubble,
   columnOf,
   deal,
   graph,
@@ -37,6 +39,7 @@ const AREA = 269; // squares' worth of screen: how big one looks
 const HEAP = 175;
 const CHARGE_SECONDS = 3.4;
 const PATIENCE = 2; // seconds fully charged before it bursts on its own
+const FLAME = "#ffb62e";
 
 const ROTATIONS = symmetries();
 
@@ -136,6 +139,7 @@ export function createStage(
   squares.instanceColor = new THREE.InstancedBufferAttribute(color, 3);
   scene.add(squares);
   const matrices = squares.instanceMatrix.array as Float32Array;
+  const faces = createFaces(scene);
 
   let unit = 1; // pixels per stage unit
   let width = 1;
@@ -329,6 +333,73 @@ export function createStage(
     for (const i of group) if (!loose[i]) velocity[i * 3 + 2] += force;
   }
 
+  /** Again and again until the next scene: what is being read never looks switched
+   *  off. */
+  function every(seconds: number, run: () => void) {
+    if (calm) return;
+    later(seconds, () => {
+      run();
+      every(seconds, run);
+    });
+  }
+
+  /** A wave runs through what stands, left to right. */
+  function wave(force: number) {
+    if (calm) return;
+    for (let i = 0; i < count; i++)
+      later((position[i * 3] / width + 0.5) * 0.45, () => {
+        if (loose[i]) return;
+        velocity[i * 3 + 2] += force;
+        velocity[i * 3 + 1] += force / 2;
+      });
+  }
+
+  // ---- where a face goes
+
+  /** At the top of a group, wherever its squares are on this frame. */
+  const topOf = (group: number[]) => {
+    const turned = new THREE.Quaternion();
+    return (): Front | null => {
+      const held = group.flatMap((i): Slot[] => {
+        const [x, y, z] = position.subarray(i * 3, i * 3 + 3);
+        return loose[i] ? [] : [{ x, y, z, s: size[i] }];
+      });
+      if (!held.length) return null;
+      const { x, y, w, h } = around(held);
+      const z = Math.max(...held.map((slot) => slot.z + slot.s / 2));
+      // a push turns it away from how it stands, and the face goes with it
+      const [first] = group;
+      if (group.length === 1)
+        turned
+          .fromArray(goalTurn, first * 4)
+          .conjugate()
+          .premultiply(turn.fromArray(rotation, first * 4));
+      return { x, y: y + (h - w) / 2, z, s: w, turn: turned };
+    };
+  };
+
+  /** At the end of a tower, or of one lying down, that others still fly to or fall
+   *  from: it goes by where they belong, and takes a moment to get there. */
+  const tipOf = (group: number[], lying = false) => {
+    let tip: number | null = null;
+    let before = 0;
+    return (): Front | null => {
+      const held = group.flatMap((i) => (!loose[i] && slots[i]) || []);
+      if (!held.length) return null;
+      const { x, y, w, h } = around(held);
+      // the last column of one lying down may not be whole
+      const [long, s] = lying ? [w - held[0].s, h] : [h, w];
+      if (long < s * (lying ? 1 : 0.5)) return null;
+      const end = lying ? x - w / 2 + long : y + h / 2;
+      tip = end + ((tip ?? end) - end) * Math.exp(-10 * (time - before));
+      before = time;
+      const z = Math.max(...held.map((slot) => slot.z + slot.s / 2));
+      return lying
+        ? { x: tip - s * 0.6, y, z, s }
+        : { x, y: tip - s / 2, z, s };
+    };
+  };
+
   /** The graph lies flat on the page: on the back wall, drawn to look as big
    *  as its box. */
   const flat = (element = home) =>
@@ -359,6 +430,7 @@ export function createStage(
     haste = 1;
     sound.charge(null);
     physics.obstacle(null);
+    faces.wear([]);
   }
 
   // ---- the frame
@@ -607,6 +679,9 @@ export function createStage(
       const steps = Math.ceil(passed * 40);
       for (let step = 0; step < steps; step++) advance(passed / steps);
       write(passed);
+      // with less motion they are only open or shut
+      if (calm) faces.step(9, 1, null);
+      else faces.step(passed, time, finger);
     }
     look(real);
     renderer.render(scene, camera);
@@ -904,13 +979,8 @@ export function createStage(
       later(1.25, onLanded);
       later(1.65, () => {
         sound.chord([0, 2, 4, 7]);
-        if (calm) return;
-        // and a wave runs through it, left to right
-        for (let i = 0; i < count; i++)
-          later((position[i * 3] / width + 0.5) * 0.45, () => {
-            velocity[i * 3 + 2] += 9;
-            velocity[i * 3 + 1] += 5;
-          });
+        wave(10);
+        every(4.5, () => wave(6));
       });
     },
 
@@ -928,6 +998,13 @@ export function createStage(
       build(() => towers(parts, elements.map(boxOf)).flat());
       const tallest = Math.max(...parts);
       scatter();
+      faces.wear(
+        teams.map((team, tower) => ({
+          on: tipOf(team),
+          ink: inkOn(colors[tower]),
+          awake: true,
+        })),
+      );
       teams.forEach((team, tower) => {
         team.forEach((i, floor) => {
           // the last two climb slower and slower: that is the suspense
@@ -942,12 +1019,12 @@ export function createStage(
       later(5.1, onDone);
     },
 
-    /** The winner becomes one solid block; the others fall apart around it. */
+    /** The winner becomes a speech bubble; the others fall apart around it. */
     crown(winner: number, ground: string) {
       begin();
       const won = teams[winner];
       const lost = teams.toSpliced(winner, 1).flat();
-      build(() => seat([won], [block(won.length, boxOf(home))]));
+      build(() => seat([won], [bubble(won.length, boxOf(home))]));
       trauma = 0.7;
       sound.boom();
       const shades = shadesOn(ground, inkOn(ground));
@@ -967,11 +1044,12 @@ export function createStage(
         sizeTo[i] = 0.55;
       }
       // by now the losers are on their way down, and it lands among them. The
-      // block is solid all the way up: nobody gets to sit on the winner
+      // bubble is solid all the way up: nobody gets to sit on the winner
       later(0.6, () => {
         physics.obstacle({ x, y: y + 50, w, h: h + 100 });
         sound.chord([0, 2, 4, 5, 7]);
         trauma = Math.max(trauma, 0.45);
+        every(4.5, () => wave(5));
       });
       if (calm) settle();
     },
@@ -1002,13 +1080,32 @@ export function createStage(
         .map((_, weekday) => weekday)
         .sort((a, b) => totals[a] - totals[b]);
       const best = ranking.pop() ?? 0;
+      // all of them up, watching whose turn it is, and each one that gives in
+      // falls asleep
+      const tops = groups.map((group) => tipOf(group));
+      let turn: number | null = null;
+      const week = tops.map(
+        (on): Face => ({
+          on,
+          ink: INK,
+          awake: true,
+          to: () => (turn === null ? null : tops[turn]()),
+        }),
+      );
+      later(0.9, () => faces.wear(week));
       let at = 1.5;
       ranking.forEach((weekday, place) => {
         const group = groups[weekday];
         const kept = Math.round(
           (group.length * totals[weekday]) / totals[best],
         );
-        later(at, () => sound.note(place));
+        later(at, () => {
+          turn = weekday;
+          sound.note(place);
+        });
+        later(at + 0.2 + (group.length - kept) * 0.018, () => {
+          week[weekday].awake = false;
+        });
         group
           .slice(kept)
           .reverse()
@@ -1026,8 +1123,13 @@ export function createStage(
         jump(groups[best], 16);
         for (const i of groups.toSpliced(best, 1).flat())
           if (!loose[i]) paint(i, faded);
+        week.forEach((face, weekday) => {
+          if (weekday !== best) face.ink = ground;
+        });
+        turn = null;
         trauma = 0.5;
         sound.chord([0, 2, 4, 7]);
+        every(3.6, () => jump(groups[best], 9));
         onDone();
       });
       if (calm) settle();
@@ -1090,8 +1192,13 @@ export function createStage(
       // whoever is in front wears the ink of the page
       const light = shadesOn(ground, PAPER);
       const dark = shadesOn(ground, INK);
+      const racing = groups.map(
+        (group): Face => ({ on: tipOf(group, true), ink: INK, awake: true }),
+      );
+      faces.wear(racing);
       const lead = (front: number) => {
         groups.forEach((group, g) => {
+          racing[g].ink = g === front ? ground : INK;
           for (const i of group)
             paint(i, (g === front ? dark : light)[levels[i]]);
         });
@@ -1118,6 +1225,10 @@ export function createStage(
         trauma = 0.5;
         sound.chord([0, 2, 4, 7]);
         jump(groups[winner], 16);
+        racing.forEach((face, g) => {
+          face.awake = g === winner;
+        });
+        every(3.6, () => jump(groups[winner], 9));
         onDone();
       });
       if (calm) settle();
@@ -1163,6 +1274,11 @@ export function createStage(
         );
       });
       later(0.5, () => hold(moon, 60, 0.8));
+      // the moon reads the time too
+      const to = () => boxOf(home);
+      later(1, () =>
+        faces.wear([{ on: topOf([moon]), ink: INK, awake: true, to }]),
+      );
       times.forEach((_, tick) => {
         if (!tick) return;
         // the clock slows down as it gets late
@@ -1218,20 +1334,16 @@ export function createStage(
       later(when(times) + 0.1, () => {
         sound.chord([0, 2, 4, 7]);
         trauma = 0.5;
-        if (!calm)
-          for (let i = 0; i < count; i++)
-            later((position[i * 3] / width + 0.5) * 0.4, () => {
-              velocity[i * 3 + 2] += 12;
-            });
+        wave(12);
+        every(4.5, () => wave(6));
         onDone();
       });
     },
 
-    /** Two days grow big, open their eyes and dance. The second one is sized by
-     *  `share`, and only shows its `tint` when the answer comes. */
+    /** Two days grow to fill their squares of the page, open their eyes and dance.
+     *  The second one only shows its `tint` when the answer comes. */
     duet(
       elements: Element[],
-      share: number,
       tint: string,
       from: { x: number; y: number },
       ground: string,
@@ -1239,28 +1351,18 @@ export function createStage(
     ) {
       // the others shrink to a low dance floor
       this.collapse(from.x, from.y, ground, 0.6);
-      const [you, them, ...eyes] = [0, 1, 2, 3, 4, 5];
-      paint(you, PAPER);
-      paint(them, PAPER);
-      for (const i of eyes) paint(i, INK);
-      const pair = [you, them];
+      const pair = [0, 1];
+      const [you, them] = pair;
+      for (const i of pair) paint(i, PAPER);
       const beats = [0.35, 0.6, 1];
       let grown = 0;
-      /** Both eyes on the face of a big square, looking at the other one. */
-      const gaze = (who: number, { x, y, z, s }: Slot, open = 1): Slot[] =>
-        [-0.17, 0.17].map((apart) => ({
-          x: x + s * (apart + (who ? -0.09 : 0.09)),
-          y: y + s * 0.1,
-          z: z + s / 2,
-          s: Math.max(0.001, s * 0.13 * open),
-        }));
       build(() => {
-        const faces = elements.map((element, who) => {
+        const both = elements.map((element) => {
           const { x, y, w, h } = boxOf(element);
-          const s = Math.min(w * 0.82, h * 0.6) * (who ? share : 1) * grown;
+          const s = w * grown;
           return { x, y: y - h / 2 + s / 2, z: FRONT - s / 2, s };
         });
-        return seat([pair, eyes], [faces, faces.flatMap((s, i) => gaze(i, s))]);
+        return seat([pair], [both]);
       });
       beats.forEach((next, beat) => {
         later(1.4 + beat * 0.36, () => {
@@ -1276,6 +1378,17 @@ export function createStage(
       });
       const awake = 2.7;
       const meet = 4.6;
+      const heads = pair.map((i) => topOf([i]));
+      later(awake - 0.4, () =>
+        faces.wear(
+          heads.map((on, who) => ({
+            on,
+            ink: INK,
+            awake: true,
+            to: heads[1 - who], // each other
+          })),
+        ),
+      );
       const began = time;
       let hops = 0;
       script = () => {
@@ -1285,20 +1398,9 @@ export function createStage(
         pair.forEach((i, who) => {
           const slot = slots[i];
           if (!slot) return;
-          const p = i * 3;
           // one hops while the other lands
           const dance = calm || beat < 0 ? 0 : Math.sin((beat + who) * Math.PI);
-          goal[p + 1] = slot.y + Math.max(0, dance) * slot.s * 0.28;
-          const open = Math.min(1, Math.max(0, (now - awake + 0.4) * 6));
-          const blink = (now + who * 1.3) % 3.1 < 0.12 ? 0.15 : 1;
-          const [x, y, z] = position.subarray(p, p + 3);
-          gaze(who, { x, y, z, s: size[i] }, open * blink).forEach(
-            (slot, left) => {
-              const eye = eyes[who * 2 + left];
-              if (loose[eye]) hold(eye, 200, 1);
-              place(eye, slot);
-            },
-          );
+          goal[i * 3 + 1] = slot.y + Math.max(0, dance) * slot.s * 0.28;
         });
         if (beat > hops && !calm) {
           hops = Math.ceil(beat + 0.001);
@@ -1329,15 +1431,18 @@ export function createStage(
       }
     },
 
-    /** One day grows among the others, beat by beat, and shoves them aside. */
+    /** One day grows among the others, beat by beat, and shoves them aside. Then a
+     *  normal one, that many `times` smaller, comes to stare at it. */
     swell(
       day: number,
+      times: number,
       from: { x: number; y: number },
       ground: string,
       onGrow: (done: number) => void,
       onDone: () => void,
     ) {
       this.collapse(from.x, from.y, ground);
+      let normal = day ? day - 1 : 1;
       const beats = [0.2, 0.3, 0.42, 0.57, 0.76, 1];
       let full = 1;
       let share = 0;
@@ -1345,8 +1450,23 @@ export function createStage(
         const { x, y, w, h } = boxOf(home);
         full = Math.min(w * 0.74, h * 0.8);
         const s = full * share;
-        // its face stays at the front of the tray however big it gets
-        return seat([[day]], [[{ x, y, z: FRONT - s / 2, s }]]);
+        // too small a one would have no face
+        const small = full * Math.max(0.2, 1 / Math.sqrt(times));
+        return seat(
+          [[day, normal]],
+          [
+            [
+              // its face stays at the front of the tray however big it gets
+              { x, y, z: FRONT - s / 2, s },
+              {
+                x: x + Math.min(full / 2 + small * 0.2, (w - small) / 2),
+                y: y - full / 2 + small * 0.1,
+                z: FRONT + small / 2,
+                s: small,
+              },
+            ],
+          ],
+        );
       });
       beats.forEach((next, beat) => {
         later(1.4 + beat * 0.44, () => {
@@ -1371,9 +1491,26 @@ export function createStage(
         });
         onGrow(size[day] / full);
       };
-      later(1.4 + beats.length * 0.44, () => {
+      const end = 1.4 + beats.length * 0.44;
+      later(end, () => {
         sound.chord([0, 2, 4, 5, 7]);
         onDone();
+      });
+      later(end + 0.35, () => {
+        // whoever fell nearest: one from the other side would cross the number
+        const { x = 0, y = 0 } = slots[normal] ?? {};
+        const far = (i: number) =>
+          Math.hypot(position[i * 3] - x, position[i * 3 + 1] - y);
+        for (let i = 0; i < count; i++)
+          if (i !== day && far(i) < far(normal)) normal = i;
+        slots = shape();
+        paint(normal, PAPER);
+        hold(normal, 90, 0.6, 9);
+        const to = topOf([day]);
+        faces.wear([{ on: topOf([normal]), ink: INK, awake: true, to }]);
+        every(2.8, () => {
+          velocity[normal * 3 + 1] += 9; // to see it better
+        });
       });
       if (calm) {
         script(0);
@@ -1381,7 +1518,8 @@ export function createStage(
       }
     },
 
-    /** The days of a streak pile up into a tower. One that ended falls. */
+    /** The days of a streak pile up into a tower. One that ended falls, and its
+     *  last day is left there to look at what is left. */
     stack(
       element: Element,
       first: number,
@@ -1404,7 +1542,17 @@ export function createStage(
       // a low pile, so the tower stands out and the number stays dry
       for (let i = 0; i < count; i++) sizeTo[i] = weight(i) * 0.75;
       const streak = Array.from({ length }, (_, day) => first + day);
-      build(() => seat([streak], [tower(length, boxOf(element))]));
+      const alone = first + length - 1;
+      let fell = false;
+      build(() => {
+        if (!fell) return seat([streak], [tower(length, boxOf(element))]);
+        const { x, y, w, h } = boxOf(home);
+        const s = Math.min(w * 0.3, h * 0.26);
+        return seat([[alone]], [[{ x, y: y - h / 2 + s / 2, z: 0, s }]]);
+      });
+      const across = streak.filter(
+        (i) => slots[i]?.y === slots[first]?.y,
+      ).length;
       const every = Math.ceil(length / 28);
       const start = 0.8;
       const last = 2.8;
@@ -1418,6 +1566,10 @@ export function createStage(
       });
       // the taller it gets, the more it sways
       const end = start + last + 0.4;
+      // on its last two whole floors
+      const whole = length - (length % across);
+      const on = topOf(streak.slice(Math.max(0, whole - across * 2), whole));
+      later(end - 0.3, () => faces.wear([{ on, ink: INK, awake: true }]));
       const began = time;
       const { y, h } = boxOf(home);
       const heightOf = (i: number) => (position[i * 3 + 1] - y) / h + 0.5;
@@ -1455,31 +1607,90 @@ export function createStage(
           this.hop();
           onDone();
         });
+        later(end + 1.7, () => {
+          fell = true;
+          slots = shape();
+          paint(alone, PAPER);
+          hold(alone, 110, 0.6, 3);
+          const { x, y, w, h } = boxOf(home);
+          const { s = 1 } = slots[alone] ?? {};
+          physics.obstacle({ x, y: y - h / 2 + 50, w: s, h: 100 });
+          // to one side, to the other, and to you
+          const to = () => {
+            const side = [-1, 1, 0][Math.floor((time - began) / 1.3) % 3];
+            return side ? { x: x + (side * w) / 2, y: y - h } : null;
+          };
+          faces.wear([{ on: topOf([alone]), ink: INK, awake: true, to }]);
+        });
       }
       if (calm) settle();
     },
 
     /** Digits fill up from their feet, in bands of the colours they are made
-     *  of, each as wide as its share. */
-    digits(
+     *  of, each as wide as its share. They are candles: each one gets lit. */
+    candles(
       text: string,
       shares: number[],
       colors: string[],
       onDone: () => void,
     ) {
       begin();
-      build(() => number(text, count, boxOf(home)));
+      const digits = [...text];
+      const wax = count - digits.length * 2;
+      build(() => {
+        const { x, y, w, h } = boxOf(home);
+        const under = { x, y: y - h * 0.1, w, h: h * 0.8 };
+        const made = number(text, wax, under);
+        const { s } = made[0];
+        // over the middle of what each digit has at the top
+        const top = Math.max(...made.map((slot) => slot.y));
+        const flames = digits.flatMap((_, digit) => {
+          const from = x + (digit * 7 - (digits.length * 7 - 1) / 2) * s;
+          const tips = made.filter(
+            (slot) =>
+              top - slot.y < s / 2 && slot.x > from && slot.x < from + s * 6.5,
+          );
+          const at = tips.reduce((sum, tip) => sum + tip.x, 0) / tips.length;
+          return [
+            { x: at, y: top + s * 1.7, z: 0, s: s * 1.4 },
+            { x: at, y: top + s * 2.9, z: 0, s: s * 0.8 },
+          ];
+        });
+        return [...made, ...flames];
+      });
       const { y, h } = boxOf(home);
-      split(deal(shares, count)).forEach((band, b) => {
+      split(deal(shares, wax)).forEach((band, b) => {
         for (const i of band) paint(i, colors[b]);
       });
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < wax; i++) {
         const up = ((slots[i]?.y ?? y) - y) / h + 0.5;
         later(0.3 + up * 1.4 + Math.random() * 0.2, () =>
           hold(i, 170, 0.62, i % 18 ? -1 : Math.floor(up * 12)),
         );
       }
-      later(2.2, () => {
+      for (let i = wax; i < count; i++) {
+        sizeTo[i] = 0.001;
+        later(2 + ((i - wax) >> 1) * 0.22, () => {
+          paint(i, FLAME, true);
+          hold(i, 120, 0.5, (i - wax) % 2 ? -1 : 8 + (i - wax));
+          // an eighth of a turn, to stand on its corner
+          const lean = Math.PI / 8;
+          goalTurn.set([0, 0, Math.sin(lean), Math.cos(lean)], i * 4);
+          aim(i);
+        });
+      }
+      script = () => {
+        if (calm) return;
+        for (let i = wax; i < count; i++) {
+          const slot = slots[i];
+          if (loose[i] || !slot) continue;
+          const high = (i - wax) % 2 ? 1 : 0.3;
+          const flicker = Math.sin(time * 9 + i) * Math.sin(time * 5.3 + i * 2);
+          goal[i * 3] = slot.x + flicker * slot.s * 0.35 * high;
+          sizeTo[i] = slot.s * (1 + flicker * 0.14);
+        }
+      };
+      later(2.2 + digits.length * 0.22, () => {
         trauma = 0.4;
         sound.chord([0, 2, 4, 7]);
         onDone();
@@ -1510,10 +1721,15 @@ export function createStage(
       for (let i = body.length; i < count; i++) {
         paint(i, RAIN[2 + (i % 3)]);
         sizeTo[i] = 0.75;
-        // to both sides, out of the animal's way
-        if (loose[i])
-          physics.kick(i, (i % 2 ? 1 : -1) * (6 + Math.random() * 12), 4, 0);
-        else release(i);
+        if (calm) {
+          const under = frame().feet + height / 2;
+          place(i, { ...above(0.75), y: Math.random() * under - height / 2 });
+          release(i);
+        } else {
+          // each to its own spot, or it all grows where the last scene ended
+          const spot = (Math.random() - 0.5) * (width - 1.5);
+          physics.kick(i, (spot - position[i * 3]) * 1.6, 4, 0);
+        }
       }
       body.forEach((at, i) => {
         const up = i / body.length;
@@ -1552,8 +1768,17 @@ export function createStage(
       });
       script = () => {
         const now = time - began;
-        if (calm || now < awake) return;
         const { x, feet, cell } = frame();
+        // The lawn would bury it, so a lid comes down to its feet, as wide as the
+        // screen where nothing but a thin wall of squares fits beside it
+        const open = calm ? 0 : Math.max(0, 1 - now / 0.9);
+        physics.obstacle({
+          x,
+          y: feet + 50 + open * height,
+          w: width - cell * 16 < 8 ? width * 2 : cell * 16,
+          h: 100,
+        });
+        if (calm || now < awake) return;
         const inside =
           finger !== null &&
           Math.abs(finger.x - x) < cell * 8 &&
@@ -1586,7 +1811,10 @@ export function createStage(
           goal[i * 3 + 1] = feet + (slot.y - feet) * stretch + up * cell * 3.2;
         });
       };
-      if (calm) settle();
+      if (calm) {
+        script(0);
+        settle();
+      }
     },
 
     /** The whole year on one card, inside `element`: it slams in, the days fly
@@ -1836,6 +2064,9 @@ export function createStage(
       camera.position.set(0, 0, distance);
       camera.rotation.set(0, 0, 0);
       write(9); // long enough for every colour to arrive
+      // a figure has its own, drawn over it
+      faces.show(!figure);
+      faces.step(9, 1, null);
       renderer.render(scene, camera);
       poster.drawImage(canvas, 0, 0);
 
@@ -1846,6 +2077,8 @@ export function createStage(
       unlie?.();
       frame(screen, pixels);
       slots = shape(); // a shape may remember how big it came out
+      faces.show(true);
+      faces.step(9, 1, null);
       write(0);
       look(0);
       renderer.render(scene, camera);
@@ -1854,6 +2087,7 @@ export function createStage(
     destroy() {
       renderer.setAnimationLoop(null);
       sheet?.destroy();
+      faces.destroy();
       observer.disconnect();
       listening.abort();
       sound.charge(null);

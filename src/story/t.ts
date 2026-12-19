@@ -59,6 +59,11 @@ export default {
       en: "Green on {green} of {days} days.",
       pt: "Verde em {green} dos {days} dias.",
     },
+    // a friend's year is told as if the visitor were the friend
+    visiting: {
+      en: "Green on {green} of {days} days. From here on, you’re @{handle}.",
+      pt: "Verde em {green} dos {days} dias. Daqui pra frente, tu é @{handle}.",
+    },
     none: {
       en: "Nothing public on any of {days} days. It happens.",
       pt: "Nada público em nenhum dos {days} dias. Acontece.",
@@ -121,9 +126,14 @@ export default {
     one: { en: "a {name}", pt: "uma {name}" },
     oneOfWeekend: { en: "a {name}", pt: "um {name}" },
     ask: { en: "Which day\nis yours?", pt: "Qual é\no teu dia?" },
+    // and the day that got least
     some: {
-      en: "{count} contributions. Weekends? You showed up on {worked} of {of}.",
-      pt: "{count} contribuições. Fim de semana? Tu apareceu em {worked} dos {of}.",
+      en: "{count} contributions. {worst} got {low}.",
+      pt: "{count} contribuições. Já {worst}, só {low}.",
+    },
+    nothing: {
+      en: "{count} contributions. {worst} got none.",
+      pt: "{count} contribuições. Já {worst}, nenhuma.",
     },
     always: {
       en: "{count} contributions. And no rest: you showed up on {worked} of {of} weekends.",
@@ -151,6 +161,10 @@ export default {
       pt: "Em quê? Só tu sabe, era privado.",
     },
     all: { en: "All of it on {repo}.", pt: "Tudo no {repo}." },
+    nearly: {
+      en: "Nearly all of it on {repo}.",
+      pt: "Quase tudo no {repo}.",
+    },
     most: {
       en: "{repo} alone got {commits} commits.",
       pt: "Só no {repo} foram {commits} commits.",
@@ -179,7 +193,7 @@ export default {
       pt: "Quantos anos\ntem teu código?",
     },
     title: {
-      en: "is how old\nyour code is",
+      en: "years old and\nstill running",
       pt: "anos\nnas costas",
     },
     minor: { en: "Too young to vote.", pt: "Ainda não pode dirigir." },
@@ -202,6 +216,9 @@ export default {
   // when not all the commits could be read
   least: { en: "at least {count}", pt: "pelo menos {count}" },
   about: { en: "About {share}", pt: "Uns {share}" },
+  // nobody says "7.7 days"
+  almost: { en: "almost {count}", pt: "quase {count}" },
+  over: { en: "more than {count}", pt: "mais de {count}" },
   projects: {
     ask: {
       en: "{count} projects,\none winner",
@@ -212,8 +229,17 @@ export default {
       pt: "{commits} commits. Até {month}, quem ganhava era {before}.",
     },
     led: {
-      en: "{commits} commits, in front since {month}.",
+      en: "{commits} commits, in the lead since {month}.",
       pt: "{commits} commits, na frente desde {month}.",
+    },
+    // every one of them in the same month
+    sudden: {
+      en: "{commits} commits, all in {month}.",
+      pt: "{commits} commits, todos em {month}.",
+    },
+    overtook: {
+      en: "{commits} commits, all in {month}. Until then, {before} was winning.",
+      pt: "{commits} commits, todos em {month}. Até ali, quem ganhava era {before}.",
     },
   },
   night: {
@@ -235,14 +261,18 @@ export default {
     ask: { en: "You repeat\nyourself", pt: "Tu te repete,\nsabia?" },
     title: { en: "in {count}\ncommits", pt: "em {count}\ncommits" },
     often: {
-      en: "in 1 of every {of}\ncommits I read",
-      pt: "em 1 de cada {of}\ncommits que eu li",
+      en: "in about 1 in {of}\ncommits",
+      pt: "em mais ou menos\n1 de cada {of} commits",
     },
     // what there is to say about the word: facts.tsx knows which one it is
     quip: {
       any: {
         en: "Bet you never noticed.",
         pt: "Aposto que tu nem percebeu.",
+      },
+      name: {
+        en: "Well, it’s in the project’s name.",
+        pt: "Também, tá no nome do projeto.",
       },
       fix: { en: "At least you fix it.", pt: "Pelo menos tu conserta." },
       better: {
@@ -278,8 +308,8 @@ export default {
       pt: "Assinou {count} commits contigo.",
     },
     often: {
-      en: "Signed 1 of every {of} commits I read.",
-      pt: "Assinou 1 de cada {of} commits que eu li.",
+      en: "Signed about 1 in {of} of your commits.",
+      pt: "Assinou mais ou menos 1 de cada {of} commits teus.",
     },
     ai: {
       en: "Made sure you’d know.",
@@ -335,6 +365,11 @@ export default {
         pt: "Devagar e sempre: tu tava lá em {seen} dos {of} meses.",
       },
     },
+    // a turtle with all of them. The person can say it just like this too
+    everyMonth: {
+      en: "Slow and steady: not one month missed.",
+      pt: "Devagar e sempre: não faltou nenhum mês.",
+    },
   },
   card: {
     making: { en: "Putting it\nall together", pt: "Juntando\ntudo" },
@@ -371,16 +406,22 @@ export default {
       pt: "Tu acertou. Em segundo veio {second}, com {share}.",
     },
     close: {
-      en: "So close: {guess} got {share}.",
-      pt: "Foi por pouco: {guess} ficou com {share}.",
+      en: "So close: {guess} came {place}, with {share}.",
+      pt: "Quase: {guess} ficou em {place}, com {share}.",
     },
     wrong: {
-      en: "You guessed {guess}, which got {share}.",
-      pt: "Tu chutou {guess}, que ficou com {share}.",
+      en: "Not this time: {guess} came {place}, with {share}.",
+      pt: "Não foi dessa vez: {guess} ficou em {place}, com {share}.",
     },
     far: {
-      en: "Not even close: {guess} got {share}.",
-      pt: "Nem perto: {guess} ficou com {share}.",
+      en: "Not even close: {guess} came {place}, with {share}.",
+      pt: "Nem perto: {guess} ficou em {place}, com {share}.",
+    },
+    tiny: { en: "less than 1%", pt: "menos de 1%" },
+    place: {
+      second: { en: "second", pt: "segundo" },
+      third: { en: "third", pt: "terceiro" },
+      last: { en: "last", pt: "último" },
     },
   },
   again: { en: "Try another @", pt: "Ver outro @" },

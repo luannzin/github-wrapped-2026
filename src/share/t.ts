@@ -90,16 +90,25 @@ export default {
       pt: "É a idade média das minhas linguagens.",
     },
     post: {
-      en: "I worked out the average age of the languages I write: {age} years. How old is your code?",
-      pt: "Fiz a média de idade das linguagens que eu escrevo: {age} anos. Quantos anos tem o teu código?",
+      en: "The languages I write are {age} years old on average. How old is your code?",
+      pt: "As linguagens que eu escrevo têm, em média, {age} anos. Quantos anos tem o teu código?",
     },
   },
   projects: {
     text: {
+      en: "My project of the year: {commits} commits.",
+      pt: "Meu projeto do ano: {commits} commits.",
+    },
+    post: {
+      en: "{repo} was my project of the year: {commits} commits. What was yours?",
+      pt: "{repo} foi meu projeto do ano: {commits} commits. Qual foi o teu?",
+    },
+    // only for one with more than half of all the commits
+    took: {
       en: "Took my 2026: {commits} commits.",
       pt: "Levou meu 2026: {commits} commits.",
     },
-    post: {
+    postTook: {
       en: "{repo} took my 2026: {commits} commits. Where did your year go?",
       pt: "{repo} levou meu 2026: {commits} commits. E o teu ano, foi pra onde?",
     },
@@ -132,7 +141,7 @@ export default {
   // the {commits} above: all of them counted, or how often in the ones read
   counted: { en: "{count} of my commits", pt: "{count} dos meus commits" },
   often: {
-    en: "about 1\u00a0of\u00a0every\u00a0{of} commits I make",
+    en: "about 1\u00a0in\u00a0{of} of my commits",
     pt: "mais ou menos 1\u00a0de\u00a0cada\u00a0{of} commits meus",
   },
   pet: {
@@ -192,8 +201,12 @@ export default {
       en: "The whole year in little squares, one per day. Press play, then do yours.",
       pt: "O ano inteiro em quadradinhos, um por dia. Dá o play e depois faz o teu.",
     },
-    contributions: { en: "contributions in 2026", pt: "contribuições em 2026" },
+    contributions: {
+      en: "contributions on GitHub in 2026",
+      pt: "contribuições no GitHub em 2026",
+    },
     quiet: { en: "one little square per day", pt: "um quadradinho por dia" },
+    dare: { en: "What’s yours?", pt: "E o teu?" },
     yours: {
       en: "Type your GitHub handle, see your year",
       pt: "Digita teu handle do GitHub e vê teu ano",
@@ -217,8 +230,8 @@ export default {
       pt: "O LinkedIn só aceita o link, então teu texto já tá copiado. É só colar no post.",
     },
     phone: {
-      en: "Want it in your Stories? Point your phone’s camera here.",
-      pt: "Quer nos Stories? Aponta a câmera do celular pra cá.",
+      en: "Want it in your Stories? Point your phone’s camera here and post from there.",
+      pt: "Quer nos Stories? Aponta a câmera do celular pra cá e posta de lá.",
     },
     failed: {
       en: "Your browser didn’t let me copy. Save the image: your link is on it.",

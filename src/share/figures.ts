@@ -4,12 +4,14 @@
 
 import { sink } from "@/story/colors";
 import {
+  around,
   type Box,
   bars,
   deal,
   number,
   rowOf,
   type Slot,
+  bubble as speech,
   towers,
   tower as upright,
 } from "@/story/shapes";
@@ -44,20 +46,6 @@ const CREAM = "#ffffff";
 const DEEP = 280; // almost at the wall behind
 
 const order = (count: number) => Array.from({ length: count }, (_, i) => i);
-
-/** The box around some squares. */
-export function around(slots: Slot[]): Box {
-  const edge = (side: "x" | "y", way: number) =>
-    way * Math.max(...slots.map((slot) => way * slot[side] + slot.s / 2));
-  const [left, right] = [edge("x", -1), edge("x", 1)];
-  const [bottom, top] = [edge("y", -1), edge("y", 1)];
-  return {
-    x: (left + right) / 2,
-    y: (bottom + top) / 2,
-    w: right - left,
-    h: top - bottom,
-  };
-}
 
 function giant(day: number, times: number, count: number, box: Box): Built {
   const shrunk = 1 / Math.sqrt(times);
@@ -160,41 +148,21 @@ function bubble(
 ): Built {
   const dealt = deal(shares, count); // the same days it has on the screen
   const first = dealt.slice(0, best).reduce((a, b) => a + b, 0);
-  const days = dealt[best];
-  // the corners are cut and three squares hang from it, so it speaks
-  const wide = Math.max(6, Math.floor(Math.sqrt((days * box.w) / box.h)));
-  const high = Math.max(4, Math.floor(days / wide));
-  const cell = Math.min(box.w / wide, box.h / (high + 2));
-  const spots: [number, number][] = [
-    [1, -1],
-    [2, -1],
-    [1, -2],
-  ];
-  for (let y = 0; y < high; y++)
-    for (let x = 0; x < wide; x++)
-      if ((x && x < wide - 1) || (y && y < high - 1)) spots.push([x, y]);
+  const said = speech(dealt[best], box);
+  // there its tail hangs out of the box, and here it has to fit too
+  const whole = around(said);
+  const fit = Math.min(box.w / whole.w, box.h / whole.h);
+  const placed = said.map(({ x, y, z, s }) => ({
+    x: box.x + (x - whole.x) * fit,
+    y: box.y + (y - whole.y) * fit,
+    z: z * fit,
+    s: s * fit,
+  }));
   const poses: Built["poses"] = Array(count);
-  const left = box.x - (wide * cell) / 2;
-  const foot = box.y - box.h / 2 + 2 * cell;
-  spots.slice(0, days).forEach(([x, y], i) => {
-    poses[first + i] = {
-      x: left + (x + 0.5) * cell,
-      y: foot + (y + 0.5) * cell,
-      z: 0,
-      s: cell,
-    };
+  placed.forEach((slot, i) => {
+    poses[first + i] = slot;
   });
-  return {
-    poses,
-    parts: [
-      {
-        x: box.x,
-        y: foot + (high * cell) / 2,
-        w: wide * cell,
-        h: high * cell,
-      },
-    ],
-  };
+  return { poses, parts: [around(placed.slice(3))] };
 }
 
 function cake(

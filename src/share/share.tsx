@@ -43,12 +43,15 @@ type Shot = { file: File; url: string };
  */
 export function Share({
   card,
+  screen,
   stage,
   locale,
   after = 0.9,
   main = false,
 }: {
   card: Card;
+  /** Where the code on the panel takes the phone. */
+  screen: string;
   stage: RefObject<Stage | null>;
   locale: Locale;
   /** Seconds the last squares take to land after the words do. */
@@ -122,6 +125,7 @@ export function Share({
         open={open}
         close={() => setOpen(false)}
         card={card}
+        screen={screen}
         shot={shot}
         id={poster}
         words={words.panel}
@@ -190,6 +194,7 @@ function Panel({
   open,
   close,
   card,
+  screen,
   shot,
   id,
   words,
@@ -198,6 +203,7 @@ function Panel({
   open: boolean;
   close: () => void;
   card: Card;
+  screen: string;
   shot: Shot | null;
   id: string;
   words: (typeof translations)[Locale]["share"]["panel"];
@@ -370,7 +376,7 @@ function Panel({
                 </p>
                 <div className="mt-auto hidden items-center gap-4 sm:pointer-fine:flex">
                   <QrCode
-                    value={link}
+                    value={`${link}#${screen}`}
                     size={144}
                     delay={250}
                     className="shrink-0 rounded-xl"

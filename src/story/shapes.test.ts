@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import {
+  around,
   type Box,
   bars,
-  block,
+  bubble,
   deal,
   graph,
   number,
@@ -40,7 +41,7 @@ test("a tall box breaks the graph into bands with bigger squares", () => {
 });
 
 test("every number fits its box with all its cells filled", () => {
-  for (const text of ["0", "7", "5740", "12775", "540438"]) {
+  for (const text of ["0", "7", "5.740", "12,775", "540.438"]) {
     const slots = number(text, 353, box);
     inside(slots, box);
     const front = new Set(
@@ -75,20 +76,17 @@ test("a word is said again and again, each time with as many squares", () => {
     const second = slots[Math.ceil(353 / times)];
     expect(second.x > slots[0].x || second.y < slots[0].y).toBe(true);
   }
-  // a long one climbs a tall box, and lies down in a wide one
-  const tall = (shape: Box) => {
-    const ys = word("ENHANCE", 353, shape).slots.map(({ y }) => y);
-    return Math.max(...ys) - Math.min(...ys);
-  };
-  expect(tall(phone)).toBeGreaterThan(phone.h * 0.9);
-  expect(tall({ ...phone, w: 900 })).toBeLessThan(phone.h * 0.9);
 });
 
-test("the winner's block fits its box whatever its size", () => {
-  for (const count of [1, 2, 89, 152, 350]) {
-    const slots = block(count, box);
+test("the winner's bubble has its body in the box, and speaks", () => {
+  for (const count of [70, 89, 152, 350]) {
+    const slots = bubble(count, box);
     expect(slots).toHaveLength(count);
-    inside(slots, box);
+    const [tail, body] = [slots.slice(0, 3), slots.slice(3)];
+    expect(around(body).x).toBeCloseTo(box.x);
+    expect(around(body).y).toBeCloseTo(box.y);
+    inside(body.slice(0, 60), box);
+    expect(around(tail).y).toBeLessThan(box.y - around(body).h / 2);
   }
 });
 

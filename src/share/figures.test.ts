@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { around, build, type Figure, type Pose } from "./figures";
+import { around } from "@/story/shapes";
+import { build, type Figure, type Pose } from "./figures";
 
 const COUNT = 353;
 const box = { x: 540, y: -1400, w: 900, h: 900 };
