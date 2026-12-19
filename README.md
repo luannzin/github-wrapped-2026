@@ -27,6 +27,13 @@ One fact per screen, a question before each answer, and a picture to share on ev
 
 A story with nothing true to say is skipped, so two people rarely see the same one. A tap or the space bar makes a scene hurry. The little squares at the top go to any screen, and the button beside them plays it again.
 
+## How it's shared
+
+- **A poster per screen.** 9:16, ready before you press the button. It isn't a screenshot: the squares build something else for it.
+- **A video of the whole year.** Every poster cut to the beat, with the same squares flying from one to the next. The music is your year too, a note for each week of it.
+- **All of it at once.** The last screen opens a gallery. Flick to one and share that one, or send them all in one go: a phone gets its own share sheet, a computer gets a zip.
+- **Four finishes.** Matte, holographic, chrome or gold. The light on them follows the mouse, or the phone as you lean it.
+
 ## Run it
 
 You need [Bun](https://bun.sh) and the [GitHub CLI](https://cli.github.com), signed in.
@@ -50,8 +57,9 @@ Open http://localhost:3000, or go straight to `http://localhost:3000/<handle>`.
 
 - [Next.js](https://nextjs.org) 16 and React 19. One route reads the year from GitHub's GraphQL API for a single point. Another reads the commits while the first screens play. The CDN keeps both for a day.
 - [three.js](https://threejs.org) draws every square in a single instanced mesh. [Rapier](https://rapier.rs) moves the loose ones, springs pull the others into place.
-- The same stage draws the 9:16 pictures people post, in the browser. A pasted link gets its own image, with that person's year on it.
-- Web Audio makes every sound. There is nothing to download and no file to license.
+- The same stage draws the pictures people post. A worker turns them into the video, frame by frame with WebCodecs and [Mediabunny](https://mediabunny.dev), so nothing is uploaded and no server renders anything. The finishes are one shader, for the poster in your hand, the picture and the video.
+- A pasted link gets its own image, with that person's year on it.
+- Web Audio makes every sound, the video's music too. There is nothing to download and no file to license.
 - The button that fills, the letters that cascade, the digits that roll and the code to scan started in [beUI](https://beui.dev), and live in [src/beui](src/beui) with its license.
 - [better-intl](https://github.com/luannzin/better-intl) for English and Portuguese.
 - It plays by touch, mouse or keyboard, respects reduced motion, and tells the story in words alone when there is no WebGL.

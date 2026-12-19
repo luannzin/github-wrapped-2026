@@ -112,8 +112,9 @@ export function Steps({
       {picked !== null && (
         <span
           aria-hidden
-          // clear of the finger on the squares, and cut out of the title under it
-          className="land pointer-events-none absolute top-full -translate-x-1/2 whitespace-nowrap rounded-lg bg-(--ink) px-2.5 py-1 font-bold text-(--ground) text-sm ring-(--ground) ring-6 pointer-coarse:mt-7"
+          // clear of the focus ring or of the finger on the squares, and cut out of
+          // the title under it
+          className="land pointer-events-none absolute top-full mt-3.5 -translate-x-1/2 whitespace-nowrap rounded-lg bg-(--ink) px-2.5 py-1 font-bold text-(--ground) text-sm ring-(--ground) ring-6 pointer-coarse:mt-7"
           style={{ left: `${((picked + 0.5) / names.length) * 100}%` }}
         >
           {names[picked]}

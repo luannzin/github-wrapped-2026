@@ -276,7 +276,7 @@ export function ShareYear({
             run={file ? () => give([file], shown) : null}
           />
         )}
-        <div className="grid grid-cols-2 gap-2 *:justify-center">
+        <div className="grid grid-cols-[2fr_3fr] gap-2 *:justify-center *:px-3 *:text-sm">
           <button
             type="button"
             className={ACT}
@@ -297,9 +297,9 @@ export function ShareYear({
             label={
               extra[0]
                 ? words.save.whole
-                : (most < length ? words.share.some : does.all)({
-                    count: String(most),
-                  })
+                : most < length
+                  ? words.share.some({ count: String(most) })
+                  : does.all
             }
             done={does.done}
             run={

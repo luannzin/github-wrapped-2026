@@ -3,6 +3,7 @@
 import {
   type AnimationPlaybackControls,
   animate,
+  useMotionValue,
   useReducedMotion,
 } from "motion/react";
 import {
@@ -41,6 +42,8 @@ export function Fan({
   const calm = useReducedMotion();
   /** On its way to a card, when nobody is holding it. */
   const way = useRef<{ to: number; run: AnimationPlaybackControls }>(null);
+  /** Where it is by then, in pixels. It keeps its speed from one card to another. */
+  const spot = useMotionValue(0);
   const last = names.length - 1;
 
   const pitch = () => {
@@ -66,11 +69,13 @@ export function Fan({
   /** Takes a card to the front, from where the row is and as fast as it goes. */
   const go = (card: number, velocity = 0, from = row.current?.scrollLeft) => {
     const to = Math.max(0, Math.min(last, card));
+    const going = way.current;
     stop();
     if (!row.current || from === undefined) return;
     if (calm) return put(to * pitch());
     row.current.style.scrollSnapType = "none"; // or it would pull too
-    const run = animate(from, to * pitch(), {
+    if (!going) spot.jump(from);
+    const run = animate(spot, to * pitch(), {
       ...SPRING_LAYOUT,
       ...(velocity && { velocity, damping: 24 }), // what was thrown gives a little
       onUpdate: put,

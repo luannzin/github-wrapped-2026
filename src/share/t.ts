@@ -237,8 +237,8 @@ export default {
     opening: {
       title: { en: "My 2026\non GitHub", pt: "Meu 2026\nno GitHub" },
       text: {
-        en: "Every little square is a day. The greener, the busier.",
-        pt: "Cada quadradinho é um dia. Quanto mais verde, mais eu fiz.",
+        en: "Every little square is one of my days.",
+        pt: "Cada quadradinho é um dia meu.",
       },
     },
   },
@@ -251,17 +251,17 @@ export default {
     share: {
       video: { en: "Share the video", pt: "Mandar o vídeo" },
       picture: { en: "Share this one", pt: "Mandar essa" },
-      all: { en: "Share all {count}", pt: "Mandar as {count}" },
-      some: { en: "Share {count}", pt: "Mandar {count}" },
+      all: { en: "Share them all", pt: "Mandar todas" },
+      some: { en: "Share {count} at once", pt: "Mandar {count} juntas" },
       done: { en: "Shared", pt: "Foi" },
     },
     save: {
       video: { en: "Save the video", pt: "Salvar o vídeo" },
       picture: { en: "Save this one", pt: "Salvar essa" },
-      all: { en: "Save all {count}", pt: "Salvar as {count}" },
+      all: { en: "Save them all", pt: "Salvar todas" },
       // the pictures and the video
       whole: { en: "Save it all", pt: "Salvar tudo" },
-      done: { en: "Saved", pt: "Salvo" },
+      done: { en: "Saved", pt: "Salvou" },
     },
     // goes back to the screen in front and runs it
     replay: { en: "Play it again", pt: "Rodar de novo" },
@@ -272,7 +272,7 @@ export default {
     // "and where can I post it?"
     fits: {
       en: "The video works on Stories, Reels, TikTok, Status, X and LinkedIn.",
-      pt: "O vídeo serve em Stories, Reels, TikTok, Status, X e LinkedIn.",
+      pt: "O vídeo serve pra Stories, Reels, TikTok, Status, X e LinkedIn.",
     },
     play: { en: "Play the video", pt: "Dar play no vídeo" },
     pause: { en: "Pause the video", pt: "Pausar o vídeo" },
