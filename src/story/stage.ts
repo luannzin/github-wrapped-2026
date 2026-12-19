@@ -961,6 +961,7 @@ export function createStage(
         values.set(kept[i]);
       });
       frame(screen, pixels);
+      slots = shape(); // a shape may remember how big it came out
       write(0);
       look(0);
       renderer.render(scene, camera);

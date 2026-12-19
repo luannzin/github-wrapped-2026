@@ -22,7 +22,7 @@ export async function generateMetadata({
   return {
     title,
     description,
-    openGraph: { title, description, url: `/${handle}`, images: [image] },
+    openGraph: { title, description, images: [image] },
     twitter: { card: "summary_large_image" },
   };
 }
