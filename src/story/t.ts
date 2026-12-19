@@ -75,6 +75,22 @@ export default {
       en: "contributions\nin 2026",
       pt: "contribuições\nem 2026",
     },
+    times: {
+      en: "{times} times what you had this time last year.",
+      pt: "{times} vezes o que tu tinha nessa época do ano passado.",
+    },
+    more: {
+      en: "{percent} more than this time last year.",
+      pt: "{percent} a mais que nessa época do ano passado.",
+    },
+    same: {
+      en: "About the same as last year. You had {last} by now.",
+      pt: "Quase igual ao ano passado. Nessa época eram {last}.",
+    },
+    less: {
+      en: "It was {last} this time last year. You came up for air.",
+      pt: "Nessa época do ano passado eram {last}. Esse ano tu respirou.",
+    },
     daily: {
       en: "That’s {pace} a day, Sundays included.",
       pt: "Dá {pace} por dia, contando domingo.",
@@ -87,7 +103,122 @@ export default {
       en: "If your work is private, turn on private contributions in your GitHub profile.",
       pt: "Se o teu trabalho é privado, liga as contribuições privadas no teu perfil do GitHub.",
     },
-    go: { en: "Continue", pt: "Continuar" },
+  },
+  go: { en: "Continue", pt: "Continuar" },
+  weekday: {
+    ask: { en: "Which day\nis yours?", pt: "Qual é\no teu dia?" },
+    some: {
+      en: "{count} contributions. Weekends? You showed up on {worked} of {of}.",
+      pt: "{count} contribuições. Fim de semana? Tu apareceu em {worked} dos {of}.",
+    },
+    always: {
+      en: "{count} contributions. And no rest: you showed up on {worked} of {of} weekends.",
+      pt: "{count} contribuições. E sem folga: tu apareceu em {worked} dos {of} fins de semana.",
+    },
+    never: {
+      en: "{count} contributions. And not a single weekend.",
+      pt: "{count} contribuições. E nenhum fim de semana.",
+    },
+  },
+  biggest: {
+    ask: {
+      en: "One day you\nwent too far",
+      pt: "Teve um dia\nque tu exagerou",
+    },
+    unit: { en: "contributions", pt: "contribuições" },
+    answer: {
+      en: "A normal day of yours has {normal}. This one was worth {times} of them.",
+      pt: "Um dia normal teu tem {normal}. Esse valeu por {times}.",
+    },
+  },
+  streak: {
+    ask: { en: "How many days\nin a row?", pt: "Quantos dias\nseguidos?" },
+    fell: { en: "And then\nit fell", pt: "E aí\ncaiu" },
+    from: {
+      en: "{days} days in a row, from {first} to {last}.",
+      pt: "{days} dias seguidos, de {first} a {last}.",
+    },
+    stands: { en: "And it’s\nstill up", pt: "E ainda\ntá de pé" },
+    since: {
+      en: "{days} days in a row, since {first}.",
+      pt: "{days} dias seguidos, desde {first}.",
+    },
+  },
+  age: {
+    ask: {
+      en: "How old is\nyour code?",
+      pt: "Quantos anos\ntem teu código?",
+    },
+    title: {
+      en: "years old,\nyour code",
+      pt: "anos tem\no teu código",
+    },
+    adult: { en: "Old enough to vote.", pt: "Já pode dirigir." },
+    minor: { en: "Too young to vote.", pt: "Ainda não pode dirigir." },
+    many: {
+      en: "It’s the average of your languages: {oldest} is from {born}, {newest} from {last}.",
+      pt: "É a média das tuas linguagens: {oldest} é de {born}, {newest} é de {last}.",
+    },
+    one: {
+      en: "{oldest} came out in {born}.",
+      pt: "{oldest} saiu em {born}.",
+    },
+  },
+  least: { en: "at least {count}", pt: "pelo menos {count}" },
+  projects: {
+    ask: {
+      en: "Which project\ntook your year?",
+      pt: "Que projeto\nlevou teu ano?",
+    },
+    passed: {
+      en: "{commits} commits. {before} was winning until {month}.",
+      pt: "{commits} commits. Até {month}, quem ganhava era {before}.",
+    },
+    led: {
+      en: "{commits} commits, in front since {month}.",
+      pt: "{commits} commits, na frente desde {month}.",
+    },
+  },
+  night: {
+    ask: { en: "How late\ndid you go?", pt: "Até que horas\ntu já foi?" },
+    weekday: { en: "a {name}", pt: "uma {name}" },
+    weekend: { en: "a {name}", pt: "um {name}" },
+    evening: { en: "p.m. on\n{day}", pt: "da noite de\n{day}" },
+    small: { en: "a.m. on\n{day}", pt: "da madrugada\nde {day}" },
+    morning: { en: "a.m. on\n{day}", pt: "da manhã de\n{day}" },
+    said: {
+      en: "And there you were, committing “{message}” on {repo}.",
+      pt: "E tu lá, commitando “{message}” no {repo}.",
+    },
+    where: {
+      en: "And there you were, committing on {repo}.",
+      pt: "E tu lá, commitando no {repo}.",
+    },
+  },
+  word: {
+    ask: {
+      en: "Which word did\nyou type most?",
+      pt: "Que palavra tu\nmais escreveu?",
+    },
+    title: { en: "in {count}\ncommits", pt: "em {count}\ncommits" },
+    fix: { en: "At least you fix it.", pt: "Pelo menos tu conserta." },
+    tied: { en: "“{word}” tied with it.", pt: "Empatou com “{word}”." },
+    next: {
+      en: "“{second}” and “{third}” came next.",
+      pt: "Depois vieram “{second}” e “{third}”.",
+    },
+  },
+  feat: {
+    ask: { en: "And who was\nwith you?", pt: "E quem tava\ncontigo?" },
+    title: { en: "feat.\n{name}", pt: "feat.\n{name}" },
+    ai: {
+      en: "Signed {count} commits with you. It really likes signing.",
+      pt: "Assinou {count} commits contigo. Fez questão de botar o nome.",
+    },
+    person: {
+      en: "Signed {count} commits with you this year.",
+      pt: "Assinou {count} commits contigo esse ano.",
+    },
   },
   guess: {
     title: { en: "Guess your\nnumber 1", pt: "Chuta tua\nnúmero 1" },

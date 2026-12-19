@@ -260,7 +260,7 @@ export function createSound() {
       play("bar", level, { rate: pitch(steps[0]) / 4 });
     },
 
-    boom: () => play("boom", 0.85),
+    boom: (level = 0.85, rate = 1) => play("boom", level, { rate }),
     wave: () => play("wave", 0.3),
     press: () => play("press", 0.5),
     lift: () => play("lift", 0.35),

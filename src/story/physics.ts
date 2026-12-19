@@ -125,16 +125,28 @@ export function createPhysics(poses: Poses) {
       body.setLinvel({ x: v.x + x, y: v.y + y, z: v.z + z }, true);
     },
 
-    /** Something solid that held squares are standing in for. `null` removes it. */
+    /** Something solid that held squares are standing in for. It can move and
+     *  grow, and pushes whoever is in the way. `null` removes it. */
     obstacle(box: { x: number; y: number; w: number; h: number } | null) {
-      if (pillar) world.removeRigidBody(pillar);
-      pillar = undefined;
-      if (!box) return;
+      if (!box) {
+        if (pillar) world.removeRigidBody(pillar);
+        pillar = undefined;
+        return;
+      }
+      const half = { x: box.w / 2, y: box.h / 2, z: 20 };
+      if (pillar) {
+        pillar.setNextKinematicTranslation({ x: box.x, y: box.y, z: 0 });
+        return pillar.collider(0).setHalfExtents(half);
+      }
       pillar = world.createRigidBody(
-        RAPIER.RigidBodyDesc.fixed().setTranslation(box.x, box.y, 0),
+        RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
+          box.x,
+          box.y,
+          0,
+        ),
       );
       world.createCollider(
-        RAPIER.ColliderDesc.cuboid(box.w / 2, box.h / 2, 20),
+        RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z),
         pillar,
       );
     },

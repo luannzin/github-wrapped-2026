@@ -9,6 +9,7 @@ import {
 import { usePathname } from "next/navigation";
 import {
   type CSSProperties,
+  Fragment,
   type MouseEvent,
   type SubmitEvent,
   useEffect,
@@ -22,7 +23,10 @@ import { drain, HoldButton } from "@/beui/hold-button";
 import { MuteToggle } from "@/beui/mute-toggle";
 import { NumberTicker } from "@/beui/number-ticker";
 import { type Locale, translations } from "@/i18n/generated";
+import type { Commits } from "@/lib/commits";
 import { dateOf, daysSoFar, HANDLE, type Year } from "@/lib/year";
+import { GRASS, INK, inkOn, LAWN, NIGHT, PAPER } from "./colors";
+import { type Fact, factsOf } from "./facts";
 import { deal } from "./shapes";
 import { createSound, type Sound } from "./sound";
 import type { Stage } from "./stage";
@@ -36,30 +40,12 @@ type Scene =
   | "graph"
   | "hold"
   | "number"
+  | "fact"
   | "guess"
   | "race"
   | "winner";
 
 type Ground = { id: number; color: string; x: number; y: number };
-
-// This dark so that ink or paper reads at 4.5:1 on any language's colour
-const INK = "#010804";
-const PAPER = "#ffffff";
-const LAWN = "#39d353"; // the door: GitHub's brightest day
-const GRASS = "#0b8136"; // the number: deep enough for white squares and words
-const NIGHT = "#12161c";
-
-/** Dark or white, whichever reads better on this ground. */
-function inkOn(hex: string) {
-  const [r, g, b] = [1, 3, 5].map((at) => {
-    const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
-    return channel <= 0.04045
-      ? channel / 12.92
-      : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return (light + 0.05) / 0.0518 > 1.05 / (light + 0.05) ? INK : PAPER;
-}
 
 const percent = (share: number) =>
   share && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`;
@@ -85,6 +71,7 @@ export function Story({ locale }: { locale: Locale }) {
   const [handle, setHandle] = useState(asked);
   const [attempt, setAttempt] = useState(0);
   const [year, setYear] = useState<Year | null>(null);
+  const [commits, setCommits] = useState<Commits | null>(null);
   const [grounds, setGrounds] = useState<Ground[]>([
     { id: 0, color: asked ? PAPER : LAWN, x: 0, y: 0 },
   ]);
@@ -93,6 +80,7 @@ export function Story({ locale }: { locale: Locale }) {
     "no",
   );
   const [landed, setLanded] = useState(false);
+  const [told, setTold] = useState(-1); // the chapter on screen, after the number
   const [guess, setGuess] = useState(0);
   const [muted, setMuted] = useState(false);
   // "none": no WebGL here, so the story is told in words alone
@@ -101,7 +89,6 @@ export function Story({ locale }: { locale: Locale }) {
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const slot = useRef<HTMLDivElement>(null);
-  const lanes = useRef<(HTMLDivElement | null)[]>([]);
   const scores = useRef<(HTMLSpanElement | null)[]>([]);
   const tally = useRef<HTMLParagraphElement>(null);
   const day = useRef<HTMLParagraphElement>(null);
@@ -122,6 +109,31 @@ export function Story({ locale }: { locale: Locale }) {
   // in alphabetical order, so the lanes don't give the answer away
   const runners = languages.toSorted((a, b) => a.name.localeCompare(b.name));
   const winner = languages[0];
+  const facts = year && factsOf(year, commits, locale, words);
+  // "languages" is a chapter of three scenes: the guess, the race, the winner.
+  // What the commits tell comes last: they can arrive with the story running.
+  const chapters = (
+    facts
+      ? [
+          facts.biggest,
+          facts.streak,
+          facts.weekday,
+          languages.length > 1 && "languages",
+          facts.age,
+          facts.projects,
+          facts.night,
+          facts.word,
+          facts.feat,
+        ]
+      : []
+  ).filter((chapter): chapter is Fact | "languages" => Boolean(chapter));
+  const chapter = chapters[told];
+  const fact = scene === "fact" && typeof chapter === "object" ? chapter : null;
+
+  /** The boxes of the page that the squares fill, one for each group. */
+  const lanes = () => [
+    ...(slot.current?.querySelectorAll("[data-lane]") ?? []),
+  ];
 
   /** The next ground pours in from a point, the middle of the screen if none. */
   function flood(
@@ -171,6 +183,7 @@ export function Story({ locale }: { locale: Locale }) {
     await null; // out of the effect: the squares need the new scene's boxes now
     if (signal.aborted) return;
     setYear(null);
+    setCommits(null);
     setLate(false);
     if (!wanted) {
       if (ground !== LAWN) flood(LAWN);
@@ -184,6 +197,11 @@ export function Story({ locale }: { locale: Locale }) {
     });
     if (slot.current) stage.current?.empty(slot.current);
     const slow = setTimeout(() => setLate(true), 3500);
+    // Nobody waits for the commits. Without them the story is only shorter.
+    fetch(`/api/commits/${wanted}`, { signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then(setCommits)
+      .catch(() => {});
     const answer = await fetch(`/api/year/${wanted}`, { signal })
       .then(async (response) =>
         response.ok ? ((await response.json()) as Year) : response.status,
@@ -275,6 +293,7 @@ export function Story({ locale }: { locale: Locale }) {
       flood(GRASS, left + width / 2, top + height / 2);
       setCharging("no");
       setLanded(false);
+      setTold(-1);
       setScene("number");
     });
     // a beat late: the finger that lets go must not press the next button too
@@ -283,11 +302,37 @@ export function Story({ locale }: { locale: Locale }) {
     else land();
   }
 
-  function ask(event: MouseEvent) {
-    const { x, y } = spotOf(event);
-    flood(NIGHT, x, y);
-    stage.current?.collapse(x, y, true);
-    setScene("guess");
+  /** On to the next chapter, from where the visitor tapped. */
+  function forward(event: MouseEvent) {
+    const from = spotOf(event);
+    const next = chapters[told + 1];
+    if (!next) return again();
+    if (next === "languages") {
+      flood(NIGHT, from.x, from.y);
+      stage.current?.collapse(from.x, from.y, NIGHT);
+      setTold(told + 1);
+      return setScene("guess");
+    }
+    // the squares fill the boxes of the new page: it has to be there first
+    flushSync(() => {
+      flood(next.ground, from.x, from.y);
+      setLanded(false);
+      setTold(told + 1);
+      setScene("fact");
+    });
+    const done = () => setLanded(true);
+    if (!stage.current) return done();
+    const counter = slot.current?.querySelector<HTMLElement>("[data-counter]");
+    next.play(stage.current, {
+      from,
+      lanes: lanes(),
+      count(text, scale = 1) {
+        if (!counter?.firstElementChild) return;
+        counter.firstElementChild.textContent = text;
+        counter.style.scale = String(scale);
+      },
+      done,
+    });
   }
 
   function bet(choice: number) {
@@ -298,13 +343,13 @@ export function Story({ locale }: { locale: Locale }) {
       setScene("race");
     });
     const finish = () => {
-      const lane = lanes.current[first]?.getBoundingClientRect();
+      const lane = lanes()[first]?.getBoundingClientRect();
       const { color } = winner;
       flushSync(() => {
         flood(color, lane && lane.left + lane.width / 2, lane?.bottom);
         setScene("winner");
       });
-      stage.current?.crown(first, inkOn(color), color);
+      stage.current?.crown(first, color);
       const block = slot.current?.getBoundingClientRect();
       if (choice === first && block)
         // as the winner's block lands
@@ -321,7 +366,7 @@ export function Story({ locale }: { locale: Locale }) {
     };
     if (!stage.current) return finish();
     stage.current.race(
-      lanes.current.filter((lane) => lane !== null),
+      lanes(),
       deal(
         runners.map((runner) => runner.share),
         daysSoFar(),
@@ -336,7 +381,27 @@ export function Story({ locale }: { locale: Locale }) {
   }
 
   const counting = charging === "yes" || charging === "full";
-  const pace = year ? year.total / year.days.length : 0;
+
+  /** Is the number a lot? The only fair ruler is the same person a year ago. */
+  function compared({ total, lastYear, days }: Year) {
+    const pace = total / days.length;
+    if (!total) return words.number.none;
+    if (!lastYear)
+      return pace >= 1
+        ? words.number.daily({ pace: digits.format(Math.round(pace)) })
+        : words.number.slowly({ pace: digits.format(1 / pace) });
+    const times = total / lastYear;
+    const last = digits.format(lastYear);
+    if (times >= 2.5)
+      return words.number.times({
+        times: digits.format(times < 10 ? times : Math.round(times)),
+      });
+    if (times >= 1.05)
+      return words.number.more({ percent: percent(times - 1) });
+    return times > 0.95
+      ? words.number.same({ last })
+      : words.number.less({ last });
+  }
 
   /** What each scene says, if it says anything. */
   function voice(): Voice | null {
@@ -373,17 +438,14 @@ export function Story({ locale }: { locale: Locale }) {
           text: charging === "early" ? words.hold.early : words.hold.text,
         };
       case "number":
-        if (!landed) return null;
+        if (!landed || !year) return null;
         return {
           small: true,
           title: words.number.title,
-          text:
-            pace === 0
-              ? words.number.none
-              : pace >= 1
-                ? words.number.daily({ pace: digits.format(Math.round(pace)) })
-                : words.number.slowly({ pace: digits.format(1 / pace) }),
+          text: compared(year),
         };
+      case "fact":
+        return fact && (landed ? fact.answer : fact.ask);
       case "guess":
         return { title: words.guess.title, text: words.guess.text };
       case "race":
@@ -413,14 +475,20 @@ export function Story({ locale }: { locale: Locale }) {
     },
     busy: { label: words.busy.go, run: () => setAttempt(attempt + 1) },
     graph: { label: words.graph.go }, // a tap anywhere on the scene does it
-    winner: { label: words.winner.go, run: again },
   };
-  if (landed)
-    next.number =
-      languages.length > 1
-        ? { label: words.number.go, run: ask }
-        : { label: words.winner.go, run: again };
+  const onward = {
+    label: told < chapters.length - 1 ? words.go : words.winner.go,
+    run: forward,
+  };
+  if (scene === "winner" || landed)
+    next.number = next.fact = next.winner = onward;
   const step = next[scene];
+  // the number and whatever answers like it have their words below the squares
+  const below = scene === "number" || said?.small;
+  // what the squares spell, for those who can't see them
+  const figure =
+    landed &&
+    (scene === "number" ? year && digits.format(year.total) : fact?.figure);
   const racing = scene === "guess" || scene === "race";
   const row = "justify-center gap-2 sm:gap-6"; // lanes and their buttons line up
   const button =
@@ -468,7 +536,7 @@ export function Story({ locale }: { locale: Locale }) {
               <div
                 className="flood absolute inset-0"
                 style={{
-                  background: `color-mix(in oklab, ${color} 45%, ${LAWN})`,
+                  background: `color-mix(in oklab, ${color} 45%, ${color === PAPER ? LAWN : PAPER})`,
                 }}
               />
             )}
@@ -513,12 +581,12 @@ export function Story({ locale }: { locale: Locale }) {
               aria-live="polite"
               // the number's own words come below it
               className={`w-full short:col-start-1 short:row-start-1 short:mt-0 short:self-center ${
-                scene === "number"
+                below
                   ? "order-1 mb-6 min-h-40 short:mb-0 short:min-h-0"
                   : "mt-[3vh] min-h-32"
               }`}
             >
-              {scene === "number" && landed && year && (
+              {figure && (
                 <p
                   className={
                     squares === "none"
@@ -526,7 +594,7 @@ export function Story({ locale }: { locale: Locale }) {
                       : "sr-only"
                   }
                 >
-                  {digits.format(year.total)}
+                  {figure}
                 </p>
               )}
               <AnimatePresence mode="popLayout">
@@ -592,19 +660,20 @@ export function Story({ locale }: { locale: Locale }) {
               // watches it and keeps the shape inside.
               <div
                 ref={slot}
-                className={`@container my-4 flex min-h-0 w-full flex-1 self-center sm:my-8 short:col-start-2 short:row-start-1 short:my-4 short:h-full short:justify-self-center ${
+                className={`[container-type:size] my-4 flex min-h-0 w-full flex-1 self-center sm:my-8 short:col-start-2 short:row-start-1 short:my-4 short:h-full short:justify-self-center ${
                   scene === "winner"
                     ? "mb-20 max-w-[min(80%,28rem)] sm:mb-20 short:mb-20"
                     : ""
-                } ${scene === "number" ? "sm:mt-4 sm:mb-14" : ""} ${racing ? row : ""}`}
+                } ${below ? "sm:mt-4 sm:mb-14" : ""} ${racing ? row : ""}`}
               >
+                {fact?.page && (
+                  <Fragment key={fact.id}>{fact.page(landed)}</Fragment>
+                )}
                 {racing &&
-                  runners.map((runner, i) => (
+                  runners.map((runner) => (
                     <div
                       key={runner.name}
-                      ref={(element) => {
-                        lanes.current[i] = element;
-                      }}
+                      data-lane
                       className="min-w-0 max-w-44 flex-1"
                     />
                   ))}
@@ -661,7 +730,7 @@ export function Story({ locale }: { locale: Locale }) {
               <footer className="relative z-20 order-2 flex min-h-16 justify-center short:col-start-1 short:row-start-2">
                 {step && (
                   <button
-                    key={scene}
+                    key={`${scene}${told}`}
                     type="button"
                     // biome-ignore lint/a11y/noAutofocus: the last button is gone, and a keyboard would start over from the top
                     autoFocus

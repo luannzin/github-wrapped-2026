@@ -1,12 +1,15 @@
 import { expect, test } from "bun:test";
 import {
   type Box,
+  bars,
   block,
   deal,
   graph,
   number,
   type Slot,
+  tower,
   towers,
+  word,
 } from "./shapes";
 
 const box: Box = { x: 1, y: -2, w: 10, h: 8 };
@@ -48,10 +51,44 @@ test("every number fits its box with all its cells filled", () => {
   }
 });
 
+test("every word fits its box, whole, be the box tall or wide", () => {
+  const boxes = [box, { x: 0, y: 0, w: 9, h: 14 }, { x: 0, y: 0, w: 30, h: 9 }];
+  for (const text of ["UI", "FIX", "ENHANCE", "ABCDEFGHIJ", "KLMNOPQRST", "WM"])
+    for (const shape of boxes) {
+      const slots = word(text, 353, shape);
+      inside(slots, shape);
+      // every cell has a square at the front, so no letter has holes
+      const spots = slots.map((s) => `${s.x},${s.y}`);
+      const front = spots.filter((_, i) => slots[i].z === 0);
+      expect(new Set(front).size).toBe(new Set(spots).size);
+      expect(front.length).toBe(new Set(spots).size);
+    }
+});
+
+test("a word stays on one line until it would be tiny", () => {
+  const phone: Box = { x: 0, y: 0, w: 342, h: 500 };
+  const gapOf = (text: string) => {
+    const rows = [...new Set(word(text, 353, phone).map((s) => s.y))].sort(
+      (a, b) => a - b,
+    );
+    return Math.max(...rows.slice(1).map((y, i) => y - rows[i])) / rows.length;
+  };
+  // two lines leave a gap of four rows between them
+  expect(gapOf("ENHANCE")).toBeLessThan(gapOf("ABCDEFGHIJ"));
+});
+
 test("the winner's block fits its box whatever its size", () => {
   for (const count of [1, 2, 89, 152, 350]) {
     const slots = block(count, box);
     expect(slots).toHaveLength(count);
+    inside(slots, box);
+  }
+});
+
+test("a streak of any length is a tower that fits its box", () => {
+  for (const length of [3, 9, 39, 104, 365]) {
+    const slots = tower(length, box);
+    expect(slots).toHaveLength(length);
     inside(slots, box);
   }
 });
@@ -64,5 +101,13 @@ test("towers share out every square, the biggest on top", () => {
   const boxes = parts.map((_, i) => ({ x: i * 3, y: 0, w: 2.6, h: 12 }));
   towers(parts, boxes).forEach((slots, i) => {
     inside(slots, boxes[i]);
+  });
+});
+
+test("bars start at the left edge of their boxes", () => {
+  const boxes = [0, 2, 4].map((y) => ({ x: 1, y, w: 12, h: 1.5 }));
+  bars([116, 80, 3], boxes).forEach((slots, i) => {
+    inside(slots, boxes[i]);
+    expect(slots[0].x).toBeLessThan(-5 + 0.5);
   });
 });
