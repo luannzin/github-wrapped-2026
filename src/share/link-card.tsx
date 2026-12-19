@@ -2,8 +2,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { type Locale, translations } from "@/i18n/generated";
+import type { PetName } from "@/lib/pet";
 import { daysSoFar, YEAR, type Year } from "@/lib/year";
-import { GRASS, INK, PAPER } from "@/story/colors";
+import { GRASS, INK, LAWN, PAPER } from "@/story/colors";
+import { type Cell, cellsOf } from "@/story/pets";
 import { columnOf, graph, number, rowOf, type Slot } from "@/story/shapes";
 
 // The image of a pasted link, 1200 by 630: the first poster, lying down. Often
@@ -18,7 +20,7 @@ const SIZE = { width: 1200, height: 630 };
 const EDGE = 60;
 const WIDE = SIZE.width - EDGE * 2;
 const FLOOR = 468; // where the graph starts: everybody else stands on it
-const FACE = 290;
+const FACE = 828; // where whoever stands on it starts
 
 // The weights the page uses, cut from its typeface: this renderer can't read a
 // variable font. Licence in fonts/OFL.txt
@@ -93,10 +95,51 @@ function Squares({ slots, levels }: { slots: Slot[]; levels: number[] }) {
   );
 }
 
-/** The square that is the person in the story (the feat. scene), on top of the
- *  graph, with the scarf their animal wears: the colour of their language. The
- *  animal itself takes the commits, and those cost GitHub points. */
-function Me({ size, scarf }: { size: number; scarf?: string }) {
+/** Their animal, on top of the graph: cut out of white paper, as the stickers of
+ *  the last card are, so that a green one is seen on the green. */
+function Animal({ cells }: { cells: Cell[] }) {
+  const cell = 19.8; // the tallest is 17 of them, and ends under the question
+  const rim = 10;
+  const at = cells.map(({ x, y, color }) => ({
+    x: FACE + rim + x * cell,
+    y: FLOOR - rim - (y + 1) * cell,
+    color,
+  }));
+  return (
+    <svg aria-hidden="true" {...whole}>
+      {[8, 0].map((down) =>
+        at.map(({ x, y }) => (
+          <rect
+            key={`${x} ${y} ${down}`}
+            x={x - rim + down / 2}
+            y={y - rim + down}
+            width={cell + rim * 2}
+            height={cell + rim * 2}
+            rx={rim}
+            fill={down ? SHADE : PAPER}
+          />
+        )),
+      )}
+      {at.map(({ x, y, color }) => (
+        <rect
+          key={`${x} ${y}`}
+          x={x + 0.5}
+          y={y + 0.5}
+          width={cell - 1}
+          height={cell - 1}
+          rx="2.5"
+          fill={color}
+        />
+      ))}
+    </svg>
+  );
+}
+
+/** The square that is the person in the story (the feat. scene), in the same
+ *  place, for when nobody knows their animal yet. It wears the same scarf: the
+ *  colour of their language. */
+function Me({ scarf }: { scarf?: string }) {
+  const size = 290;
   return (
     <svg
       aria-hidden="true"
@@ -105,7 +148,7 @@ function Me({ size, scarf }: { size: number; scarf?: string }) {
       viewBox="-8 -14 130 120"
       style={{
         position: "absolute",
-        left: SIZE.width - EDGE - size * 1.06,
+        left: FACE,
         top: FLOOR - size * 1.12,
       }}
     >
@@ -134,11 +177,13 @@ function Me({ size, scarf }: { size: number; scarf?: string }) {
   );
 }
 
-/** Somebody's year, or an invitation when there is no year to show. */
+/** Somebody's year, or an invitation when there is no year to show. `pet` is the
+ *  animal the story tells them they are, if it is known. */
 export async function linkCard(
   year: Year | null,
   locale: Locale,
   headers?: Record<string, string>,
+  pet?: PetName,
 ) {
   const words = translations[locale].share.link;
   const total = year?.total
@@ -148,7 +193,7 @@ export async function linkCard(
   const digits = total ?? String(YEAR);
   // a digit of this face takes about 0.62em, and what parts the thousands half
   const long = 0.62 * digits.replace(/\D/g, "").length + 0.3;
-  const tall = Math.min(286, (WIDE - FACE - 40) / long);
+  const tall = Math.min(286, (FACE - EDGE - 28) / long);
   const handle = `@${year?.login}`;
   const [black, bold] = await fonts;
   return new ImageResponse(
@@ -188,7 +233,11 @@ export async function linkCard(
           levels={Array.from({ length: days }, (_, day) => 2 + (day % 3))}
         />
       )}
-      {year && <Me size={FACE} scarf={year.languages[0]?.color} />}
+      {pet ? (
+        <Animal cells={cellsOf(pet, year?.languages[0]?.color ?? LAWN)} />
+      ) : (
+        year && <Me scarf={year.languages[0]?.color} />
+      )}
       {year ? (
         <div
           style={{

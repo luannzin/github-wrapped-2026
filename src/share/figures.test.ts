@@ -19,19 +19,14 @@ const sides = ({ x, y, w, h }: ReturnType<typeof around>) => ({
 const room = sides(box);
 
 const totals = [300, 900, 1089, 1080, 990, 1010, 250];
-const contained: Figure[] = [
-  { kind: "giant", day: 200, times: 2 },
-  ...[3, 39, 93, 104, 353].flatMap((length) =>
+const cells = cellsOf("cat", "#3178c6");
+
+test("a figure is made of the days there are, inside its box", () => {
+  for (const figure of [3, 39, 93, 104, 353].flatMap((length) =>
     [true, false].map(
       (stands): Figure => ({ kind: "tower", first: 0, length, stands }),
     ),
-  ),
-  { kind: "columns", totals, best: 2 },
-  { kind: "bubble", shares: [0.2, 0.43, 0.1], best: 1 },
-];
-
-test("a figure is made of the days there are, inside its box", () => {
-  for (const figure of contained) {
+  )) {
     const { poses } = made(figure);
     expect(poses.length).toBeLessThanOrEqual(COUNT);
     const { left, right, top, bottom } = sides(around(used(poses)));
@@ -42,26 +37,39 @@ test("a figure is made of the days there are, inside its box", () => {
   }
 });
 
-test("a number is never stretched, and the days left lie at the foot", () => {
-  for (const text of ["4", "5.774", "88,888"]) {
-    const { poses, foot = 0 } = build(
-      { kind: "digits", text },
-      COUNT,
-      { ...box, y: -600, h: 440 },
-      look,
-    );
-    const digits = used(poses).filter(({ y }) => y > foot);
-    const { left, right, top } = sides(around(digits));
-    expect(left).toBeCloseTo(room.left, 0);
-    expect(right).toBeLessThanOrEqual(room.right + 1);
-    expect(top).toBeCloseTo(-380, 0);
-    // the drawing of a digit is 12 squares tall
-    expect(new Set(digits.map(({ y }) => Math.round(y))).size).toBe(12);
-    const rest = used(poses).filter(({ y }) => y <= foot);
-    expect(digits.length + rest.length).toBe(COUNT);
-    // under the last word there can be
-    expect(sides(around(rest)).top).toBeLessThan(-1340);
-  }
+/** The highest corner of any of them, however much it leans. */
+const crest = (poses: Pose[]) =>
+  Math.max(
+    ...poses.map(({ y, s, turn = 0 }) => {
+      const lean = Math.abs(Math.cos(turn)) + Math.abs(Math.sin(turn));
+      return y + (s / 2) * lean;
+    }),
+  );
+
+test("a number is never stretched, and the days left lie under the words", () => {
+  for (const text of ["4", "965", "5.774", "88,888"])
+    for (const said of [300, 620, 900]) {
+      const { poses, foot = 0 } = build(
+        { kind: "digits", text },
+        COUNT,
+        { ...box, y: -600, h: 440 },
+        look,
+        said,
+      );
+      const digits = used(poses).filter(({ y }) => y > foot);
+      const { left, right, top } = sides(around(digits));
+      expect(left).toBeCloseTo(room.left, 0);
+      expect(right).toBeLessThanOrEqual(room.right + 1);
+      expect(top).toBeCloseTo(-380, 0);
+      // the drawing of a digit is 12 squares tall
+      expect(new Set(digits.map(({ y }) => Math.round(y))).size).toBe(12);
+      const rest = used(poses).filter(({ y }) => y <= foot);
+      expect(digits.length + rest.length).toBe(COUNT);
+      expect(crest(rest)).toBeLessThanOrEqual(foot - said);
+      // and from side to side
+      expect(sides(around(rest)).left).toBeLessThan(0);
+      expect(sides(around(rest)).right).toBeGreaterThan(1080);
+    }
 });
 
 test("one that bleeds never runs out of days", () => {
@@ -69,13 +77,27 @@ test("one that bleeds never runs out of days", () => {
     { kind: "flag" },
     { kind: "blocks", word: "UI" },
     { kind: "blocks", word: "REFACTORAR" },
-    { kind: "duo", size: 0.4, color: "#d97757" },
+    { kind: "duo", size: 0.5, color: "#d97757" },
+    { kind: "duo", size: 0.92, color: "#d97757" },
     { kind: "digits", text: "05:22", moon: 12 },
+    { kind: "giant", day: 200, times: 2 },
+    { kind: "columns", totals, best: 2 },
+    { kind: "bubble", shares: [0.2, 0.43, 0.1], best: 1 },
+    { kind: "animal", cells },
+    { kind: "me", shades: [] },
   ] as Figure[]) {
     const { poses } = made(figure);
     expect(poses.length).toBeLessThanOrEqual(COUNT);
-    expect(used(poses).every(({ s }) => s > 0)).toBe(true);
+    expect(used(poses).every(({ s, x, y }) => s > 0 && x + y < 1e4)).toBe(true);
   }
+});
+
+test("who says the number 1 language is under what it says", () => {
+  const figure: Figure = { kind: "bubble", shares: [0.2, 0.43, 0.1], best: 1 };
+  const [said, who] = made(figure).parts.map(sides);
+  expect(who.top).toBeLessThan(said.bottom);
+  expect(said.top).toBeLessThanOrEqual(room.top + 1);
+  expect(who.bottom).toBeGreaterThan(room.bottom);
 });
 
 test("what is bigger is as much bigger as it was", () => {
@@ -87,14 +109,14 @@ test("what is bigger is as much bigger as it was", () => {
   }
 
   const { parts } = made({ kind: "columns", totals, best: 2 });
-  const row = parts[2].h / 16;
-  parts.forEach(({ h }, i) => {
+  const names = 70; // over each of them
+  parts.forEach(({ y, h }, i) => {
+    if (i === 2) return;
     // whole rows: never more than one away
-    expect(Math.abs(h - (parts[2].h * totals[i]) / 1089)).toBeLessThan(
-      row * 1.5,
-    );
-    // and the one that came close is still seen to lose
-    if (i !== 2) expect(h).toBeLessThan(parts[2].h - row / 2);
+    const right = (parts[3].h * totals[i]) / totals[3];
+    expect(Math.abs(h - right)).toBeLessThan(parts[3].h / 8);
+    // and the best one flies over all of them and what they are called
+    expect(y + h / 2 + names).toBeLessThan(sides(parts[2]).bottom);
   });
 });
 
@@ -128,10 +150,11 @@ test("a streak has all its days, and leans only once it ended", () => {
 });
 
 test("the animal in front stands in the window of its card", () => {
-  const sticker = { cells: cellsOf("cat", "#3178c6") } as Sticker;
+  const sticker = { cells } as Sticker;
   const size = box.w / CARD.w;
   const { poses } = made({ kind: "hand", stickers: [sticker], first: 0 });
-  const { left, right, top, bottom } = sides(around(used(poses)));
+  const it = used(poses).slice(0, cells.length);
+  const { left, right, top, bottom } = sides(around(it));
   expect(left).toBeGreaterThanOrEqual(room.left + WINDOW.x * size);
   expect(right).toBeLessThanOrEqual(room.right - WINDOW.x * size);
   expect(top).toBeLessThanOrEqual(room.top - WINDOW.y * size);

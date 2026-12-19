@@ -55,6 +55,11 @@ const arch = (u: number) => Math.sin(Math.PI * u);
 /** What something does after it hits: out, back and out again, less each time. */
 const ring = (since: number, fade = 0.26, speed = 0.75) =>
   since > 0 ? Math.exp(-since * fade) * Math.sin(since * speed) : 0;
+/** Who opens the film can't stand still: on the first two beats it hops this
+ *  high, in stage units, and then it blinks. */
+const hop = (now: number) =>
+  now > 0 && now < BEAT * 2 ? arch((now % BEAT) / BEAT) ** 0.8 * 0.5 : 0;
+const shut = (now: number) => now > BEAT * 2 + 3 && now < BEAT * 2 + 8;
 /** Always the same luck for the same square. */
 const dice = (i: number, throwing = 0) => {
   const wild = Math.sin(i * 127.1 + throwing * 311.7 + 1) * 43758.5453;
@@ -697,12 +702,13 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
           grow *= 1 + hit * 0.3;
           at.z += Math.max(0, hit) * Math.min(1, after) * 0.6;
         } else {
-          // the year fills in, week by week
+          // whole from the first frame, and the year goes over it week by week
           const on = (columnOf(i) / (columnOf(count - 1) + 1)) * FILL;
-          const hit = now - on + 1;
-          grow = Math.min(1, 0.6 + Math.max(0, hit) * 0.2) + ring(hit) * 0.75;
+          const hit = now - on;
+          grow = 1 + ring(hit) * 0.25;
           at.z += Math.max(0, ring(hit)) * 2.5;
           light = hit > 0 ? Math.exp(-hit * 0.3) * 0.6 : 0;
+          at.y += hop(now);
         }
       } else if (i < count + EYES) {
         // ---- eyes: shut before anybody leaves, open when all have landed
@@ -830,10 +836,14 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
             uSheen.value = ((now - BAR - 20) % 74) / 26 - 1;
           }
         }
-        // and the low hit under that beat is felt on what is loud
-        if (!leaving && to && (how === "slam" || how === "pop"))
-          grow *= 1 + ring(now - BEAT * 2, 0.3, 0.6) * 0.06;
+        if (!leaving) {
+          // and the low hit under that beat is felt on what is loud
+          if (to && (how === "slam" || how === "pop"))
+            grow *= 1 + ring(now - BEAT * 2, 0.3, 0.6) * 0.06;
+          if (!to && how === "pop") up += hop(now) * UNIT;
+        }
         put(piece, aside, up, grow);
+        if (!to && how === "pop" && shut(now)) mesh.scale.y *= 0.12;
         mesh.rotation.z = lean - piece.turn;
         uSeen.value = clamp(seen, 0, 1);
       }
@@ -1010,6 +1020,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
       written.forEach((mark, i) => {
         // all of them by the second beat, however many
         mark.at = 6 + i * Math.min(2, 20 / written.length);
+        mark.stayed = !at;
       });
       const stuck = (stickers ?? []).map(({ page, spot, turn }, i) => {
         const whole = { x: 0, y: 0, w: spot.w, h: spot.h };

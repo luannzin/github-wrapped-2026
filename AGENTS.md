@@ -67,13 +67,14 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `/{handle}#{chapter}` opens the story on that screen: the panel's code sends the phone there. A chapter's `id` is its address
 - Everything on screen is true. A joke carries a real number; a screen with nothing true to say is skipped. When only part of the commits was read, say how often (`onceIn`), not how many
 - Nothing private leaves the server: languages count public repositories only
-- The link's image reads the year from `/api/year/{handle}`, never from GitHub, so a pasted link costs no points
+- The link's image asks `/api/year/{handle}` and `/api/commits/{handle}`, never GitHub, so a link to a story somebody played costs no points. It waits 2.5 seconds for the commits. The animal on it is never another than the story's: without all of the commits it is the white square, kept for a minute
 - A picture is ready before the button is pressed, and `stage.picture` leaves the scene exactly as it was. While it draws, `home` is a box and not an `Element`: a scene that stands on other elements asks `lanesOf`. Given a `figure`, it draws that, whatever the scene is doing
 - Every screen with a fact has a `Card`, and the share button is on all of them. A `Card` has the scene's colours unless it brings its own
 - The posters are one set and each carries its number in it: a new chapter's `id` goes into `SET` in `picture.ts`, in the order of the story
 - Nothing on a picture is cut with an ellipsis or hidden under something else. A long name changes the layout first (a sticker with a line of its own, the short ones sharing another), then breaks where one of its words ends, and only then shrinks. Try it with a repository of 90 letters and a handle of 39
 - A picture doesn't explain what it already shows: no caption that names the drawing
-- The three layers of a poster stay apart, with nothing of one drawn on another: they move on their own in the film, which knows nothing about where a word is and finds the lines by looking. A finish lights the paper and the squares, never the words or the stickers
+- The three layers of a poster stay apart, with nothing of one drawn on another: they move on their own in the film, which knows nothing about where a word is and finds the lines by looking. A finish lights the paper and the squares, never the words or the stickers, and the light goes down on whole rows of a text: around a line of it, it is a smudge
+- On a poster with a `figure` the pile of the stage isn't seen. The days a figure has no place for go in its own `heap`, from side to side and never over the words
 - A screen is in the film and in the gallery because it is in `screensOf` of `story.tsx`, which plays it on a stage nobody sees: a scene only touches its lanes and the `Stage` it is given, and with `calm` it makes no noise, no vibration and no confetti
 - What they see is what they post: the poster in the hand, the picture and the film all go through `coat.ts`. Text reads at 4.5:1 in every finish, measured on the render
 - A share starts from a file that is already there. Nothing is awaited between the tap and `navigator.share`
