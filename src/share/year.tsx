@@ -80,8 +80,9 @@ export function ShareYear({
   };
   // a browser that can't make them out of sight only has them in matte
   const finish = progress === null && !wear ? "matte" : chosen;
-  // the card on its own is there before all the others
-  const shot = usePicture(card, stage, finish, after);
+  // the card on its own is there before all the others, as they wanted it then
+  const [first] = useState(finish);
+  const shot = usePicture(card, stage, first, after);
   const panel = usePanel();
   const sheet = useSheet();
   const poster = useId();
@@ -111,8 +112,8 @@ export function ShareYear({
   const shown = cards.find(({ id }) => id === front) ?? sum;
   /** The poster of a screen, in the last finish there is of it. */
   const pictureOf = (id: string) => {
-    const made = pictures.find((one) => one.id === id);
-    return id === sum.id && made?.finish !== finish ? (shot ?? made) : made;
+    const made = pictures.find((one) => one.id === id) ?? null;
+    return id === sum.id && (!made || first === finish) ? (shot ?? made) : made;
   };
   const picture = pictureOf(front);
   const file = filming
@@ -176,7 +177,7 @@ export function ShareYear({
           </span>
         </Liquid>
         <span className="absolute inset-y-0 start-4 grid place-items-center">
-          <Print shot={shot} id={poster} />
+          <Print shot={pictureOf(sum.id)} id={poster} />
         </span>
       </motion.button>
       <Frame

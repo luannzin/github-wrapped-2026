@@ -210,10 +210,10 @@ export function makeReel(
   const alone = (error: unknown) => {
     if (gone) return;
     console.error(error);
-    worker.terminate();
-    change({ progress: null, wear: undefined, peel: undefined });
-    if (begun) return;
+    change({ progress: null });
+    if (begun) return; // only the film is lost
     begun = true;
+    worker.terminate();
     draw().catch(console.error);
   };
   const asked: ((parts: ImageBitmap[]) => void)[] = [];

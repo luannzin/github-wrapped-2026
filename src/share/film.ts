@@ -166,9 +166,17 @@ function blank(w: number, h: number) {
   ];
 }
 
+/** A layer brought from the GPU once, and not for every piece cut out of it. */
+function held(layer: ImageBitmap) {
+  const [page, pen] = blank(WIDTH, HEIGHT);
+  pen.drawImage(layer, 0, 0);
+  layer.close();
+  return page;
+}
+
 /** Where there is something on a picture, from top to bottom: each line, or each
  *  thing. What is at most this near is one, in grains. */
-function partsOf(page: ImageBitmap, aside: number, under: number): Spot[] {
+function partsOf(page: OffscreenCanvas, aside: number, under: number): Spot[] {
   const [w, h] = [WIDTH / GRAIN, HEIGHT / GRAIN];
   const [, pen] = blank(w, h);
   pen.drawImage(page, 0, 0, w, h);
@@ -519,7 +527,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
     stick: STUCK,
   };
   function pieceOf(
-    layer: ImageBitmap,
+    layer: OffscreenCanvas | ImageBitmap,
     part: Spot,
     z: number,
     how: Piece["how"],
@@ -934,7 +942,9 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
   return {
     /** Takes a poster and keeps what moves of it. Says how many there are. */
     add(plate: Plate) {
-      const { ground, ink, paper, words, marks, shot, stickers } = plate;
+      const { ground, ink, shot, stickers } = plate;
+      const [paper, words] = [plate.paper, plate.words].map(held);
+      const marks = plate.marks && held(plate.marks);
       casts.push(castOf(shot));
       const at = casts.length - 1;
       const [small, pen] = blank(WIDTH / 8, HEIGHT / 8);
@@ -1005,7 +1015,6 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
         ...stuck,
       ]);
       if (at) flights.push(flightTo(at, Boolean(stickers)));
-      for (const layer of [paper, words, marks]) layer?.close();
       return casts.length;
     },
 

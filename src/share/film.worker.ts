@@ -122,10 +122,15 @@ async function make(): Promise<boolean> {
     return true;
   }
   if (!music || made.has(wanted)) return false;
-  const whole = await roll(music, wanted);
-  if (whole) {
-    made.add(wanted);
-    tell({ film: whole, finish: wanted });
+  try {
+    const whole = await roll(music, wanted);
+    if (whole) {
+      made.add(wanted);
+      tell({ film: whole, finish: wanted });
+    }
+  } catch (error) {
+    music = undefined; // the pictures go on without it
+    tell({ failed: String(error) });
   }
   return true;
 }
