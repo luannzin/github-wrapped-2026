@@ -67,7 +67,7 @@ export default {
     },
     post: {
       en: "{days} days in a row on GitHub, from {first} to {last}. Beat that.",
-      pt: "{days} dias seguidos no GitHub, de {first} a {last}. Duvido ganhar.",
+      pt: "{days} dias seguidos no GitHub, de {first} a {last}. Quero ver tu ganhar.",
     },
     textAlive: {
       en: "Since {first}, and still going.",
@@ -75,7 +75,7 @@ export default {
     },
     postAlive: {
       en: "{days} days in a row on GitHub, and still going. Beat that.",
-      pt: "{days} dias seguidos no GitHub, e ainda não parei. Duvido ganhar.",
+      pt: "{days} dias seguidos no GitHub, e ainda não parei. Quero ver tu ganhar.",
     },
   },
   language: {
@@ -187,8 +187,8 @@ export default {
       pt: "Quer nos Stories? Aponta a câmera do celular pra cá.",
     },
     failed: {
-      en: "Your browser didn’t let me do that. Save the image instead.",
-      pt: "Teu navegador não deixou. Salva a imagem que dá no mesmo.",
+      en: "Your browser didn’t let me copy. Save the image: your link is on it.",
+      pt: "Teu navegador não deixou copiar. Salva a imagem: teu link tá nela.",
     },
   },
 };

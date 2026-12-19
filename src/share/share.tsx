@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
+  type CSSProperties,
   type RefObject,
   useEffect,
   useId,
@@ -135,7 +136,7 @@ const addressOf = ({ handle }: Card) => `${window.location.origin}/${handle}`;
 /** A button of the panel: an outline, because a tint behind the words would
  *  take some languages' colours under 4.5:1. */
 const CHOICE =
-  "min-h-12 rounded-xl ring-2 ring-(--ground)/25 ring-inset transition-[scale,--tw-ring-color] duration-150 active:scale-[0.97] hover:ring-(--ground)";
+  "min-h-12 rounded-xl ring-2 ring-(--ink)/25 ring-inset transition-[scale,--tw-ring-color] duration-150 hover:ring-(--ink) contrast-more:ring-(--ink) motion-safe:active:scale-96";
 
 /** The poster itself, coming out of the top of the button when it is ready. */
 function Print({ shot, id }: { shot: Shot | null; id: string }) {
@@ -168,7 +169,7 @@ function Print({ shot, id }: { shot: Shot | null; id: string }) {
               alt=""
               draggable={false}
               transition={SPRING_LAYOUT}
-              className="size-full rounded-[5px] ring-2 ring-(--ink) transition-[translate] duration-200 group-hover:-translate-y-1 motion-reduce:transform-none"
+              className="size-full rounded-[5px] ring-2 ring-(--ink) transition-[translate] duration-200 motion-safe:group-hover:-translate-y-1"
             />
           </motion.span>
         ) : (
@@ -234,25 +235,27 @@ function Panel({
       onClose={leave}
       className="m-0 size-full max-h-none max-w-none overflow-y-auto overscroll-contain bg-transparent outline-none backdrop:bg-transparent"
     >
-      <AnimatePresence onExitComplete={() => dialog.current?.close()}>
+      <AnimatePresence>
         {open && (
-          <div
-            key="panel"
-            className="grid min-h-full place-items-center p-4 text-(--ground)"
-          >
-            <motion.button
-              type="button"
-              tabIndex={-1}
-              aria-hidden
+          <div key="panel" className="grid min-h-full place-items-center p-4">
+            <motion.div
+              role="presentation" // Escape and the close button do the same
               onClick={leave}
               className="fixed inset-0 bg-(--ground)/80"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2, ease: EASE_OUT }}
+              transition={{ duration: 0.16, ease: EASE_OUT }}
             />
             <motion.div
-              className="relative flex w-full max-w-sm flex-col items-center gap-5 rounded-3xl bg-(--ink) p-5 sm:w-auto sm:max-w-none sm:flex-row sm:items-stretch sm:gap-6 sm:p-6"
+              // the scene's colours the other way round, focus rings included
+              style={
+                {
+                  "--ground": card.ink,
+                  "--ink": card.ground,
+                } as CSSProperties
+              }
+              className="relative flex w-full max-w-sm flex-col items-center gap-5 rounded-4xl bg-(--ground) p-5 text-(--ink) sm:w-auto sm:max-w-none sm:flex-row sm:items-stretch"
               initial={{
                 opacity: 0,
                 y: reduce ? 0 : 24,
@@ -263,6 +266,12 @@ function Panel({
                 opacity: 0,
                 y: reduce ? 0 : 12,
                 scale: reduce ? 1 : 0.98,
+                transition: { duration: 0.16, ease: EASE_OUT },
+              }}
+              // The page is back in reach as soon as this is gone, while the
+              // poster is still on its way to the button
+              onAnimationComplete={(to: { opacity?: number }) => {
+                if (to.opacity === 0) dialog.current?.close();
               }}
               transition={SPRING_LAYOUT}
             >
@@ -277,14 +286,14 @@ function Panel({
                     alt={words.picture({
                       title: card.title.replace("\n", " "),
                     })}
-                    className="size-full rounded-2xl"
+                    className="size-full rounded-xl"
                     transition={SPRING_LAYOUT}
                   />
                 )}
               </div>
               <div className="flex w-full flex-col gap-2 sm:w-80 sm:pt-12">
                 <DoneButton
-                  className={`${act} bg-(--ground) text-(--ink)`}
+                  className={`${act} bg-(--ink) text-(--ground)`}
                   label={words.save}
                   done={words.saved}
                   icon={
@@ -328,7 +337,7 @@ function Panel({
                   }
                   run={() => copy(() => navigator.clipboard.writeText(link))}
                 />
-                <div className="grid grid-cols-3 gap-2">
+                <div className="mt-2 grid grid-cols-3 gap-2">
                   <Post
                     href={`https://wa.me/?text=${both}`}
                     label={words.send}
@@ -374,7 +383,7 @@ function Panel({
                 type="button"
                 onClick={leave}
                 aria-label={words.close}
-                className="absolute end-2 top-2 grid size-12 cursor-pointer place-items-center rounded-xl transition-[scale] duration-150 hover:scale-110 active:scale-[0.97]"
+                className="absolute end-2 top-2 grid size-12 cursor-pointer place-items-center rounded-xl transition-[scale] duration-150 motion-safe:active:scale-96 motion-safe:hover:scale-110"
               >
                 <Icon d="m6.5 6.5 11 11m0-11-11 11" />
               </button>

@@ -3,7 +3,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { EASE_OUT, SPRING_SWAP } from "./ease";
+import { EASE_OUT } from "./ease";
 import { TextMorph } from "./text-morph";
 
 const EXIT = { duration: 0.12, ease: EASE_OUT } as const;
@@ -17,13 +17,13 @@ const DRAW = { duration: 0.28, ease: EASE_OUT, delay: 0.06 } as const;
 const ICON_VARIANTS = {
   enter: (reduce: boolean) => ({
     opacity: 0,
-    scale: reduce ? 1 : 0.5,
+    scale: reduce ? 1 : 0.25,
     filter: reduce ? "blur(0px)" : "blur(4px)",
   }),
   center: { opacity: 1, scale: 1, filter: "blur(0px)" },
   exit: (reduce: boolean) => ({
     opacity: 0,
-    scale: reduce ? 1 : 0.5,
+    scale: reduce ? 1 : 0.25,
     filter: reduce ? "blur(0px)" : "blur(4px)",
     transition: EXIT,
   }),
@@ -82,7 +82,12 @@ export function DoneButton({
               initial="enter"
               animate="center"
               exit="exit"
-              transition={{ ...SPRING_SWAP, opacity: FADE_IN }}
+              transition={{
+                type: "spring",
+                duration: 0.3,
+                bounce: 0,
+                opacity: FADE_IN,
+              }}
               className="absolute inset-0"
             >
               {finished ? (
