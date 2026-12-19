@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-mona);
+}
+
+/* A phone lying down, or a page zoomed to 200%: words beside the squares. */
+@custom-variant short (@media (max-height: 520px) and (min-width: 600px));
+
+/* Every scene sets its own ground and ink (src/story/story.tsx). */
+:root {
+  --ground: #ffffff;
+  --ink: #010804;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+  /* The next button takes focus by itself. Whoever is tapping doesn't need a
+     ring on it; the first key pressed brings the rings back. */
+  [data-tapping] :focus-visible {
+    outline: none;
+  }
+}
+
+@layer components {
+  /* The one big voice (src/story/words.tsx counts the longest line). A letter
+     of this face at this width takes about 0.62em, so every line fits. */
+  .loud {
+    font-size: min(
+      var(--tallest, 6rem),
+      17cqi,
+      12.5dvh,
+      100cqi /
+      (var(--longest) * 0.62)
+    );
+    font-stretch: 112%;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+  .loud-small {
+    --tallest: 3.75rem;
+  }
+
+  /* A scene's ground floods in from where the visitor's finger was. */
+  .flood {
+    animation: flood 750ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes flood {
+    from {
+      clip-path: circle(0 at var(--x) var(--y));
+    }
+    to {
+      clip-path: circle(150vmax at var(--x) var(--y));
+    }
+  }
+
+  /* Words land like the squares do: from below, a touch late each. */
+  .land {
+    animation: land 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--late, 0ms);
+  }
+  @keyframes land {
+    from {
+      opacity: 0;
+      translate: 0 0.6em;
+    }
+  }
+
+  /* Pressing sinks the button onto its own shadow. */
+  .key {
+    box-shadow: 0 6px 0 color-mix(in srgb, var(--ink) 55%, transparent);
+    transition:
+      translate 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @media (hover: hover) {
+    .key:hover {
+      translate: 0 -2px;
+      box-shadow: 0 8px 0 color-mix(in srgb, var(--ink) 55%, transparent);
+    }
+  }
+  .key:active,
+  .key[data-down="true"] {
+    translate: 0 5px;
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 55%, transparent);
+    transition-duration: 40ms;
+  }
+
+  .tremble {
+    animation: tremble 90ms linear infinite;
+  }
+  @keyframes tremble {
+    25% {
+      translate: 2px -1px;
+    }
+    75% {
+      translate: -2px 1px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .flood,
+    .land {
+      animation-name: appear;
+    }
+    .tremble {
+      animation: none;
+    }
+    .key,
+    .key:hover,
+    .key:active,
+    .key[data-down="true"] {
+      translate: none;
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+}

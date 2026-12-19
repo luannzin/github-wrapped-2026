@@ -1,0 +1,160 @@
+# The year in little squares: plan
+
+Type a GitHub handle, play through your 2026, one fact per screen. No account, no install.
+
+Updated 2026-12-19. Section 8 says what is built.
+
+## 1. The bet
+
+It works like Spotify Wrapped: one fact per screen, giant type, suspense before the number, a share button close by. What is ours is the actor. **The little green squares, one per day of the person's year, build every screen.** They are the graph, then a pile, then the number, then the languages. Same squares, start to end.
+
+Four rules that decide every argument:
+
+1. **Never a cut, only a transformation.** The next screen is made from the squares of this one.
+2. **The squares are the person's real days.** The busiest day is the biggest square, wherever it is.
+3. **Everything on screen is true.** A fact we can't measure doesn't get a joke, it gets cut.
+4. **Nobody gets a sad year.** Twelve commits is "no rush", not a low score.
+
+Dropped on the way here, so nobody proposes them again without something new: a clay movie trailer (passive, and twelve genres are twelve templates, not one film per person), and a pet as the centre (fine as a detail, never the point).
+
+Others who did a year on GitHub, checked on 2026-12-19: [GitBlend](https://gitblend.com/wrapped) (story, 3D city, video), [Git City](https://raw.githubusercontent.com/srizzon/git-city/main/README.md) (a building per profile), [Git Wrapped 3D](https://github.com/IagoPorto/git-wrapped-3d) (a star per day), [git-wrapped.com](https://git-wrapped.com) (a card in four styles). An idea somebody already had is welcome here when ours is better.
+
+## 2. The stories
+
+Each one answers a question the person already has in their head when they get there. If the line on screen doesn't answer it, the line is wrong.
+
+| | Story | What the person wants to know | What the squares do | Data |
+| --- | --- | --- | --- | --- |
+| 1 | The graph | "Is this really me?" | The year fills in week by week, as a tune. A tap knocks it all down from where the finger hit | Calendar |
+| 2 | The number | "How much did I do? Is that a lot? More than last year?" | Hold: the days fly up one by one into a ball while the count rises. Let go: it bursts and lands as the total | Calendar, and 2025's total |
+| 3 | Your day of the week | "When am I at my best?" | Every day drops into its weekday's column, and one grows past the others | Calendar |
+| 4 | The biggest day | "What on earth happened that day?" | The day's square grows until it fills the screen | Calendar |
+| 5 | The streak | "How long did I keep it up?" | The longest run of days stands in a line and falls like dominoes | Calendar |
+| 6 | Languages | "What do I really write?" | "Guess your number 1." Four towers rise out of the pile; the last two slow down | Commits per public repository, languages by size |
+| 7 | The age of your code | "What does that say about me?" | The squares are the candles and the number on the cake | Each language's birth year, weighed by its share |
+| 8 | The repo race | "Where did my year go?" | Five repositories race month by month | Commits per repository and month |
+| 9 | The latest night | "Was I really up at that hour?" | The squares become the moon, then the clock | Local hour of each public commit |
+| 10 | The word of the year | "What do I keep saying?" | The squares spell the word | Public commit messages |
+| 11 | Feat. of the year | "Who was with me?" | The co-author with most commits signs in | `Co-authored-by` |
+| 12 | The card | "How do I show this to people?" | Everything above on one card, made of the same squares | All of it |
+| 13 | Your double | "Is there somebody like me?" | Somebody whose year has the same shape: country and language, never a name | Our own table of years |
+
+A story with nothing true to say is skipped: no languages, no guess; no co-author, no feat. So two people rarely see the same sequence.
+
+## 3. Look, sound and touch
+
+- **Type**: Mona Sans, GitHub's own open typeface. One big line at weight 900 and width 112%, one sentence at 500, nothing else.
+- **Colour**: one flat ground per scene, flooding in from where the finger was. GitHub's greens on the squares, the language's own colour on its win. Words are ink or paper, whichever reads at 4.5:1 or better.
+- **Motion**: a square is loose (physics) or held (a spring). Nothing else moves on its own. A tap answers on the press, with movement and sound together.
+- **Sound**: made in the browser, from struck wood, marimba and glass in a small room. Everything pitched is in one pentatonic scale, so any two notes agree and a year is a tune.
+- **Components**: the page's own pieces (the button that fills while held, rolling digits, letters that cascade) start from [beUI](https://beui.dev) and [Magic UI](https://magicui.design), both MIT, copied in and adapted.
+- **Words**: plain and spoken. Portuguese with "tu", English written as English and not translated.
+- **Less motion**: every scene arrives finished, with no fall, shake or wave. **No WebGL**: the same story in words alone.
+
+### From Mobbin: what to steal
+
+- [A number turned into a feeling: "That's 8 days. Nice."](https://mobbin.com/screens/9cc6cdc9-6c8f-49aa-99f7-1531de8b5017) and [a guess before the answer](https://mobbin.com/screens/8e5325dd-1926-49ac-a8b4-80b4c2dfce2f) (Spotify)
+- [The race for first place](https://mobbin.com/screens/36f718a7-ef0d-4734-a498-a6537e0d8fd5), suspense made from a plain ranking (Spotify)
+- [You belong to a club, with its real share of people](https://mobbin.com/screens/f60bcad3-96c3-4780-950f-9fab3a1e8410) (Spotify)
+- [One card that says it all, then "One more thing"](https://mobbin.com/screens/6b681412-559a-4fbf-af3e-1e97b4207e84) (Spotify)
+- [The box that squirms before it opens](https://mobbin.com/flows/0c11f4a8-b49a-4c38-aeda-1c1fa47c5eef) (Grab)
+- [Save video and share video as the two final actions](https://mobbin.com/screens/55de9ed5-2e35-43a7-8bf0-327f6f7c33fc) (Live Nation)
+
+## 4. Data: what a handle gives us
+
+Measured with the GitHub API on 2026-12-19, on three accounts, one run each:
+
+| Need | Result |
+| --- | --- |
+| Calendar, totals, commits per repository, languages | One query, 1 point, 2.3 to 10 s |
+| Commit messages, local hour, co-authors | One query per repository: 1 point each, six in parallel in 1.7 s |
+| The same in one big query | 11 s, then `502`. Never do this |
+| Commit search (REST) | Hit the secondary limit within seconds. Never use it |
+| Local time of each commit | `author { date }` keeps the offset (`-03:00`), so "3 am" is the person's own 3 am |
+
+The calendar costs 1 point per handle and per day, and it alone tells stories 1 to 7. The commits cost up to 8 more and are read while the person plays the first ones, so nobody waits for them.
+
+**This, not Vercel, is the ceiling.** [GitHub allows](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api) 5,000 points an hour, about 550 whole stories, and 60 seconds of GraphQL CPU per minute, which may be tighter. Sharing tokens to get past the limit is out (confirm the wording in GitHub's Terms, section H). What we do instead:
+
+1. **A year is read once** and served from cache after that.
+2. **Under load, the story ships with the calendar query alone**: 1 point, about 5,000 an hour. The screens that need commits are skipped.
+3. **Optional GitHub sign-in**: your own quota, and it counts what your sign-in exposes. The handle alone always works.
+4. **Stock**: the most followed accounts are read before launch.
+
+Honest limits: private work appears only as a count, and only if the person shows it on their profile. An AI that didn't sign a commit can't be credited. Languages, words and hours come from public repositories, and the screen says so.
+
+## 5. How it runs
+
+Next.js 16 on Vercel, Biome, Bun, better-intl in `en` and `pt`. Postgres, Drizzle and one Bun worker on Railway arrive with the double, not before.
+
+```
+browser ── /{handle} ─────────> Vercel: a small page, rendered in the visitor's language
+   ├── /api/year/{handle} ────> Vercel function ──> GitHub (a day in the CDN)
+   └── later: the double ─────> Railway worker ──> Postgres
+```
+
+`AGENTS.md` says which file owns what.
+
+**Vercel Hobby** includes [1,000,000 CDN requests, 100 GB and 4 hours of CPU a month](https://vercel.com/docs/plans/hobby). three.js and the physics load after the words, once, and stay in the browser's cache. The page itself is rendered per request, because its language comes from the browser; if that CPU becomes the limit, the Portuguese page gets its own address and both go static. If requests become the limit, static files move to Cloudflare (free, unlimited requests).
+
+**Railway, $5** (estimate): Postgres about $2.50, worker about $1.50.
+
+Rules paid for in earlier projects:
+
+- The share image is drawn once and stored, never per request.
+- No tag clears every page. A year is refreshed alone.
+- No sitemap of every handle.
+- A cached year never needs the database, so a sleeping Postgres can't take the site down.
+- Its own Vercel account, so one paused project doesn't take the others with it.
+
+### Data model (for the double)
+
+```
+year(github_id PK, handle UNIQUE, data jsonb, weeks real[], read_at, opted_out)
+share(github_id, kind, created_at)
+```
+
+An opted-out year keeps its row and loses its data.
+
+### Safety
+
+- Handles are checked against GitHub's own format before any request.
+- The token lives only on the server. In development it comes from `gh auth token` when the server starts, and is never written to a file.
+- Commit messages come only from public repositories, are always rendered as text, and go through a filter for links, emails, keys and slurs.
+- Anyone can type anyone's handle, so every joke must be one you'd tell to the person's face.
+- No GitHub logo, and "not affiliated with GitHub" on the first screen ([brand rules](https://brand.github.com/foundations/logo)).
+
+## 6. Sharing
+
+| Where | What goes |
+| --- | --- |
+| Pasted link (WhatsApp, X, LinkedIn, Discord) | `/{handle}` with that person's own card |
+| Stories, Reels, TikTok | 9:16 image of the screen, or a video of it with its sound |
+| Profile README | A small card linking to the story |
+
+Every card carries the address, and the address is the whole instruction: swap the handle, get a year.
+
+**The one number that matters: shares per story finished.** Then: how many stories come from somebody else's link.
+
+## 7. Open risks
+
+- MP4 with sound made in the browser: not tried on an iPhone or on a mid-range Android.
+- 60 fps on a mid-range Android: not tried. Desktop Chrome in a phone-sized window runs above 70. The stage already drops pixels before it drops frames.
+- The physics is a 3.3 MB file (1.15 MB compressed) that loads after the words, and it needs WebAssembly SIMD. A browser without it gets the story in words.
+- The double needs a few thousand years in the table before it says anything good.
+
+## 8. Order of work
+
+Gates, not dates. Each checkpoint is committed and ends the same way: the `better-*` skills, `emil-design-eng`, `apple-design` and `ponytail-review`, every finding applied, the words read again as the person playing; then a subagent that didn't build it judges it, and whatever isn't great is redone.
+
+1. **The engine and the first three screens.** Real data, the door, the graph and its collapse, the number, the languages. *Built.*
+2. **A: the feel.** The button that fills while held, the new sound, letters and digits that move. In parallel: the data for the new stories, and the cards.
+3. **B: the new stories.** Weekday, biggest day, streak, the age of the code, then the ones that read commits: repo race, latest night, word of the year, feat.
+4. **C: the card and sharing.** A share button on every story, the final card, the link's own image. Gate: Luan posts it because they want to.
+5. **D: the double**, hosting and stock. Gate: survives a replayed traffic spike inside the free limits.
+
+## 9. Decisions waiting on Luan
+
+1. The name and the address. A subdomain of luannzin.com costs nothing, since its DNS is already on Vercel.
+2. The optional GitHub sign-in: in or out?
+3. Cloudflare for static files and images: without it, the Vercel request limit is the ceiling.

@@ -1,0 +1,63 @@
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
+
+# DOX framework
+
+- DOX is an AGENTS.md hierarchy: each AGENTS.md is the binding work contract for its subtree
+- Before editing, read this file and every AGENTS.md on the path to what you touch; the closest one controls local detail, none may weaken a parent
+- After a meaningful change, update the closest owning AGENTS.md and any parent whose index or rules changed; delete stale text instead of explaining history
+
+# github-wrapped
+
+## Purpose
+
+- A year on GitHub told by its own little squares: type a handle, play through one fact per screen. Judged by how good it feels and how much people want to share it
+- `docs/PLAN.md` is the plan: the stories, the data GitHub gives, the limits and the order of work
+
+## Ownership
+
+- `src/lib/year.ts`: the `Year` and the facts read from it, pure, shared by server and client. `HANDLE` is the one check of a handle
+- `src/app/api/year/[handle]/route.ts`: the only code that talks to GitHub and the only reader of `GITHUB_TOKEN`
+- `src/app/page.tsx`, `src/app/[handle]/page.tsx`: both render `Story`; the address is the handle
+- `src/story/story.tsx`: the scenes, their words and buttons. `words.tsx` is the one big voice
+- `src/story/stage.ts`: the squares and the scenes they play. `physics.ts` (Rapier) moves the loose ones, `shapes.ts` (pure) says where the held ones go, `sound.ts` makes every sound
+- `src/story/t.ts`: every user-facing string, `en` and `pt`
+
+## Local Contracts
+
+- A square is loose (physics) or held (a spring), never both. A scene is a list of who lets go and who gets held
+- Never a cut: a scene starts from where the last one left the squares
+- CSS owns the layout. The stage measures the `home` element (or the lanes) and fits the shape inside it, again on every resize. Change the page before calling the stage (`flushSync`), or it measures the old one
+- With `calm` (less motion) `later` runs at once and a scene ends with every square in place; a scene that lets squares go ends with `settle()`
+- Without WebGL the stage is absent and the story must still reach its end: every `stage.current` call has a path without it
+- Text on any ground reads at 4.5:1: take the ink from `inkOn`
+- Everything on screen is true. A joke carries a real number; a screen with nothing true to say is skipped
+- Nothing private leaves the server: languages count public repositories only
+
+## Work Guidance
+
+- Before Next.js API work, read the matching guide in `node_modules/next/dist/docs/`
+- Words follow Luan's voice: plain, spoken, "tu" in Portuguese, English written as English. Before writing a line, name the question the person has in their head on that screen (`docs/PLAN.md`, section 2) and answer it
+- Commits are Conventional Commits with no co-author line, and nothing private goes in them: this repository is public
+- Every checkpoint is committed and ends with the `better-*` skills, `emil-design-eng`, `apple-design` and `ponytail-review`, every finding applied, then a subagent that didn't build it judges it; what isn't great is redone
+
+## Verification
+
+- `bun test`, `bun run lint`, `bun run build` (types, and a missing `pt` string fails)
+- `GITHUB_TOKEN` comes from `gh auth token` when the dev server starts; it is never written to a file
+- Play the story at 320x568, 390x844, 844x390 and 1440x900, by touch, by mouse and by keyboard alone, with less motion, in both languages, with a busy handle, a quiet one and one that doesn't exist
