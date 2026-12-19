@@ -150,7 +150,7 @@ export function bubble(count: number, box: Box): Slot[] {
       x: box.x + (x - (wide - 1) / 2) * cell,
       y: box.y + (y - (high - 1) / 2) * cell,
       z: spot < body.length ? 0 : -cell,
-      s: cell, // no gaps: words are written on it
+      s: cell * 1.1, // into each other: a seam would cross out what is written
     };
   });
 }

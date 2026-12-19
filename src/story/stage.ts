@@ -354,6 +354,26 @@ export function createStage(
       });
   }
 
+  /** The loose ones would bury a figure, or sit on it. A lid that began to fall at
+   *  `since` sweeps them under its feet, and is as wide as the screen where only a
+   *  thin wall of squares would fit beside it. */
+  function press({ x, y, w, h }: Box, since: number) {
+    const open = calm ? 0 : Math.max(0, 1 - (time - since) / 0.9);
+    physics.obstacle({
+      x,
+      y: y - h / 2 + 50 + open * height,
+      w: width - w < 8 ? width * 2 : w,
+      h: 100,
+    });
+  }
+
+  /** Straight to where the lid would have swept it. */
+  function tuck(i: number, under: number) {
+    const y = Math.random() * (under + height / 2) - height / 2;
+    place(i, { ...above(sizeTo[i]), y });
+    release(i);
+  }
+
   // ---- where a face goes
 
   /** At the top of a group, wherever its squares are on this frame. */
@@ -1036,22 +1056,27 @@ export function createStage(
           hold(i, 190, 0.55, tick),
         );
       });
-      const { x, y, w, h } = boxOf(home);
+      const said = () => around(won.flatMap((i) => slots[i] ?? []));
+      const { x, y, h } = said();
       for (const i of lost) {
         tumble(i, 14);
         const away = Math.sign(position[i * 3] - x) || 1;
-        release(i, away * Math.random() * 16, Math.random() * 10, 0);
+        if (calm) tuck(i, y - h / 2);
+        else release(i, away * Math.random() * 16, Math.random() * 10, 0);
         sizeTo[i] = 0.55;
       }
-      // by now the losers are on their way down, and it lands among them. The
-      // bubble is solid all the way up: nobody gets to sit on the winner
+      const began = time;
+      script = () => press(said(), began);
+      // by now the losers are on their way down, and it lands among them
       later(0.6, () => {
-        physics.obstacle({ x, y: y + 50, w, h: h + 100 });
         sound.chord([0, 2, 4, 5, 7]);
         trauma = Math.max(trauma, 0.45);
         every(4.5, () => wave(5));
       });
-      if (calm) settle();
+      if (calm) {
+        script(0);
+        settle();
+      }
     },
 
     /** The graph again, stood on its side: a column per weekday, all the same
@@ -1260,7 +1285,7 @@ export function createStage(
             [
               {
                 x: x + along * (w / 2 - s * 0.6),
-                y: sky - along ** 2 * s * 0.9,
+                y: sky - along ** 2 * s * 0.35, // never down to the digits
                 z: -s / 2,
                 s,
               },
@@ -1721,11 +1746,8 @@ export function createStage(
       for (let i = body.length; i < count; i++) {
         paint(i, RAIN[2 + (i % 3)]);
         sizeTo[i] = 0.75;
-        if (calm) {
-          const under = frame().feet + height / 2;
-          place(i, { ...above(0.75), y: Math.random() * under - height / 2 });
-          release(i);
-        } else {
+        if (calm) tuck(i, frame().feet);
+        else {
           // each to its own spot, or it all grows where the last scene ended
           const spot = (Math.random() - 0.5) * (width - 1.5);
           physics.kick(i, (spot - position[i * 3]) * 1.6, 4, 0);
@@ -1769,15 +1791,7 @@ export function createStage(
       script = () => {
         const now = time - began;
         const { x, feet, cell } = frame();
-        // The lawn would bury it, so a lid comes down to its feet, as wide as the
-        // screen where nothing but a thin wall of squares fits beside it
-        const open = calm ? 0 : Math.max(0, 1 - now / 0.9);
-        physics.obstacle({
-          x,
-          y: feet + 50 + open * height,
-          w: width - cell * 16 < 8 ? width * 2 : cell * 16,
-          h: 100,
-        });
+        press({ x, y: feet, w: cell * 16, h: 0 }, began);
         if (calm || now < awake) return;
         const inside =
           finger !== null &&
@@ -2050,7 +2064,13 @@ export function createStage(
           position.set([slot.x, slot.y, slot.z], p);
           size[i] = slot.s;
           const { turn: lean = 0, shade } = figure?.[i] ?? {};
-          rotation.set([0, 0, Math.sin(lean / 2), Math.cos(lean / 2)], i * 4);
+          const r = i * 4;
+          rotation.set(
+            figure || card
+              ? [0, 0, Math.sin(lean / 2), Math.cos(lean / 2)]
+              : goalTurn.subarray(r, r + 4), // on the side it stands on: so do its eyes
+            r,
+          );
           if (shade) paint(i, shade);
         } else {
           if (!loose[i] || topOf(i) - sunk > line) size[i] = 0;

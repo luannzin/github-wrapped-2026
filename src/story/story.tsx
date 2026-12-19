@@ -99,6 +99,9 @@ export function Story({ locale }: { locale: Locale }) {
 
   const language = locale === "pt" ? "pt-BR" : "en-US";
   const digits = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
+  /** "3.5", but never "88.3". */
+  const roughly = (value: number) =>
+    digits.format(value < 10 ? value : Math.round(value));
   const dates = new Intl.DateTimeFormat(language, {
     day: "numeric",
     month: "long",
@@ -237,7 +240,8 @@ export function Story({ locale }: { locale: Locale }) {
 
   /** The code on a computer's panel sends the phone to the screen it was on, and
    *  whoever pointed the phone there is the person themself. */
-  const arrive = useEffectEvent(() => {
+  const arrive = useEffectEvent(async () => {
+    await null; // out of the effect, like `open`
     window.history.replaceState(null, "", window.location.pathname);
     if (scene !== "graph") return; // they went ahead on their own
     setLinked(false);
@@ -250,7 +254,7 @@ export function Story({ locale }: { locale: Locale }) {
     );
   });
   useEffect(() => {
-    if (sent) arrive();
+    if (sent) void arrive();
   }, [sent]);
 
   // A tap makes the scene hurry, and so does a key that has no button to press
@@ -432,17 +436,14 @@ export function Story({ locale }: { locale: Locale }) {
     const often =
       pace >= 1
         ? words.number.daily({ pace: digits.format(Math.round(pace)) })
-        : words.number.slowly({ pace: digits.format(1 / pace) });
+        : words.number.slowly({ pace: roughly(1 / pace) });
     return `${often} ${compared(year)}`.trim();
   }
   function compared({ total, lastYear }: Year) {
     if (!lastYear) return "";
     const times = total / lastYear;
     const last = digits.format(lastYear);
-    if (times >= 2.5)
-      return words.number.times({
-        times: digits.format(times < 10 ? times : Math.round(times)),
-      });
+    if (times >= 2.5) return words.number.times({ times: roughly(times) });
     if (times >= 1.05)
       return words.number.more({ percent: percent(times - 1) });
     return times > 0.95
@@ -568,7 +569,7 @@ export function Story({ locale }: { locale: Locale }) {
           ? mine.number.none
           : pace >= 1
             ? mine.number.daily({ pace: digits.format(Math.round(pace)) })
-            : mine.number.slowly({ pace: digits.format(1 / pace) }),
+            : mine.number.slowly({ pace: roughly(1 / pace) }),
         post: pace ? mine.number.post({ total }) : mine.number.postNone,
       },
     };
@@ -753,10 +754,11 @@ export function Story({ locale }: { locale: Locale }) {
               {figure && (
                 <p
                   className={
-                    squares === "none"
-                      ? "font-black text-[20vw] leading-none"
-                      : "sr-only"
+                    squares === "none" ? "font-black leading-none" : "sr-only"
                   }
+                  style={{
+                    fontSize: `min(20vw, 30vh, calc((min(100vw, 64rem) - 4rem) / ${0.7 * figure.length}))`,
+                  }}
                 >
                   {figure}
                 </p>
