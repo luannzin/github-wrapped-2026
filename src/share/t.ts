@@ -48,7 +48,8 @@ export default {
     },
   },
   biggest: {
-    title: { en: "{count} in\na single day", pt: "{count} num\ndia só" },
+    title: { en: "My biggest\nday", pt: "Meu maior\ndia" },
+    face: { en: "contributions", pt: "contribuições" },
     text: {
       en: "It was {date}. A normal day of mine has {normal}.",
       pt: "Foi em {date}. Um dia normal meu tem {normal}.",
@@ -68,6 +69,14 @@ export default {
       en: "{days} days in a row on GitHub, from {first} to {last}. Beat that.",
       pt: "{days} dias seguidos no GitHub, de {first} a {last}. Duvido ganhar.",
     },
+    textAlive: {
+      en: "Since {first}, and still going.",
+      pt: "Desde {first}, e ainda não parei.",
+    },
+    postAlive: {
+      en: "{days} days in a row on GitHub, and still going. Beat that.",
+      pt: "{days} dias seguidos no GitHub, e ainda não parei. Duvido ganhar.",
+    },
   },
   language: {
     text: { en: "My number 1 of 2026.", pt: "Minha número 1 de 2026." },
@@ -78,10 +87,7 @@ export default {
     },
   },
   age: {
-    title: {
-      en: "My code is\n{age} years old",
-      pt: "Meu código\ntem {age} anos",
-    },
+    title: { en: "years old,\nmy code", pt: "anos tem\no meu código" },
     text: {
       en: "That’s the average age of the languages I write.",
       pt: "É a idade média das linguagens que eu escrevo.",
@@ -89,6 +95,55 @@ export default {
     post: {
       en: "I worked out the average age of the languages I write: {age} years. How old is your code?",
       pt: "Fiz a média de idade das linguagens que eu escrevo: {age} anos. Quantos anos tem o teu código?",
+    },
+  },
+  projects: {
+    text: {
+      en: "{commits} of my commits went here.",
+      pt: "{commits} commits meus foram pra cá.",
+    },
+    post: {
+      en: "{repo} took my 2026: {commits} commits. Where did your year go?",
+      pt: "{repo} levou meu 2026: {commits} commits. E o teu ano, foi pra onde?",
+    },
+  },
+  night: {
+    text: {
+      en: "My latest commit of the year.",
+      pt: "Meu commit mais tarde do ano.",
+    },
+    post: {
+      en: "My latest commit of 2026: {time}. How late did you go?",
+      pt: "Meu commit mais tarde de 2026: {time}. E tu, já foi até que horas?",
+    },
+  },
+  word: {
+    title: { en: "my word\nof 2026", pt: "minha palavra\nde 2026" },
+    text: {
+      en: "It’s in {count} of my commits.",
+      pt: "Tá em {count} dos meus commits.",
+    },
+    post: {
+      en: "My word of 2026 is “{word}”. It’s in {count} of my commits. What’s yours?",
+      pt: "Minha palavra de 2026 é “{word}”. Tá em {count} dos meus commits. Qual é a tua?",
+    },
+  },
+  feat: {
+    title: { en: "feat.\n{name}", pt: "feat.\n{name}" },
+    text: {
+      en: "Signed {count} of my commits.",
+      pt: "Assinou {count} dos meus commits.",
+    },
+    post: {
+      en: "My 2026 on GitHub, feat. {name}. We signed {count} commits together. Who’s yours?",
+      pt: "Meu 2026 no GitHub, feat. {name}. A gente assinou {count} commits junto. Quem é o teu?",
+    },
+  },
+  card: {
+    title: { en: "My 2026\non GitHub", pt: "Meu 2026\nno GitHub" },
+    post: {
+      en: "My 2026 on GitHub, all on one card. Show me yours:",
+      pt: "Meu 2026 no GitHub, tudo num card só. Me mostra o teu:",
     },
   },
   link: {
