@@ -206,23 +206,27 @@ export default {
   year: {
     button: { en: "Share my year", pt: "Compartilhar meu ano" },
     making: { en: "Making your video", pt: "Fazendo teu vídeo" },
+    ready: { en: "Your video is ready", pt: "Teu vídeo tá pronto" },
+    // what is in front of them goes out, or all of it
     share: {
-      video: { en: "Share the video", pt: "Compartilhar o vídeo" },
-      pictures: {
-        en: "Share {count} pictures",
-        pt: "Compartilhar {count} imagens",
-      },
-      done: { en: "Shared", pt: "Compartilhado" },
+      video: { en: "Share the video", pt: "Mandar o vídeo" },
+      picture: { en: "Share this one", pt: "Mandar essa" },
+      all: { en: "Share all {count}", pt: "Mandar as {count}" },
+      some: { en: "Share {count} of them", pt: "Mandar {count} delas" },
+      done: { en: "Shared", pt: "Foi" },
     },
     save: {
       video: { en: "Save the video", pt: "Salvar o vídeo" },
-      pictures: {
-        en: "Save all {count} pictures",
-        pt: "Salvar as {count} imagens",
-      },
+      picture: { en: "Save this one", pt: "Salvar essa" },
+      all: { en: "Save all {count}", pt: "Salvar as {count}" },
       done: { en: "Saved", pt: "Salvo" },
     },
-    card: { en: "Just this card", pt: "Só esse card" },
+    // goes back to the screen in front and runs it
+    replay: { en: "Play it again", pt: "Rodar de novo" },
+    gallery: { en: "The pictures of your year", pt: "As imagens do teu ano" },
+    film: { en: "The video of your year", pt: "O vídeo do teu ano" },
+    before: { en: "Previous", pt: "Anterior" },
+    after: { en: "Next", pt: "Próxima" },
     // "and where can I post it?"
     fits: {
       en: "The video works on Stories, Reels, TikTok, Status, X and LinkedIn.",
@@ -230,6 +234,14 @@ export default {
     },
     play: { en: "Play the video", pt: "Dar play no vídeo" },
     pause: { en: "Pause the video", pt: "Pausar o vídeo" },
+  },
+  // what the pictures are made of, the way somebody would order a print
+  finish: {
+    name: { en: "Finish", pt: "Acabamento" },
+    matte: { en: "Matte", pt: "Fosco" },
+    foil: { en: "Holo", pt: "Holo" },
+    chrome: { en: "Chrome", pt: "Cromado" },
+    gold: { en: "Gold", pt: "Dourado" },
   },
   link: {
     title: {

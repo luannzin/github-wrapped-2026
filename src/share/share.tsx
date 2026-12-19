@@ -17,6 +17,8 @@ import { QrCode } from "@/beui/qr-code";
 import { TiltCard } from "@/beui/tilt-card";
 import { type Locale, translations } from "@/i18n/generated";
 import type { Stage } from "@/story/stage";
+import type { Finish } from "./finish";
+import { Finishes, Lit } from "./lit";
 import { type Card, picture } from "./picture";
 
 const never = () => () => {};
@@ -40,7 +42,7 @@ export const dropsFiles = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-export type Shot = { file: File; url: string };
+export type Shot = { file: File; url: string; finish: Finish };
 
 export function save(file: File) {
   const anchor = document.createElement("a");
@@ -61,33 +63,44 @@ export const declined = (error: DOMException) =>
   /^(Abort|InvalidState)Error$/.test(error.name);
 
 /** The picture of a card, drawn as soon as the squares settle, so it is ready
- *  before the tap: Safari refuses a share that starts after a wait. */
+ *  before the tap: Safari refuses a share that starts after a wait. With another
+ *  finish, the one there was stays until the new one is drawn. */
 export function usePicture(
   card: Card,
   stage: RefObject<Stage | null>,
+  finish: Finish,
   /** Seconds the last squares take to land after the words do. */
   after = 0.9,
-) {
-  const [shot, setShot] = useState<Shot | null>(null);
+): Shot | null {
+  const [settled, setSettled] = useState("");
+  const [shot, setShot] = useState<(Shot & { of: string }) | null>(null);
   const drawn = JSON.stringify(card); // a new object with the same words is the same picture
   useEffect(() => {
+    const timer = setTimeout(() => setSettled(drawn), after * 1000);
+    return () => clearTimeout(timer);
+  }, [drawn, after]);
+  useEffect(() => {
+    if (!settled) return;
     let gone = false;
-    let url = "";
-    const asked: Card = JSON.parse(drawn);
-    const timer = setTimeout(async () => {
-      const file = await picture(asked, stage.current);
+    (async () => {
+      const asked: Card = JSON.parse(settled);
+      const file =
+        finish === "matte"
+          ? await picture(asked, stage.current)
+          : await (await import("./press")).pressed(
+              asked,
+              stage.current,
+              finish,
+            );
       if (gone) return;
-      url = URL.createObjectURL(file);
-      setShot({ file, url });
-    }, after * 1000);
+      setShot({ file, url: URL.createObjectURL(file), finish, of: settled });
+    })().catch(console.error);
     return () => {
       gone = true;
-      clearTimeout(timer);
-      URL.revokeObjectURL(url);
-      setShot(null);
     };
-  }, [drawn, stage, after]);
-  return shot;
+  }, [settled, stage, finish]);
+  useEffect(() => () => URL.revokeObjectURL(shot?.url ?? ""), [shot]);
+  return shot?.of === drawn ? shot : null;
 }
 
 export function usePanel() {
@@ -112,6 +125,8 @@ export function Share({
   screen,
   stage,
   locale,
+  finish,
+  onFinish,
   after,
   main = false,
 }: {
@@ -120,12 +135,16 @@ export function Share({
   screen: string;
   stage: RefObject<Stage | null>;
   locale: Locale;
+  /** What all the posters are made of. */
+  finish: Finish;
+  onFinish: (finish: Finish) => void;
   after?: number;
   /** The one thing to do on this screen, and not the second. */
   main?: boolean;
 }) {
   const words = translations[locale].share;
-  const shot = usePicture(card, stage, after);
+  const shot = usePicture(card, stage, finish, after);
+  const ready = shot?.finish === finish ? shot : null;
   const panel = usePanel();
   const sheet = useSheet();
   const poster = useId();
@@ -162,29 +181,46 @@ export function Share({
         media={
           shot && (
             <TiltCard>
-              <Poster
-                shot={shot}
-                id={poster}
-                alt={words.panel.picture({
-                  title: card.title.replaceAll("\n", " "),
-                })}
-              />
+              {(x, y) => (
+                <>
+                  <Poster
+                    shot={shot}
+                    id={poster}
+                    alt={words.panel.picture({ title: inOne(card.title) })}
+                  />
+                  {finish !== "matte" && (
+                    <Lit
+                      finish={finish}
+                      card={card}
+                      peel={async () =>
+                        (await import("./press")).peel(card, stage.current)
+                      }
+                      x={x}
+                      y={y}
+                    />
+                  )}
+                </>
+              )}
             </TiltCard>
           )
         }
       >
+        <Finishes finish={finish} onFinish={onFinish} words={words.finish} />
         <DoneButton
           className={`${ACT} bg-(--ink) text-(--ground)`}
           label={words.panel.save}
           done={words.panel.saved}
           icon={<Icon d={DOWN} />}
-          run={shot && (async () => save(shot.file))}
+          run={ready && (async () => save(ready.file))}
         />
-        <Links card={card} screen={screen} shot={shot} words={words.panel} />
+        <Links card={card} screen={screen} shot={ready} words={words.panel} />
       </Frame>
     </div>
   );
 }
+
+/** A title in one line, to be said. */
+export const inOne = (title: string) => title.replaceAll("\n", " ");
 
 const addressOf = ({ handle }: Card) => `${window.location.origin}/${handle}`;
 
@@ -274,7 +310,7 @@ export function Frame({
   card,
   name,
   close,
-  high = "h-[min(36dvh,20rem)]",
+  holder = "aspect-9/16 h-[min(36dvh,20rem)] sm:h-[min(80dvh,35rem)]",
   media,
   children,
 }: {
@@ -284,8 +320,8 @@ export function Frame({
   card: Card;
   name: string;
   close: string;
-  /** How high the picture is with the choices under it. */
-  high?: string;
+  /** The room of the picture, over the choices or beside them. */
+  holder?: string;
   media: ReactNode;
   children: ReactNode;
 }) {
@@ -347,11 +383,7 @@ export function Frame({
               transition={SPRING_LAYOUT}
             >
               {/* above the buttons, because it flies in over them */}
-              <div
-                className={`relative z-10 aspect-9/16 sm:h-[min(80dvh,35rem)] ${high}`}
-              >
-                {media}
-              </div>
+              <div className={`relative z-10 ${holder}`}>{media}</div>
               <div className="flex w-full flex-col gap-2 text-start sm:w-80 sm:pt-12">
                 {children}
               </div>

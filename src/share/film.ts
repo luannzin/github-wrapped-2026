@@ -2,6 +2,18 @@ import * as THREE from "three";
 import { columnOf } from "@/story/shapes";
 import type { Crowd, Shot } from "@/story/stage";
 import { BACK, createStudio, FRONT, unitOf } from "@/story/studio";
+import {
+  BLACK,
+  createCoat,
+  flat,
+  lightOf,
+  matter,
+  over,
+  raw,
+  SCREEN,
+  WRITTEN,
+} from "./coat";
+import { BEST, type Finish } from "./finish";
 import { HEIGHT, WIDTH } from "./picture";
 import { BAR, BEAT, FILL, framesOf, STAMPS, weekAt } from "./tune";
 
@@ -13,6 +25,7 @@ import { BAR, BEAT, FILL, framesOf, STAMPS, weekAt } from "./tune";
 /** A poster in the layers the film moves apart from each other. */
 export type Plate = {
   ground: string;
+  ink: string;
   /** Over the ground and under the squares, if it has anything there. */
   under?: ImageBitmap;
   words: ImageBitmap;
@@ -86,10 +99,17 @@ const PIECE = /* glsl */ `
   uniform float uSeen;
   uniform float uSheen;
   uniform bool uNext;
+  uniform bool uWritten; // or printed, as the window of the card is
+  uniform vec3 uOn; // what its poster is written on, and in
+  uniform vec3 uIn;
   varying vec2 vUv;
   ${FLOOD}
+  ${WRITTEN}
   void main() {
+    vec2 at = vec2(gl_FragCoord.x, ${HEIGHT}.0 - gl_FragCoord.y) / ${WIDTH}.0;
+    vec4 under = texture2D(uSquares, gl_FragCoord.xy / vec2(${WIDTH}.0, ${HEIGHT}.0));
     vec4 ink = texture2D(uPage, vUv);
+    if (uWritten) ink = written(ink, under, uOn, uIn, at);
     float band = dot(vUv - vec2(0.5), vec2(0.8, 0.6)) - uSheen;
     ink.rgb += ink.rgb * exp(-band * band * 60.0) * 0.4;
     float here = flood().y;
@@ -383,22 +403,6 @@ const nobody = (count: number): Crowd => ({
   color: new Float32Array(count * 3),
 });
 
-const matter = (
-  fragmentShader: string,
-  uniforms: THREE.ShaderMaterial["uniforms"],
-) =>
-  new THREE.ShaderMaterial({
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader,
-    uniforms,
-  });
-
 export function createFilm(canvas: OffscreenCanvas, count: number) {
   // the days, the graph at the foot, the eyes and the animal, one after the other
   const EYES = 14;
@@ -417,21 +421,11 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
   const uFlood = { value: new THREE.Vector4(0, 0, 0, 1) };
   const uDone = { value: 1 };
   const colors = {
-    uOld: raw("#000000"),
-    uNew: raw("#000000"),
-    uCrest: raw("#000000"),
+    uOld: { value: raw("#000000") },
+    uNew: { value: raw("#000000") },
+    uCrest: { value: raw("#000000") },
   };
-  const backdrop = new THREE.Scene();
-  const screen = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, -1, 1);
-  const sheet = flat(matter(GROUND, { uFlood, uDone, ...colors }));
-  backdrop.add(sheet);
-
-  /** The whole picture. */
-  function flat(material: THREE.ShaderMaterial) {
-    material.depthTest = false;
-    material.depthWrite = false;
-    return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
-  }
+  const backdrop = flat(matter(GROUND, { uFlood, uDone, ...colors }));
 
   // ---- what goes fast leaves a trail: many takes of a frame, added up
 
@@ -449,16 +443,57 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
   const gl = renderer.getContext() as WebGL2RenderingContext;
   const pixel = new Uint16Array(4);
 
-  /** A colour as the page has it: what is flat isn't lit. */
-  function raw(hex: string) {
-    return {
-      value: new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace),
+  // ---- the material: the ground and the squares apart, and then one over the
+  // ---- other with the light on them. The words come last, over all of it.
+
+  const [SQUARES, WORDS, PRINTED] = [0, 1, 2]; // layers of the scene
+  let finish: Finish = "matte";
+  const coat = createCoat(renderer);
+  const [onPaper, onSquares] = [0, 1].map(
+    () => new THREE.FramebufferTexture(WIDTH, HEIGHT),
+  );
+  coat.own.uPaper.value = onPaper;
+  coat.shared.uSquares.value = onSquares;
+
+  /** Everything in front of the camera. */
+  function render() {
+    coat.wear(finish);
+    const pass = (layer: number) => {
+      camera.layers.set(layer);
+      renderer.render(scene, camera);
     };
+    renderer.clear();
+    if (finish === "matte") {
+      renderer.render(backdrop, SCREEN);
+      for (const layer of [PRINTED, SQUARES, WORDS]) pass(layer);
+      return;
+    }
+    pass(SQUARES);
+    renderer.copyFramebufferToTexture(onSquares);
+    renderer.clear();
+    renderer.render(backdrop, SCREEN);
+    pass(PRINTED);
+    renderer.copyFramebufferToTexture(onPaper);
+    coat.draw();
+    pass(WORDS);
+  }
+
+  const groundOf = (at: number) =>
+    finish === "gold" ? BLACK : grounds[at].color;
+  /** What the light falls on, as the poster that is there has it. */
+  function lay(at: number) {
+    const { color, ink, words } = grounds[at];
+    coat.own.uGround.value.copy(color);
+    coat.own.uBare.value.copy(groundOf(at));
+    coat.own.uInk.value = ink;
+    coat.uWords.value = words;
   }
 
   // ---- the posters, as they arrive
 
-  const grounds: string[] = [];
+  /** And how light its ink is, and a small picture of its words. */
+  type Ground = { color: THREE.Color; ink: number; words: THREE.Texture };
+  const grounds: Ground[] = [];
   const casts: { crowd: Crowd; floor: number }[] = [];
   const pieces: Piece[][] = [];
   const flights: (Flight | null)[] = [null];
@@ -468,6 +503,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
     part: Rect,
     z: number,
     how: Piece["how"],
+    colors: { uOn: THREE.IUniform; uIn: THREE.IUniform },
   ): Piece {
     const [cut, ink] = blank(part.w, part.h);
     ink.drawImage(layer, -part.x, -part.y);
@@ -479,26 +515,26 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
     map.premultiplyAlpha = true;
     map.generateMipmaps = false;
     map.minFilter = THREE.LinearFilter;
-    const material = matter(PIECE, {
-      uPage: { value: map },
-      uSeen: { value: 0 },
-      uSheen: { value: 9 },
-      uNext: { value: true },
-      uFlood,
-      uDone,
-    });
-    material.transparent = how !== "card"; // the card goes under the squares
-    material.blending = THREE.CustomBlending;
-    material.blendSrc = THREE.OneFactor;
-    material.blendDst = THREE.OneMinusSrcAlphaFactor;
-    material.depthTest = false;
-    material.depthWrite = false;
+    const material = over(
+      matter(PIECE, {
+        uPage: { value: map },
+        uSeen: { value: 0 },
+        uSheen: { value: 9 },
+        uNext: { value: true },
+        uWritten: { value: how !== "card" },
+        uFlood,
+        uDone,
+        ...coat.shared,
+        ...colors,
+      }),
+    );
     material.side = THREE.DoubleSide;
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(part.w, part.h),
       material,
     );
-    mesh.renderOrder = how === "card" ? -1 : how === "pop" ? 1 : 2;
+    mesh.layers.set(how === "card" ? PRINTED : WORDS);
+    mesh.renderOrder = how === "pop" ? 1 : 2;
     mesh.frustumCulled = false;
     mesh.visible = false;
     scene.add(mesh);
@@ -715,7 +751,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
   function say(to: number, now: number) {
     for (const [poster, some] of pieces.entries())
       for (const piece of some) {
-        const { mesh, x, y, w, h, z, how, stays, stayed } = piece;
+        const { mesh, how, stays, stayed } = piece;
         const leaving = poster === to - 1;
         mesh.visible = leaving || poster === to;
         if (!mesh.visible) continue;
@@ -760,16 +796,21 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
         // and the low hit under that beat is felt on what is loud
         if (!leaving && to && how !== "rise" && how !== "card")
           grow *= 1 + ring(now - BEAT * 2, 0.3, 0.6) * 0.06;
-        const near = (1 - z / distance) / UNIT;
-        mesh.position.set(
-          (x + w / 2 + aside - WIDTH / 2) * near,
-          (HEIGHT / 2 - y - h / 2 - up) * near,
-          z,
-        );
-        mesh.scale.setScalar(near * grow);
+        put(piece, aside, up, grow);
         mesh.rotation.z = lean;
         uSeen.value = clamp(seen, 0, 1);
       }
+  }
+
+  /** Where it is on its poster, or that many pixels away from it. */
+  function put({ mesh, x, y, w, h, z }: Piece, aside = 0, up = 0, grow = 1) {
+    const near = (1 - z / distance) / UNIT;
+    mesh.position.set(
+      (x + w / 2 + aside - WIDTH / 2) * near,
+      (HEIGHT / 2 - y - h / 2 - up) * near,
+      z,
+    );
+    mesh.scale.setScalar(near * grow);
   }
 
   function look(to: number, now: number) {
@@ -819,50 +860,70 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
     pose(to, now);
     say(to, now);
     look(to, now);
-    colors.uOld.value.copy(raw(grounds[Math.max(0, to - 1)]).value);
-    colors.uNew.value.copy(raw(grounds[to]).value);
+    colors.uOld.value.copy(groundOf(Math.max(0, to - 1)));
+    colors.uNew.value.copy(groundOf(to));
     colors.uCrest.value
-      .copy(colors.uNew.value)
+      .copy(grounds[to].color)
       .lerp(new THREE.Color(1, 1, 1), 0.45);
-    renderer.clear();
-    renderer.render(backdrop, screen);
-    renderer.render(scene, camera);
+    lay(now < -LEAD / 2 ? Math.max(0, to - 1) : to);
+    // once around on every two bars, and quick when they fly
+    const turn = (moment / BAR) * Math.PI;
+    coat.shared.uLight.value.set(
+      Math.sin(turn) * 0.8,
+      Math.cos(turn * 1.5) * 0.5,
+    );
+    render();
+  }
+
+  /** A poster as it is on paper, with everything on it where it is for good. */
+  function pin(at: number) {
+    const { crowd, floor: ground } = casts[at];
+    for (let i = 0; i < most; i++)
+      matrix
+        .compose(
+          b.fromArray(crowd.at, i * 3),
+          one.fromArray(crowd.turn, i * 4),
+          size.fromArray(crowd.size, i * 3),
+        )
+        .toArray(matrices, i * 16);
+    color.set(crowd.color);
+    squares.instanceMatrix.needsUpdate = true;
+    if (squares.instanceColor) squares.instanceColor.needsUpdate = true;
+    renderer.shadowMap.autoUpdate = true;
+    floor.position.y = ground;
+    for (const [poster, some] of pieces.entries())
+      for (const piece of some) {
+        const { uSeen, uNext, uSheen } = piece.mesh.material.uniforms;
+        piece.mesh.visible = poster === at;
+        uSeen.value = 1;
+        uNext.value = true;
+        uSheen.value = 9;
+        piece.mesh.rotation.set(0, 0, 0);
+        put(piece);
+      }
+    camera.position.set(0, 0, distance);
+    camera.rotation.set(0, 0, 0);
+    uDone.value = 1;
+    // the water of the next ground is past every corner
+    uFlood.value.set(0, 0, 0, Math.hypot(WIDTH, HEIGHT));
+    colors.uNew.value.copy(groundOf(at));
+    lay(at);
   }
 
   return {
-    /** Takes a poster, gives back its picture and keeps what moves. */
-    async add(plate: Plate): Promise<Blob> {
-      const { ground, under, words, marks, shots, last: sums } = plate;
-      const cast = castOf(shots);
-      casts.push(cast);
-      grounds.push(ground);
+    /** Takes a poster and keeps what moves of it. Says how many there are. */
+    add(plate: Plate) {
+      const { ground, ink, under, words, marks, shots, last: sums } = plate;
+      casts.push(castOf(shots));
       const at = casts.length - 1;
-
-      // as it is on paper
-      matrices.fill(0);
-      for (let i = 0; i < most; i++)
-        matrix
-          .compose(
-            b.fromArray(cast.crowd.at, i * 3),
-            one.fromArray(cast.crowd.turn, i * 4),
-            size.fromArray(cast.crowd.size, i * 3),
-          )
-          .toArray(matrices, i * 16);
-      color.set(cast.crowd.color);
-      squares.instanceMatrix.needsUpdate = true;
-      if (squares.instanceColor) squares.instanceColor.needsUpdate = true;
-      floor.position.y = cast.floor;
-      for (const piece of pieces.flat()) piece.mesh.visible = false;
-      camera.position.set(0, 0, distance);
-      camera.rotation.set(0, 0, 0);
-      renderer.clear();
-      renderer.render(scene, camera);
-      const [page, pen] = blank(WIDTH, HEIGHT);
-      pen.fillStyle = ground;
-      pen.fillRect(0, 0, WIDTH, HEIGHT);
-      for (const layer of [under, canvas, marks, words])
-        if (layer) pen.drawImage(layer, 0, 0);
-      const still = await page.convertToBlob({ type: "image/png" });
+      const [small, pen] = blank(WIDTH / 8, HEIGHT / 8);
+      pen.drawImage(words, 0, 0, WIDTH / 8, HEIGHT / 8);
+      pen.drawImage(marks, 0, 0, WIDTH / 8, HEIGHT / 8);
+      const near = new THREE.CanvasTexture(small);
+      near.generateMipmaps = false;
+      near.minFilter = THREE.LinearFilter;
+      grounds.push({ color: raw(ground), ink: lightOf(ink), words: near });
+      const colors = { uOn: { value: raw(ground) }, uIn: { value: raw(ink) } };
 
       // what is on the card lies on it, at the back
       const deep = sums ? BACK : 0;
@@ -873,7 +934,8 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
       const rest = said.findIndex(({ h }, i) => i > title && h <= BIG);
       const lines = said.map((part, i) => {
         const loud = i >= title && (rest < 0 || i < rest);
-        return pieceOf(words, part, deep, sums || loud ? "slam" : "rise");
+        const how = sums || loud ? "slam" : "rise";
+        return pieceOf(words, part, deep, how, colors);
       });
       const before = pieces[at - 1] ?? [];
       for (const line of lines) {
@@ -897,32 +959,58 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
         line.at = 6 + i * 2;
       });
       const written = partsOf(marks, 5, true)
-        .map((part) => pieceOf(marks, part, FRONT + 0.1, "pop"))
+        .map((part) => pieceOf(marks, part, FRONT + 0.1, "pop", colors))
         .sort((a, b) => b.w * b.h - a.w * a.h);
       written.forEach((mark, i) => {
         mark.at = 6 + i * 2;
       });
       const whole = { x: 0, y: 0, w: WIDTH, h: HEIGHT };
       pieces.push([
-        ...(under ? [pieceOf(under, whole, deep, "card")] : []),
+        ...(under ? [pieceOf(under, whole, deep, "card", colors)] : []),
         ...lines,
         ...written,
       ]);
       if (at) flights.push(flightTo(at, sums));
       for (const layer of [under, words, marks]) layer?.close();
-      return still;
+      return casts.length;
+    },
+
+    /** The picture of a poster, on the canvas. */
+    still(at: number, on: Finish) {
+      finish = on;
+      pin(at);
+      coat.shared.uLight.value.set(...BEST[on]);
+      render();
+    },
+
+    /** What a poster is made of, to be lit somewhere else: its ground, its
+     *  squares and its words. */
+    peel(at: number): ImageBitmap[] {
+      finish = "matte";
+      pin(at);
+      coat.wear("matte");
+      return [PRINTED, SQUARES, WORDS].map((layer) => {
+        renderer.clear();
+        if (layer === PRINTED) renderer.render(backdrop, SCREEN);
+        camera.layers.set(layer);
+        renderer.render(scene, camera);
+        return canvas.transferToImageBitmap();
+      });
     },
 
     frames: () => framesOf(casts.length),
 
     /** Gets what it draws with ready, without holding the page while at it. */
     async warm() {
+      camera.layers.enableAll();
       await renderer.compileAsync(scene, camera);
-      await renderer.compileAsync(backdrop, screen);
+      for (const part of [backdrop, ...coat.parts])
+        await renderer.compileAsync(part, SCREEN);
     },
 
     /** Draws a frame on the canvas. What goes fast is many `takes` of it. */
-    draw(frame: number, takes: number) {
+    draw(frame: number, takes: number, on: Finish) {
+      finish = on;
       const since = ((frame + LEAD) % BAR) - LEAD;
       const ended = frame >= casts.length * BAR;
       renderer.shadowMap.autoUpdate = true;
@@ -937,7 +1025,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
         renderer.shadowMap.autoUpdate = false; // one for all of them will do
         renderer.copyFramebufferToTexture(take);
         renderer.setRenderTarget(trail);
-        renderer.render(sum, screen);
+        renderer.render(sum, SCREEN);
         // Waits for the GPU on every take. With all of them in its queue, the
         // page would have to wait for them to draw a frame of its own.
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.HALF_FLOAT, pixel);
@@ -946,7 +1034,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
       uPage.value = trail.texture;
       uPart.value = 1;
       renderer.clear();
-      renderer.render(sum, screen);
+      renderer.render(sum, SCREEN);
     },
   };
 }

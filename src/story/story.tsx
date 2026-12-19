@@ -25,6 +25,7 @@ import { NumberTicker } from "@/beui/number-ticker";
 import { type Locale, translations } from "@/i18n/generated";
 import type { Commits } from "@/lib/commits";
 import { dateOf, daysSoFar, HANDLE, type Year } from "@/lib/year";
+import type { Finish } from "@/share/finish";
 import type { Card } from "@/share/picture";
 import type { Reel, Screen } from "@/share/reel";
 import { Share } from "@/share/share";
@@ -99,6 +100,7 @@ export function Story({ locale }: { locale: Locale }) {
   const level = useMotionValue(0); // of the liquid in the hold button
   const [reel, setReel] = useState<Reel | null>(null); // the film of it all
   const reeling = useRef<AbortController | null>(null);
+  const [finish, setFinish] = useState<Finish>("matte"); // of every poster
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const slot = useRef<HTMLDivElement>(null);
@@ -257,13 +259,7 @@ export function Story({ locale }: { locale: Locale }) {
     window.history.replaceState(null, "", window.location.pathname);
     if (scene !== "graph") return; // they went ahead on their own
     setLinked(false);
-    visit(
-      chapters.findIndex(
-        (chapter) =>
-          (typeof chapter === "string" ? chapter : chapter.id) === sent,
-      ),
-      { x: window.innerWidth / 2, y: window.innerHeight / 2 },
-    );
+    replay(sent);
   });
   useEffect(() => {
     if (sent) void arrive();
@@ -394,6 +390,17 @@ export function Story({ locale }: { locale: Locale }) {
       },
       done,
     });
+  }
+
+  /** To a screen by its name. The number has none here, and comes before all. */
+  function replay(id: string) {
+    visit(
+      chapters.findIndex(
+        (chapter) =>
+          (typeof chapter === "string" ? chapter : chapter.id) === id,
+      ),
+      { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+    );
   }
 
   function bet(choice: number) {
@@ -605,6 +612,8 @@ export function Story({ locale }: { locale: Locale }) {
     after: post.after,
     stage,
     locale,
+    finish,
+    onFinish: setFinish,
   };
 
   /** Every screen for the film, the ones nobody went through too. */
@@ -998,11 +1007,12 @@ export function Story({ locale }: { locale: Locale }) {
                 className={`relative z-20 order-2 flex min-h-16 items-start justify-center gap-2 sm:gap-3 short:col-start-1 short:row-start-2 ${posting ? "max-sm:flex-col max-sm:items-center short:flex-col short:items-center" : ""}`}
               >
                 {sharing &&
-                  (posting && squares === "here" ? (
+                  (year && posting && squares === "here" ? (
                     <ShareYear
                       {...sharing}
                       reel={reel}
-                      count={chapters.length + 1}
+                      screens={screensOf(year).slice(1)}
+                      replay={replay}
                     />
                   ) : (
                     <Share key={`share${told}`} {...sharing} main={posting} />
