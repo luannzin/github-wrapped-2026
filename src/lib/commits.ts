@@ -51,6 +51,8 @@ export type Feat = {
   of: number;
 };
 
+export type Peak = { day: number; repo: string; commits: number };
+
 export type Commits = {
   /** Commits the facts below were read from, out of the year's public ones. The
    *  race counts them all. */
@@ -59,6 +61,7 @@ export type Commits = {
   race: Racer[] | null;
   /** Commits per hour of the person's day. */
   hours: number[] | null;
+  peak: Peak | null;
   night: Night | null;
   word: Word | null;
   feat: Feat | null;
@@ -126,6 +129,23 @@ export function hoursOf(commits: Commit[]): number[] | null {
   return hours;
 }
 
+const dayOf = (date: string) =>
+  (Date.parse(date.slice(0, 10)) - Date.UTC(YEAR, 0, 1)) / 864e5;
+
+/** The most commits a single repository got in a single day. */
+export function peakOf(commits: Commit[]): Peak | null {
+  const piles = new Map<string, Peak>();
+  let highest: Peak | null = null;
+  for (const { date, repo } of commits) {
+    const day = dayOf(date);
+    const pile = piles.get(`${day} ${repo}`) ?? { day, repo, commits: 0 };
+    pile.commits++;
+    piles.set(`${day} ${repo}`, pile);
+    if (!highest || pile.commits > highest.commits) highest = pile;
+  }
+  return highest;
+}
+
 /** The commit made deepest in a night, from 10 pm to 6 am. From 4 am on it only
  *  counts if they had committed in the last four hours: otherwise they slept,
  *  and that's an early morning. */
@@ -149,7 +169,7 @@ export function nightOf(commits: Commit[]): Night | null {
   if (!latest) return null;
   const { date, repo, subject } = latest;
   return {
-    day: (Date.parse(date.slice(0, 10)) - Date.UTC(YEAR, 0, 1)) / 864e5,
+    day: dayOf(date),
     time: date.slice(11, 16),
     repo,
     message: sayable(subject),

@@ -2,15 +2,15 @@ export default {
   meta: {
     title: { en: "Your 2026 on GitHub", pt: "Teu 2026 no GitHub" },
     description: {
-      en: "Type your GitHub handle and see your 2026 one day at a time: how much you did, and in which language.",
-      pt: "Digita teu handle do GitHub e vê teu 2026 dia por dia: quanto tu fez e em qual linguagem.",
+      en: "Type your GitHub handle and play your 2026: the total, the biggest day, the latest night and which animal you are. No sign-in.",
+      pt: "Digita teu handle do GitHub e vê teu 2026: o total, o maior dia, a hora mais tarde que tu commitou e que bicho tu é. Sem login.",
     },
   },
   door: {
     title: { en: "Your 2026\non GitHub", pt: "Teu 2026\nno GitHub" },
     text: {
-      en: "One square a day, {days} so far. Type your handle to see yours.",
-      pt: "Um quadradinho por dia, {days} até hoje. Digita teu handle pra ver os teus.",
+      en: "One square a day, {days} so far. Type your handle to see yours, no sign-in.",
+      pt: "Um quadradinho por dia, {days} até hoje. Digita teu handle pra ver os teus, sem login.",
     },
     label: { en: "Your GitHub handle", pt: "Teu handle do GitHub" },
     go: { en: "See my 2026", pt: "Ver meu 2026" },
@@ -106,6 +106,8 @@ export default {
   },
   go: { en: "Continue", pt: "Continuar" },
   weekday: {
+    one: { en: "a {name}", pt: "uma {name}" },
+    oneOfWeekend: { en: "a {name}", pt: "um {name}" },
     ask: { en: "Which day\nis yours?", pt: "Qual é\no teu dia?" },
     some: {
       en: "{count} contributions. Weekends? You showed up on {worked} of {of}.",
@@ -126,22 +128,27 @@ export default {
       pt: "Teve um dia\nque tu exagerou",
     },
     unit: { en: "contributions", pt: "contribuições" },
+    // {weekday} is "a Friday", "uma sexta"
     answer: {
-      en: "A normal day of yours has {normal}. This one was worth {times} of them.",
-      pt: "Um dia normal teu tem {normal}. Esse valeu por {times}.",
+      en: "{weekday} worth {times} of your normal days.",
+      pt: "{weekday} que valeu por {times} dias normais teus.",
+    },
+    where: {
+      en: "{repo} alone got {commits} commits.",
+      pt: "Só no {repo} foram {commits} commits.",
     },
   },
   streak: {
     ask: { en: "How many days\nin a row?", pt: "Quantos dias\nseguidos?" },
     fell: { en: "And then\nit fell", pt: "E aí\ncaiu" },
     from: {
-      en: "{days} days in a row, from {first} to {last}.",
-      pt: "{days} dias seguidos, de {first} a {last}.",
+      en: "{days} days, from {first} to {last}. The next day, nothing.",
+      pt: "{days} dias, de {first} a {last}. No dia seguinte, nada.",
     },
     stands: { en: "And it’s\nstill up", pt: "E ainda\ntá de pé" },
     since: {
-      en: "{days} days in a row, since {first}.",
-      pt: "{days} dias seguidos, desde {first}.",
+      en: "{days} days since {first}, without missing one.",
+      pt: "{days} dias desde {first}, sem falhar nenhum.",
     },
   },
   age: {
@@ -181,8 +188,6 @@ export default {
   },
   night: {
     ask: { en: "How late\ndid you go?", pt: "Até que horas\ntu já foi?" },
-    weekday: { en: "a {name}", pt: "uma {name}" },
-    weekend: { en: "a {name}", pt: "um {name}" },
     evening: { en: "p.m. on\n{day}", pt: "da noite de\n{day}" },
     small: { en: "a.m. on\n{day}", pt: "da madrugada\nde {day}" },
     morning: { en: "a.m. on\n{day}", pt: "da manhã de\n{day}" },
@@ -281,12 +286,12 @@ export default {
     language: { en: "number 1 language", pt: "linguagem número 1" },
     project: { en: "project of the year", pt: "projeto do ano" },
     streak: { en: "days in a row", pt: "dias seguidos" },
-    night: { en: "latest commit", pt: "commit mais tarde" },
+    night: { en: "latest night", pt: "commit mais tarde" },
     word: { en: "word of the year", pt: "palavra do ano" },
     feat: { en: "feat. of the year", pt: "feat. do ano" },
     weekday: { en: "strongest day", pt: "dia mais forte" },
     biggest: { en: "in a single day", pt: "num dia só" },
-    age: { en: "years old, the code", pt: "anos tem o código" },
+    age: { en: "age of the code", pt: "idade do código" },
   },
   guess: {
     title: { en: "Guess your\nnumber 1", pt: "Chuta tua\nnúmero 1" },
@@ -301,7 +306,10 @@ export default {
       en: "of your public commits",
       pt: "dos teus commits públicos",
     },
-    right: { en: "You called it.", pt: "Tu acertou." },
+    right: {
+      en: "You called it. {second} came second, with {share}.",
+      pt: "Tu acertou. Em segundo veio {second}, com {share}.",
+    },
     wrong: {
       en: "You guessed {guess}, which got {share}.",
       pt: "Tu chutou {guess}, que ficou com {share}.",

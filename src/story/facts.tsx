@@ -104,6 +104,12 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
   // 4 January 2026 was a Sunday
   const weekdayName = (weekday: number, length: "long" | "narrow" = "long") =>
     date(3 + weekday, { weekday: length }).replace("-feira", "");
+  /** "a Friday", "uma sexta", "um sábado". */
+  const someWeekday = (day: number) => {
+    const weekday = dateOf(day).getUTCDay();
+    const { one, oneOfWeekend } = words.weekday;
+    return (weekday % 6 ? one : oneOfWeekend)({ name: weekdayName(weekday) });
+  };
   // read from a part of the commits, a count is only a floor
   const partial = commits !== null && commits.read < commits.of;
   const atLeast = (count: number) =>
@@ -115,6 +121,15 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const { day, count, normal, times } = found;
     const told = words.biggest;
     const length = write(count).length;
+    const why = told.answer({
+      weekday: capital(someWeekday(day)),
+      times: write(times),
+    });
+    // said only when that repository explains the day
+    const peak =
+      commits?.peak?.day === day && commits.peak.commits * 3 >= count
+        ? commits.peak
+        : null;
     const values = {
       date: tied(dayOf(day)),
       count: write(count),
@@ -134,7 +149,9 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       answer: {
         title: inTwo(dayOf(day)),
-        text: told.answer({ normal: write(normal), times: write(times) }),
+        text: peak
+          ? `${why} ${told.where({ repo: nameOf(peak.repo), commits: atLeast(peak.commits) })}`
+          : why,
       },
       page: () => (
         // on the face of the square, and as big as it
@@ -437,11 +454,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     const ticks = Array.from({ length: 9 }, (_, tick) =>
       clock(tick < 8 ? Math.round((awake * tick) / 40) * 5 : awake),
     );
-    const weekday = dateOf(day).getUTCDay();
-    const name = { name: weekdayName(weekday) };
-    const when = {
-      day: weekday % 6 ? told.weekday(name) : told.weekend(name),
-    };
+    const when = { day: someWeekday(day) };
     const said =
       message && message.length > 64
         ? `${message.slice(0, 60).trimEnd()}…`

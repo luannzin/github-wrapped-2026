@@ -460,7 +460,10 @@ export function Story({ locale }: { locale: Locale }) {
           title: winner.name,
           text:
             runners[guess] === winner
-              ? words.winner.right
+              ? words.winner.right({
+                  second: languages[1].name,
+                  share: percent(languages[1].share),
+                })
               : words.winner.wrong({
                   guess: runners[guess].name,
                   share: percent(runners[guess].share),

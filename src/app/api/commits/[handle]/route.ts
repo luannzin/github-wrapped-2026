@@ -5,6 +5,7 @@ import {
   hoursOf,
   nightOf,
   pagesOf,
+  peakOf,
   raceOf,
   wordOf,
 } from "@/lib/commits";
@@ -185,6 +186,7 @@ export async function GET(
     of: year.totalCommitContributions,
     race: raceOf(heads, months),
     hours: hoursOf(commits),
+    peak: peakOf(commits),
     night: nightOf(commits),
     word: wordOf(commits),
     feat: featOf(commits),

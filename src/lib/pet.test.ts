@@ -16,6 +16,7 @@ const read = (hours: Record<number, number>, shares: number[]): Commits => ({
     months: [commits],
   })),
   hours: Array.from({ length: 24 }, (_, hour) => hours[hour] ?? 0),
+  peak: null,
   night: null,
   word: null,
   feat: null,
