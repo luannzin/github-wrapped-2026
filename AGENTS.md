@@ -38,7 +38,10 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/app/page.tsx`, `src/app/[handle]/page.tsx`: both render `Story`; the address is the handle
 - `src/story/story.tsx`: the scenes, their words and buttons. `words.tsx` is the one big voice
 - `src/story/stage.ts`: the squares and the scenes they play. `physics.ts` (Rapier) moves the loose ones, `shapes.ts` (pure) says where the held ones go, `sound.ts` makes every sound
-- `src/story/t.ts`: every user-facing string, `en` and `pt`
+- `src/story/t.ts`: every string of the story, `en` and `pt`. `src/share/t.ts`: what the person says when they post it, so all of it is "me"
+- `src/share/share.tsx`: the share button and its panel. `picture.ts`: the 9:16 poster of a `Card`, with the squares drawn by the stage's own `picture`
+- `src/share/link-card.tsx`: the 1200x630 image of a pasted link, served by `src/app/api/card/[handle]/route.ts` and, for the front door, `src/app/opengraph-image.tsx`. `src/share/fonts/` has the typeface in fixed weights, because that renderer can't read the variable one
+- `src/beui/`: components that started in beUI, adapted. Its `LICENSE` stays with them
 
 ## Local Contracts
 
@@ -50,6 +53,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Text on any ground reads at 4.5:1: take the ink from `inkOn`
 - Everything on screen is true. A joke carries a real number; a screen with nothing true to say is skipped
 - Nothing private leaves the server: languages count public repositories only
+- The link's image reads the year from `/api/year/{handle}`, never from GitHub, so a pasted link costs no points
+- A picture is ready before the button is pressed, and `stage.picture` leaves the scene exactly as it was
 
 ## Work Guidance
 

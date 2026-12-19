@@ -1129,16 +1129,22 @@ export function createStage(
       const pair = [you, them];
       const beats = [0.35, 0.6, 1];
       let grown = 0;
-      build(() =>
-        seat(
-          pair.map((i) => [i]),
-          elements.map((element, who) => {
-            const { x, y, w, h } = boxOf(element);
-            const s = Math.min(w * 0.82, h * 0.6) * (who ? share : 1) * grown;
-            return [{ x, y: y - h / 2 + s / 2, z: 1.3 - s / 2, s }];
-          }),
-        ),
-      );
+      /** Both eyes on the face of a big square, looking at the other one. */
+      const gaze = (who: number, { x, y, z, s }: Slot, open = 1): Slot[] =>
+        [-0.17, 0.17].map((apart) => ({
+          x: x + s * (apart + (who ? -0.09 : 0.09)),
+          y: y + s * 0.1,
+          z: z + s / 2,
+          s: Math.max(0.001, s * 0.13 * open),
+        }));
+      build(() => {
+        const faces = elements.map((element, who) => {
+          const { x, y, w, h } = boxOf(element);
+          const s = Math.min(w * 0.82, h * 0.6) * (who ? share : 1) * grown;
+          return { x, y: y - h / 2 + s / 2, z: 1.3 - s / 2, s };
+        });
+        return seat([pair, eyes], [faces, faces.flatMap((s, i) => gaze(i, s))]);
+      });
       beats.forEach((next, beat) => {
         later(1.4 + beat * 0.36, () => {
           grown = next;
@@ -1168,17 +1174,14 @@ export function createStage(
           goal[p + 1] = slot.y + Math.max(0, dance) * slot.s * 0.28;
           const open = Math.min(1, Math.max(0, (now - awake + 0.4) * 6));
           const blink = (now + who * 1.3) % 3.1 < 0.12 ? 0.15 : 1;
-          const glance = (who ? -1 : 1) * 0.09;
-          eyes.slice(who * 2, who * 2 + 2).forEach((eye, left) => {
-            if (loose[eye]) hold(eye, 200, 1);
-            const big = size[i];
-            place(eye, {
-              x: position[p] + big * ((left ? 0.17 : -0.17) + glance),
-              y: position[p + 1] + big * 0.1,
-              z: position[p + 2] + big * 0.5,
-              s: Math.max(0.001, big * 0.13 * open * blink),
-            });
-          });
+          const [x, y, z] = position.subarray(p, p + 3);
+          gaze(who, { x, y, z, s: size[i] }, open * blink).forEach(
+            (slot, left) => {
+              const eye = eyes[who * 2 + left];
+              if (loose[eye]) hold(eye, 200, 1);
+              place(eye, slot);
+            },
+          );
         });
         if (beat > hops && !calm) {
           hops = Math.ceil(beat + 0.001);
@@ -1356,6 +1359,130 @@ export function createStage(
         sound.chord([0, 2, 4, 7]);
         onDone();
       });
+    },
+
+    /** Draws the squares on a poster, with this camera and this light: the shape
+     *  built again to fill `box`, and the loose ones at the foot, piled no
+     *  higher than `brim`. All in the poster's pixels. Says where the shape
+     *  went, or null when every square is loose. */
+    picture(poster: CanvasRenderingContext2D, box: DOMRect, brim: number) {
+      const { width: w, height: h } = poster.canvas;
+      const { clientWidth, clientHeight } = canvas;
+      const screen = { unit, width, height, distance, home };
+      const poses = [position, rotation, size, color];
+      const kept = poses.map((values) => values.slice());
+      const frame = (shown: typeof screen, ratio: number) => {
+        ({ unit, width, height, distance, home } = shown);
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(
+          Math.round(width * unit),
+          Math.round(height * unit),
+          false,
+        );
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        floor.position.y = -height / 2;
+      };
+
+      const scale = Math.sqrt((w * h) / AREA);
+      frame(
+        {
+          unit: scale,
+          width: w / scale,
+          height: h / scale,
+          distance: (screen.distance * h) / scale / screen.height,
+          // what the shape measures instead of the page
+          home: {
+            getBoundingClientRect: () =>
+              new DOMRect(
+                box.x + (clientWidth - w) / 2,
+                box.y + (clientHeight - h) / 2,
+                box.width,
+                box.height,
+              ),
+          } as Element,
+        },
+        1,
+      );
+
+      // Some shapes stand on the page's lanes and not on `home`, so what comes
+      // out is fitted to the box as it will be seen
+      const places = shape();
+      const nearer = (z: number) => 1 - z / distance;
+      const edges = [Infinity, Infinity, -Infinity, -Infinity];
+      const ground = -screen.height / 2;
+      const grown = Math.max(1, width / screen.width);
+      const tops: number[] = [];
+      for (let i = 0; i < count; i++) {
+        const slot = places[i];
+        if (loose[i])
+          tops.push(
+            (position[i * 3 + 1] + size[i] / 2 - ground) * grown - height / 2,
+          );
+        else if (slot) {
+          const half = slot.s / 2;
+          const near = nearer(slot.z);
+          edges[0] = Math.min(edges[0], (slot.x - half) / near);
+          edges[1] = Math.min(edges[1], (slot.y - half) / near);
+          edges[2] = Math.max(edges[2], (slot.x + half) / near);
+          edges[3] = Math.max(edges[3], (slot.y + half) / near);
+        }
+      }
+      const [left, bottom, right, top] = edges;
+      const fit = Math.min(
+        box.width / unit / (right - left),
+        box.height / unit / (top - bottom),
+      );
+      const { x, y } = boxOf(home);
+      // one square on its way down doesn't make the pile any higher
+      tops.sort((a, b) => a - b);
+      const highest = tops[Math.floor(tops.length * 0.95)] ?? -Infinity;
+      const sunk = Math.max(0, highest - (height / 2 - brim / unit));
+      floor.position.y -= sunk;
+
+      for (let i = 0; i < count; i++) {
+        const p = i * 3;
+        const slot = places[i];
+        if (!loose[i] && slot) {
+          const near = nearer(slot.z);
+          position[p] = slot.x * fit + (x - ((left + right) / 2) * fit) * near;
+          position[p + 1] =
+            slot.y * fit + (y - ((bottom + top) / 2) * fit) * near;
+          position[p + 2] = slot.z;
+          size[i] = slot.s * fit;
+          rotation.set(goalTurn.subarray(i * 4, i * 4 + 4), i * 4);
+        } else {
+          position[p] *= grown;
+          position[p + 1] =
+            (position[p + 1] - ground) * grown - height / 2 - sunk;
+          position[p + 2] *= grown;
+          size[i] *= grown;
+        }
+      }
+      camera.position.set(0, 0, distance);
+      camera.rotation.set(0, 0, 0);
+      write(9); // long enough for every colour to arrive
+      renderer.render(scene, camera);
+      poster.drawImage(canvas, 0, 0);
+      const wide = (right - left) * fit * unit;
+      const tall = (top - bottom) * fit * unit;
+
+      // and the screen is as it was, before anybody sees it
+      poses.forEach((values, i) => {
+        values.set(kept[i]);
+      });
+      frame(screen, pixels);
+      slots = shape(); // a shape may remember how big it came out
+      write(0);
+      look(0);
+      renderer.render(scene, camera);
+      if (left > right) return null;
+      return new DOMRect(
+        box.x + (box.width - wide) / 2,
+        box.y + (box.height - tall) / 2,
+        wide,
+        tall,
+      );
     },
 
     destroy() {
