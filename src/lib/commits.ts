@@ -42,7 +42,6 @@ export type Word = {
   letters: string;
   /** In how many commits. */
   count: number;
-  next: { word: string; count: number }[];
 };
 
 export type Feat = {
@@ -237,14 +236,10 @@ export function wordOf(commits: Commit[]): Word | null {
       said.set(key, entry);
     }
   }
-  const [first, ...rest] = [...said].sort((a, b) => b[1].count - a[1].count);
+  const [first] = [...said].sort((a, b) => b[1].count - a[1].count);
   if (!first || first[1].count < 3 || !/^[a-z]{2,10}$/.test(first[0]))
     return null;
-  return {
-    ...first[1],
-    letters: first[0].toUpperCase(),
-    next: rest.slice(0, 2).map(([, entry]) => entry),
-  };
+  return { ...first[1], letters: first[0].toUpperCase() };
 }
 
 // The addresses and handles each one signs with, whatever the version in its

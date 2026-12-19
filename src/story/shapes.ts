@@ -79,33 +79,49 @@ function spell(writing: Writing, count: number, box: Box): Slot[] {
 export const number = (digits: string, count: number, box: Box) =>
   spell(write(digits, DIGITS, 12), count, box);
 
-/** A word as big as its box lets it be: its letters stretch to fill a tall one,
- *  and it only breaks in two when one line would be tiny. */
-export function word(letters: string, count: number, box: Box): Slot[] {
-  const half = Math.ceil(letters.length / 2);
-  const ways = Array.from({ length: 22 }, (_, i) => i + 7).flatMap((tall) => {
-    const top = write(letters.slice(0, half), LETTERS, tall);
-    const rest = write(letters.slice(half), LETTERS, tall);
-    const down = tall + 3;
-    const broken = {
-      cells: [
-        ...top.cells,
-        ...rest.cells.map(({ x, y }) => ({ x, y: y + down })),
-      ],
-      w: Math.max(top.w, rest.w),
-      h: down + rest.h,
-    };
-    return [
-      { writing: write(letters, LETTERS, tall), worth: 1 },
-      { writing: broken, worth: 0.25 },
-    ];
+/** A word said again and again until it fills its box, in lines, as many times as
+ *  there are squares for. Each time takes as many of them, in reading order. A
+ *  long one in a tall box climbs it, like the title on the spine of a book. */
+export function word(letters: string, count: number, box: Box) {
+  const ways = [7, 8, 9].flatMap((tall) => {
+    const once = write(letters, LETTERS, tall);
+    return [1, 2, 3, 4].flatMap((lines) =>
+      [1, 2, 3].flatMap((across) => {
+        const times = lines * across;
+        const level: Writing = {
+          cells: Array.from({ length: times }, (_, time) =>
+            once.cells.map(({ x, y }) => ({
+              x: x + (time % across) * (once.w + 3),
+              y: y + Math.floor(time / across) * (tall + 2),
+            })),
+          ).flat(),
+          w: across * (once.w + 3) - 3,
+          h: lines * (tall + 2) - 2,
+        };
+        const climbing: Writing = {
+          cells: level.cells.map(({ x, y }) => ({ x: y, y: level.w - 1 - x })),
+          w: level.h,
+          h: level.w,
+        };
+        return [level, climbing].map((writing) => ({
+          writing,
+          times,
+          // Big letters are worth more than many, but twice is not yet a habit,
+          // and nobody tilts their head for a little more
+          worth:
+            cellOf(writing, box) ** 2.5 *
+            writing.w *
+            writing.h *
+            (times < 3 ? 0.7 : 1) *
+            (writing === climbing ? 0.6 : 1),
+        }));
+      }),
+    );
   });
-  const covered = ({ writing, worth }: (typeof ways)[number]) =>
-    writing.cells.length > count
-      ? 0
-      : cellOf(writing, box) ** 2 * writing.w * writing.h * worth;
-  const best = ways.reduce((a, b) => (covered(b) > covered(a) ? b : a));
-  return spell(best.writing, count, box);
+  const { writing, times } = ways
+    .filter(({ writing }) => writing.cells.length <= count)
+    .reduce((a, b) => (b.worth > a.worth ? b : a));
+  return { slots: spell(writing, count, box), times };
 }
 
 /** Splits `count` squares between the shares, every share getting at least one. */

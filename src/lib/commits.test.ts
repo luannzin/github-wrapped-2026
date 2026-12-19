@@ -115,15 +115,7 @@ test("the word is what they say, once per commit, in either language", () => {
         "bump fix from 1 to 2",
       ),
     ),
-  ).toEqual({
-    word: "fix",
-    letters: "FIX",
-    count: 3,
-    next: [
-      { word: "typo", count: 3 },
-      { word: "thing", count: 1 },
-    ],
-  });
+  ).toEqual({ word: "fix", letters: "FIX", count: 3 });
   expect(
     wordOf(says("Correção do botão", "mais uma correção", "correção")),
   ).toMatchObject({ word: "correção", letters: "CORRECAO", count: 3 });
