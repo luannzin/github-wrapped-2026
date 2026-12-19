@@ -1,8 +1,8 @@
 // All the pictures at once: the ones that fit in one share of a phone, and one
 // file with all of them for a computer. Pure.
 
-/** Chrome takes ten files in a share and no more. */
-const MOST = 10;
+/** Chrome takes ten files in a share, and says nothing about the others. */
+export const MOST = 10;
 /** Who stays home when they don't all fit, the first ones first: what people
  *  post the least. */
 const SHY = ["weekday", "age", "projects", "night"];

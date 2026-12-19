@@ -224,19 +224,12 @@ const addressOf = ({ handle }: Card) => `${window.location.origin}/${handle}`;
 /** A button of the panel: an outline, because a tint behind the words would
  *  take some languages' colours under 4.5:1. */
 const CHOICE =
-  "min-h-12 rounded-xl ring-2 ring-(--ink)/25 ring-inset transition-[scale,--tw-ring-color] duration-150 hover:ring-(--ink) contrast-more:ring-(--ink) motion-safe:active:scale-96";
+  // what comes back in a blink isn't seen going away
+  "min-h-12 rounded-xl ring-2 ring-(--ink)/25 ring-inset transition-[scale,opacity,--tw-ring-color] duration-150 disabled:delay-400 hover:ring-(--ink) contrast-more:ring-(--ink) motion-safe:active:scale-96";
 export const ACT = `${CHOICE} flex cursor-pointer select-none items-center gap-3 px-4 font-bold tight:gap-2 tight:px-3 tight:text-sm`;
 
 /** The poster in the panel, flying in from the button. */
-export function Poster({
-  shot,
-  id,
-  alt,
-}: {
-  shot: Shot;
-  id: string;
-  alt: string;
-}) {
+function Poster({ shot, id, alt }: { shot: Shot; id: string; alt: string }) {
   const reduce = useReducedMotion();
   return (
     // biome-ignore lint/performance/noImgElement: drawn here a moment ago, there is nothing to optimize
@@ -408,9 +401,8 @@ export function Links({
   words,
 }: {
   card: Card;
-  /** To copy, where there isn't a better picture to take. */
+  /** To copy. A video can't be, and has something to say in its place. */
   shot?: Shot | null;
-  /** What to know while nothing else needs to be said. */
   hint?: string;
   words: (typeof translations)[Locale]["share"]["panel"];
 }) {
@@ -426,24 +418,31 @@ export function Links({
   const both = encodeURIComponent(`${card.post}\n${link}`);
   return (
     <>
-      {shot !== undefined && typeof ClipboardItem === "function" && (
-        <DoneButton
-          className={ACT}
-          label={words.copy}
-          done={words.copied}
-          icon={
-            <Icon d="M9 9V5.5A1.5 1.5 0 0 1 10.5 4h8A1.5 1.5 0 0 1 20 5.5v8a1.5 1.5 0 0 1-1.5 1.5H15M5.5 9h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 18.5v-8A1.5 1.5 0 0 1 5.5 9Z" />
-          }
-          run={
-            shot &&
-            (() =>
-              copy(() =>
-                navigator.clipboard.write([
-                  new ClipboardItem({ "image/png": shot.file }),
-                ]),
-              ))
-          }
-        />
+      {shot === undefined ? (
+        // as tall as the button, or the panel jumps as a video goes by
+        <p className="flex min-h-12 items-center text-pretty text-sm leading-snug">
+          {hint}
+        </p>
+      ) : (
+        typeof ClipboardItem === "function" && (
+          <DoneButton
+            className={ACT}
+            label={words.copy}
+            done={words.copied}
+            icon={
+              <Icon d="M9 9V5.5A1.5 1.5 0 0 1 10.5 4h8A1.5 1.5 0 0 1 20 5.5v8a1.5 1.5 0 0 1-1.5 1.5H15M5.5 9h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 18.5v-8A1.5 1.5 0 0 1 5.5 9Z" />
+            }
+            run={
+              shot &&
+              (() =>
+                copy(() =>
+                  navigator.clipboard.write([
+                    new ClipboardItem({ "image/png": shot.file }),
+                  ]),
+                ))
+            }
+          />
+        )
       )}
       <DoneButton
         className={ACT}
@@ -477,7 +476,7 @@ export function Links({
           }}
         />
       </div>
-      <Note>{note ? words[note] : hint}</Note>
+      <Note>{note && words[note]}</Note>
       <div className="mt-auto hidden items-center gap-4 sm:pointer-fine:flex">
         <QrCode
           // the phone opens on this very screen

@@ -172,12 +172,23 @@
 
   /* The posters of the last screen (src/share/fan.tsx), held like cards: the one
      in the middle of the row is up and the others lean away from it, as far as
-     the finger has taken them. Without scroll timelines they are a plain row. */
+     the finger has taken them. Without scroll timelines, or with less motion,
+     they are a plain row. */
+  .fan {
+    gap: 0.75rem;
+  }
   @supports (animation-timeline: view(inline)) {
-    .fan > li {
-      margin-inline: -5%;
-      animation: fan linear both;
-      animation-timeline: view(inline);
+    @media (prefers-reduced-motion: no-preference) {
+      .fan {
+        gap: 0;
+      }
+      .fan > li {
+        animation: fan linear both;
+        animation-timeline: view(inline);
+      }
+      .fan > li + li {
+        margin-inline-start: calc(var(--high) * -0.05); /* a tenth of a card */
+      }
     }
   }
   @keyframes fan {
@@ -214,8 +225,7 @@
       animation-name: appear;
     }
     .tremble,
-    .liquid,
-    .fan > li {
+    .liquid {
       animation: none;
     }
     .key,

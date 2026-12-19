@@ -144,7 +144,7 @@ export function Finishes({
           <span
             aria-hidden
             style={{ background: LOOKS[one] }}
-            className="group flex size-10 items-center justify-center gap-1.5 rounded-xl shadow-[inset_0_0_0_1px_rgb(0_0_0/0.15)] ring-(--ink) ring-offset-(--ground) ring-offset-3 transition-[scale,box-shadow] duration-200 peer-checked:ring-3 peer-focus-visible:outline-3 peer-focus-visible:outline-(--ink) peer-focus-visible:outline-offset-8 motion-safe:peer-active:scale-90 tight:size-9 peer-checked:*:scale-y-100"
+            className="group flex size-10 items-center justify-center gap-1.5 rounded-xl shadow-[inset_0_0_0_1px_rgb(0_0_0/0.15)] ring-(--ink) ring-offset-(--ground) ring-offset-3 transition-[scale,box-shadow] duration-200 peer-checked:ring-3 peer-focus-visible:outline-3 peer-focus-visible:outline-(--ink) peer-focus-visible:outline-offset-8 motion-safe:peer-active:scale-96 tight:size-9 peer-checked:*:scale-y-100"
           >
             <Eye dark={one !== "matte"} />
             <Eye dark={one !== "matte"} />

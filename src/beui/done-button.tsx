@@ -72,7 +72,7 @@ export function DoneButton({
       >
         <span
           aria-hidden="true"
-          className={`relative inline-flex size-5 shrink-0 ${icon ? "" : "hidden"}`}
+          className={`relative size-5 shrink-0 ${icon ? "inline-flex" : "hidden"}`}
         >
           <AnimatePresence initial={false} custom={reduce}>
             <motion.span

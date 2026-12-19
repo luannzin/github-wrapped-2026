@@ -567,8 +567,8 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
     mesh.visible = false;
     scene.add(mesh);
     // the paper doesn't go anywhere: the next one floods it
-    const [stays, stayed] = [page, page];
-    return { ...part, mesh, z, turn, at: 0, how, stays, stayed, shape };
+    const still = { stays: page, stayed: page };
+    return { ...part, ...still, mesh, z, turn, at: 0, how, shape };
   }
 
   function castOf({ days, eyes, animal, floor }: Shot): (typeof casts)[number] {
@@ -800,7 +800,7 @@ export function createFilm(canvas: OffscreenCanvas, count: number) {
             up = (1 - e) * 46;
           } else if (how === "pop") {
             seen = along(t, 0, 2);
-            grow = along(t, 0, 4) * 1 + ring(t - 2, 0.35, 0.7) * 0.5;
+            grow = along(t, 0, 4) + ring(t - 2, 0.35, 0.7) * 0.5;
           } else {
             // the card: all of them were one, and this is what was in it
             const e = along(now, GONE, 0);

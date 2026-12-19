@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AnimatePresence,
   animate,
   motion,
   useMotionValue,
@@ -24,7 +25,7 @@ import { translations } from "@/i18n/generated";
 import { PAPER } from "@/story/colors";
 import { Fan } from "./fan";
 import { Finishes, Lit } from "./lit";
-import { choose, zip } from "./pack";
+import { choose, MOST, zip } from "./pack";
 import type { Reel, Screen } from "./reel";
 import {
   ACT,
@@ -120,10 +121,10 @@ export function ShareYear({
 
   const dress = useEffectEvent(() => wear?.(finish, filming ? sum.id : front));
   const dresses = Boolean(wear);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: that is when they change it, or when it can be changed
+  // biome-ignore lint/correctness/useExhaustiveDependencies: that is when they change it, when it can be changed, and when another one is the first to be made
   useEffect(() => {
     dress();
-  }, [finish, dresses]);
+  }, [finish, front, dresses]);
 
   // ---- and where it goes
 
@@ -140,9 +141,10 @@ export function ShareYear({
   const does = sheet ? words.share : words.save;
   const icon = <Icon d={sheet ? UP : DOWN} />;
   const { length } = screens;
-  // Android takes ten at a time, and says nothing about the others
   const most =
-    sheet && panel.open && !dropsFiles() ? Math.min(10, length) : length;
+    sheet && panel.open && !dropsFiles() ? Math.min(MOST, length) : length;
+  // a phone shares pictures or a video, and a zip takes both
+  const extra = !sheet && film ? [film.file] : [];
   const whole =
     pictures.length === length &&
     pictures.every((one) => one.finish === finish);
@@ -180,7 +182,7 @@ export function ShareYear({
         card={card}
         name={words.button}
         close={share.panel.close}
-        holder="@container -mx-5 h-(--high) self-stretch [--high:min(44dvh,26rem)] sm:mx-0 sm:w-[min(44vw,27rem)] sm:[--high:min(80dvh,35rem)]"
+        holder="@container -mx-5 h-(--high) self-stretch [--high:min(44dvh,26rem)] sm:mx-0 sm:w-[min(44vw,34rem)] sm:[--high:min(80dvh,35rem)]"
         media={
           <Fan
             at={at}
@@ -192,7 +194,7 @@ export function ShareYear({
             })}
             words={words}
           >
-            {all.map((id) => {
+            {all.map((id, i) => {
               if (id === FILM)
                 return film ? (
                   <Player
@@ -215,14 +217,10 @@ export function ShareYear({
                       className="size-full rounded-xl shadow-black/25 shadow-lg"
                     >
                       {made && (
-                        // biome-ignore lint/performance/noImgElement: made here a moment ago, there is nothing to optimize
-                        <img
-                          src={made.url}
+                        <Picture
+                          url={made.url}
                           alt={share.panel.picture({ title: inOne(card) })}
-                          draggable={false}
-                          loading="lazy"
-                          decoding="async"
-                          className="size-full rounded-xl"
+                          near={Math.abs(i - at) < 3}
                         />
                       )}
                       {id === front &&
@@ -291,13 +289,21 @@ export function ShareYear({
           </button>
           <DoneButton
             className={ACT}
-            label={(most < length ? words.share.some : does.all)({
-              count: String(most),
-            })}
+            label={
+              extra[0]
+                ? words.save.whole
+                : (most < length ? words.share.some : does.all)({
+                    count: String(most),
+                  })
+            }
             done={does.done}
             run={
               whole
-                ? () => give(choose(pictures, most).map(({ file }) => file))
+                ? () =>
+                    give([
+                      ...choose(pictures, most).map(({ file }) => file),
+                      ...extra,
+                    ])
                 : null
             }
           />
@@ -305,7 +311,7 @@ export function ShareYear({
         {sheet ? (
           <Note>
             {filming
-              ? film && words.fits
+              ? words.fits
               : progress !== null && (film ? words.ready : words.making)}
           </Note>
         ) : (
@@ -314,7 +320,7 @@ export function ShareYear({
             shot={
               filming ? undefined : picture?.finish === finish ? picture : null
             }
-            hint={filming && film ? words.fits : undefined}
+            hint={words.fits}
             words={share.panel}
           />
         )}
@@ -322,6 +328,60 @@ export function ShareYear({
     </div>
   );
 }
+
+// a light one on a white panel still ends somewhere
+const EDGE = "outline-1 outline-black/10 -outline-offset-1";
+
+/** A poster in the row. One in another finish takes its place only when it can be
+ *  seen, or they would all go blank for a moment. */
+function Picture({
+  url,
+  alt,
+  near,
+}: {
+  url: string;
+  alt: string;
+  /** In sight, or about to be. */
+  near: boolean;
+}) {
+  const [seen, setSeen] = useState(url);
+  useEffect(() => {
+    let gone = false;
+    const next = new Image();
+    next.src = url;
+    (near ? next.decode() : Promise.resolve()).then(
+      () => gone || setSeen(url),
+      () => {}, // let go of while it was coming
+    );
+    return () => {
+      gone = true;
+    };
+  }, [url, near]);
+  return (
+    // biome-ignore lint/performance/noImgElement: made here a moment ago, there is nothing to optimize
+    <img
+      src={seen}
+      alt={alt}
+      draggable={false}
+      loading="lazy"
+      decoding="sync"
+      className={`${EDGE} size-full rounded-xl`}
+    />
+  );
+}
+
+const PLAY =
+  "M8 5.2v13.6a1 1 0 0 0 1.5.9l11-6.8a1 1 0 0 0 0-1.8l-11-6.8a1 1 0 0 0-1.5.9Z";
+const PAUSE = "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z";
+const Glyph = ({ d, size }: { d: string; size: string }) => (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 24 24"
+    className={`${size} fill-current`}
+  >
+    <path d={d} />
+  </svg>
+);
 
 /** The pictures, dealt one over the other while the film is being made. */
 function Pile({
@@ -335,41 +395,48 @@ function Pile({
   const calm = useReducedMotion();
   const [pile, setPile] = useState<{ turn: number; url: string }[]>([]);
   const deal = useEffectEvent(() => {
-    if (!pictures.length) return;
     const turn = (pile.at(-1)?.turn ?? -1) + 1;
     const { url } = pictures[turn % pictures.length];
     setPile([...pile.slice(-3), { turn, url }]);
   });
-  const still = calm || !on;
+  const some = pictures.length > 0;
   useEffect(() => {
+    if (!on || !some) return;
     deal();
-    if (still) return;
+    if (calm) return;
     const timer = setInterval(deal, 800);
     return () => clearInterval(timer);
-  }, [still]);
+  }, [on, some, calm]);
 
   return (
-    <div className="relative size-full rounded-xl bg-(--ink)/15">
-      {pile.map(({ turn, url }) => {
-        const lean = ((turn * 5) % 7) - 3;
-        return (
-          // biome-ignore lint/performance/noImgElement: made here a moment ago, there is nothing to optimize
-          <motion.img
-            key={turn}
-            src={url}
-            alt=""
-            draggable={false}
-            initial={{ opacity: 0, scale: 1.3, rotate: lean * 4 }}
-            animate={{ opacity: 1, scale: 1, rotate: lean }}
-            transition={SPRING_LAYOUT}
-            className="absolute inset-0 size-full rounded-xl shadow-black/25 shadow-lg"
-          />
-        );
-      })}
+    <div className="relative grid size-full place-items-center rounded-xl bg-(--ink) text-(--ground) shadow-black/25 shadow-lg">
+      <Glyph d={PLAY} size="size-14" />
+      {/* not while it is beside them, or one of them would be there twice */}
+      <AnimatePresence>
+        {on &&
+          pile.map(({ turn, url }) => {
+            const lean = ((turn * 5) % 7) - 3;
+            return (
+              // biome-ignore lint/performance/noImgElement: made here a moment ago, there is nothing to optimize
+              <motion.img
+                key={turn}
+                src={url}
+                alt=""
+                draggable={false}
+                initial={{ opacity: 0, scale: 1.3, rotate: lean * 4 }}
+                animate={{ opacity: 1, scale: 1, rotate: lean }}
+                exit={{ opacity: 0, transition: { duration: 0.2 } }}
+                transition={SPRING_LAYOUT}
+                className="absolute inset-0 size-full rounded-xl shadow-black/25 shadow-lg"
+              />
+            );
+          })}
+      </AnimatePresence>
     </div>
   );
 }
 
+const GONE = { opacity: 0, scale: 0.25, filter: "blur(4px)" };
 /** The film, on and silent until asked, while it is in front. With less motion
  *  it waits for a tap. */
 function Player({
@@ -406,8 +473,7 @@ function Player({
         src={src}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        // it opens in white, and so is the panel
-        className="size-full rounded-xl outline-1 outline-(--ink)/15 -outline-offset-1"
+        className={`${EDGE} size-full rounded-xl`}
       />
       <button
         type="button"
@@ -417,17 +483,20 @@ function Player({
         }
         className="absolute inset-0 cursor-pointer rounded-xl"
       >
-        {!playing && (
-          <span className="absolute start-2 bottom-2 grid size-11 place-items-center rounded-full bg-(--ink) text-(--ground)">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              className="size-6 fill-current"
+        <span className="absolute start-2 bottom-2 grid size-11 place-items-center rounded-full bg-(--ink) text-(--ground)">
+          <AnimatePresence initial={false}>
+            <motion.span
+              key={String(playing)}
+              className="absolute"
+              initial={calm ? false : GONE}
+              animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+              exit={calm ? { opacity: 0 } : GONE}
+              transition={{ type: "spring", duration: 0.3, bounce: 0 }}
             >
-              <path d="M8 5.2v13.6a1 1 0 0 0 1.5.9l11-6.8a1 1 0 0 0 0-1.8l-11-6.8a1 1 0 0 0-1.5.9Z" />
-            </svg>
-          </span>
-        )}
+              <Glyph d={playing ? PAUSE : PLAY} size="size-6" />
+            </motion.span>
+          </AnimatePresence>
+        </span>
       </button>
       <span className="absolute end-2 bottom-2 rounded-full bg-(--ink) pe-2 text-(--ground)">
         <MuteToggle

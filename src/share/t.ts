@@ -236,13 +236,15 @@ export default {
       video: { en: "Share the video", pt: "Mandar o vídeo" },
       picture: { en: "Share this one", pt: "Mandar essa" },
       all: { en: "Share all {count}", pt: "Mandar as {count}" },
-      some: { en: "Share {count} of them", pt: "Mandar {count} delas" },
+      some: { en: "Share {count}", pt: "Mandar {count}" },
       done: { en: "Shared", pt: "Foi" },
     },
     save: {
       video: { en: "Save the video", pt: "Salvar o vídeo" },
       picture: { en: "Save this one", pt: "Salvar essa" },
       all: { en: "Save all {count}", pt: "Salvar as {count}" },
+      // the pictures and the video
+      whole: { en: "Save it all", pt: "Salvar tudo" },
       done: { en: "Saved", pt: "Salvo" },
     },
     // goes back to the screen in front and runs it
