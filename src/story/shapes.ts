@@ -170,10 +170,11 @@ export function towers(parts: number[], boxes: Box[], deep = 2): Slot[][] {
   });
 }
 
-/** Towers lying down: one bar per box, from its left edge on. */
+/** Towers lying down: one bar per box, from its left edge on. A thin one hangs
+ *  from the top, next to its name. */
 export const bars = (parts: number[], boxes: Box[]) =>
   towers(
     parts,
-    boxes.map(({ x, y, w, h }) => ({ x: y, y: x, w: h, h: w })),
+    boxes.map(({ x, y, w, h }) => ({ x: -y, y: x, w: h, h: w })),
     1,
-  ).map((bar) => bar.map((slot) => ({ ...slot, x: slot.y, y: slot.x })));
+  ).map((bar) => bar.map((slot) => ({ ...slot, x: slot.y, y: -slot.x })));

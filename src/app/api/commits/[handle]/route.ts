@@ -4,13 +4,13 @@ import {
   featOf,
   hoursOf,
   nightOf,
+  type Peak,
   pagesOf,
-  peakOf,
   raceOf,
   wordOf,
 } from "@/lib/commits";
 import { failure, github, KEEP } from "@/lib/github";
-import { dateOf, daysSoFar, HANDLE, YEAR } from "@/lib/year";
+import { biggestDayOf, dateOf, daysSoFar, HANDLE, YEAR } from "@/lib/year";
 
 // The last commit of a branch is slow to find, so it's asked of ten
 // repositories only, apart from the months.
@@ -20,6 +20,7 @@ const HEADS = `query($login: String!, $from: DateTime!, $to: DateTime!) {
     login
     contributionsCollection(from: $from, to: $to) {
       totalCommitContributions
+      contributionCalendar { weeks { contributionDays { contributionCount } } }
       commitContributionsByRepository(maxRepositories: 10) {
         contributions { totalCount }
         repository {
@@ -47,6 +48,51 @@ const monthsQuery = (count: number) => `query($login: String!) {
     }).join("\n")}
   }
 }`;
+
+const DAY = `query($login: String!, $from: DateTime!, $to: DateTime!) {
+  user(login: $login) {
+    contributionsCollection(from: $from, to: $to) {
+      restrictedContributionsCount
+      commitContributionsByRepository(maxRepositories: 100) {
+        contributions { totalCount }
+        repository { nameWithOwner isPrivate }
+      }
+    }
+  }
+}`;
+
+/** What that day went to, null when GitHub doesn't answer. */
+async function peakOf(login: string, day: number): Promise<Peak | null> {
+  const date = dateOf(day).toISOString().slice(0, 10);
+  const { data } = await github(DAY, {
+    login,
+    from: `${date}T00:00:00Z`,
+    to: `${date}T23:59:59Z`,
+  });
+  if (!data?.user) return null;
+  const {
+    restrictedContributionsCount: restricted,
+    commitContributionsByRepository: all,
+  }: {
+    restrictedContributionsCount: number;
+    commitContributionsByRepository: ByRepository[];
+  } = data.user.contributionsCollection;
+  const heads = all
+    .filter(({ repository }) => !repository.isPrivate)
+    .sort((a, b) => b.contributions.totalCount - a.contributions.totalCount);
+  return {
+    day,
+    repo: heads[0]?.repository.nameWithOwner ?? null,
+    commits: heads[0]?.contributions.totalCount ?? 0,
+    repos: heads.length,
+    hidden: all
+      .filter(({ repository }) => repository.isPrivate)
+      .reduce(
+        (sum, { contributions }) => sum + contributions.totalCount,
+        restricted,
+      ),
+  };
+}
 
 // A day wider than the year on each side, which the authors' own clocks cut.
 const HISTORY = `query($owner: String!, $name: String!, $id: ID!, $after: String) {
@@ -87,7 +133,7 @@ type Node = {
   };
 };
 
-// Up to ten GitHub points, read while the person plays the first screens.
+// Up to eleven GitHub points, read while the person plays the first screens.
 export async function GET(
   _request: Request,
   { params }: RouteContext<"/api/commits/[handle]">,
@@ -109,8 +155,18 @@ export async function GET(
 
   const year: {
     totalCommitContributions: number;
+    contributionCalendar: {
+      weeks: { contributionDays: { contributionCount: number }[] }[];
+    };
     commitContributionsByRepository: ByRepository[];
   } = user.contributionsCollection;
+  const biggest = biggestDayOf(
+    year.contributionCalendar.weeks
+      .flatMap((week) => week.contributionDays)
+      .slice(0, daysSoFar())
+      .map((day) => day.contributionCount),
+  );
+  const peaking = biggest && peakOf(handle, biggest.day);
   const heads = year.commitContributionsByRepository
     .filter(({ repository }) => !repository.isPrivate)
     .map(({ contributions, repository }) => ({
@@ -166,6 +222,7 @@ export async function GET(
     ).values(),
   ];
 
+  const peak = await peaking;
   const { data: byMonth } = await monthly;
   const months = Object.values<{
     commitContributionsByRepository: ByRepository[];
@@ -186,13 +243,13 @@ export async function GET(
     of: year.totalCommitContributions,
     race: raceOf(heads, months),
     hours: hoursOf(commits),
-    peak: peakOf(commits),
+    peak,
     night: nightOf(commits),
     word: wordOf(commits),
     feat: featOf(commits),
   };
   // what GitHub didn't answer is asked again soon
-  const whole = byMonth && pages.every(Boolean);
+  const whole = byMonth && pages.every(Boolean) && (peak || !biggest);
   return Response.json(answer, {
     headers: whole ? KEEP : { "Cache-Control": "public, s-maxage=60" },
   });

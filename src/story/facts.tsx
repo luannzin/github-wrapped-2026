@@ -125,11 +125,20 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       weekday: capital(someWeekday(day)),
       times: write(times),
     });
-    // said only when that repository explains the day
-    const peak =
-      commits?.peak?.day === day && commits.peak.commits * 3 >= count
-        ? commits.peak
-        : null;
+    const peak = commits?.peak;
+    const where = () => {
+      if (peak?.day !== day) return "";
+      if (peak.hidden * 2 > count) return told.hidden;
+      const repo = nameOf(peak.repo ?? "");
+      if (peak.commits === count) return told.all({ repo });
+      if (peak.commits * 3 >= count)
+        return told.most({ repo, commits: write(peak.commits) });
+      if (peak.repos < 3) return "";
+      const repos = write(peak.repos);
+      return told.spread({
+        repos: peak.repos < 100 ? repos : words.least({ count: repos }),
+      });
+    };
     const values = {
       date: tied(dayOf(day)),
       count: write(count),
@@ -144,14 +153,12 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       card: {
         title: mine.biggest.title,
         text: mine.biggest.text(values),
-        face: [write(count), mine.biggest.face],
+        face: [write(count), mine.biggest.face, INK], // on a white square
         post: mine.biggest.post(values),
       },
       answer: {
         title: inTwo(dayOf(day)),
-        text: peak
-          ? `${why} ${told.where({ repo: nameOf(peak.repo), commits: atLeast(peak.commits) })}`
-          : why,
+        text: `${why} ${where()}`.trim(),
       },
       page: () => (
         // on the face of the square, and as big as it
@@ -315,7 +322,8 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       answer: {
         small: true,
         title: told.title,
-        text: `${age < 18 ? told.minor : told.adult} ${why}`,
+        // the web was proposed in March 1989
+        text: `${age < 18 ? told.minor : age > 37 ? told.old : told.adult} ${why}`,
       },
       row: [String(age), labels.age],
       card: {

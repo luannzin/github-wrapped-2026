@@ -34,7 +34,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/lib/year.ts`: the `Year` and the facts read from it, pure, shared by server and client. `HANDLE` is the one check of a handle
 - `src/lib/commits.ts`: the facts read from the commits themselves, pure. `sayable` decides what somebody else wrote can go on a screen
 - `src/lib/github.ts`: the only code that talks to GitHub and the only reader of `GITHUB_TOKEN`
-- `src/app/api/year/[handle]/route.ts`: the `Year`, in one query. `src/app/api/commits/[handle]/route.ts`: the `Commits`, asked for while the first screens play. No email leaves either
+- `src/app/api/year/[handle]/route.ts`: the `Year`, in one query. `src/app/api/commits/[handle]/route.ts`: the `Commits`, asked for while the first screens play, and where the biggest day went, which is a question of its own because a sample of commits gets it wrong. No email and no private name leaves either
 - `src/app/page.tsx`, `src/app/[handle]/page.tsx`: both render `Story`; the address is the handle
 - `src/lib/pet.ts`: which animal a year is and the number that decided it, pure
 - `src/story/story.tsx`: the door, the fixed screens and what comes after what. `words.tsx` is the one big voice

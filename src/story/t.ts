@@ -51,6 +51,10 @@ export default {
       en: "Green on {green} of {days} days.",
       pt: "Verde em {green} dos {days} dias.",
     },
+    none: {
+      en: "Nothing public on any of {days} days. It happens.",
+      pt: "Nada público em nenhum dos {days} dias. Acontece.",
+    },
     go: { en: "Knock it all down", pt: "Derrubar tudo" },
   },
   hold: {
@@ -133,9 +137,19 @@ export default {
       en: "{weekday} worth {times} of your normal days.",
       pt: "{weekday} que valeu por {times} dias normais teus.",
     },
-    where: {
+    // and where it went: somewhere private, one project, mostly one, or many
+    hidden: {
+      en: "On what? Only you know, it was private.",
+      pt: "Em quê? Só tu sabe, era privado.",
+    },
+    all: { en: "All of it on {repo}.", pt: "Tudo no {repo}." },
+    most: {
       en: "{repo} alone got {commits} commits.",
       pt: "Só no {repo} foram {commits} commits.",
+    },
+    spread: {
+      en: "You committed to {repos} projects.",
+      pt: "Teve commit teu em {repos} projetos.",
     },
   },
   streak: {
@@ -162,6 +176,7 @@ export default {
     },
     adult: { en: "Old enough to vote.", pt: "Já pode dirigir." },
     minor: { en: "Too young to vote.", pt: "Ainda não pode dirigir." },
+    old: { en: "Older than the web.", pt: "Mais velho que a web." },
     many: {
       en: "It’s the average of your languages: {oldest} is from {born}, {newest} from {last}.",
       pt: "É a média das tuas linguagens: {oldest} é de {born}, {newest} é de {last}.",
@@ -283,7 +298,7 @@ export default {
     // what each number on the card is
     total: { en: "contributions", pt: "contribuições" },
     pet: { en: "animal of the year", pt: "bicho do ano" },
-    language: { en: "number 1 language", pt: "linguagem número 1" },
+    language: { en: "top language", pt: "linguagem nº 1" },
     project: { en: "project of the year", pt: "projeto do ano" },
     streak: { en: "days in a row", pt: "dias seguidos" },
     night: { en: "latest night", pt: "commit mais tarde" },

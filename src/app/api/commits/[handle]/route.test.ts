@@ -1,4 +1,4 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
 import type { Commits } from "@/lib/commits";
 import { GET } from "./route";
 
@@ -39,10 +39,18 @@ const github = (async (_url: string, { body }: { body: string }) => {
   }
   const commitContributionsByRepository = [
     byRepository("ana/fine"),
-    byRepository("ana/hidden", true),
+    byRepository("ana/secret", true),
     byRepository("ana/broken"),
   ];
-  const year = { totalCommitContributions: 4, commitContributionsByRepository };
+  const contributionDays = [1, 1, 5].map((contributionCount) => ({
+    contributionCount,
+  }));
+  const year = {
+    totalCommitContributions: 4,
+    contributionCalendar: { weeks: [{ contributionDays }] },
+    restrictedContributionsCount: 1,
+    commitContributionsByRepository,
+  };
   return Response.json({
     data: {
       user: query.includes("m0:")
@@ -54,6 +62,7 @@ const github = (async (_url: string, { body }: { body: string }) => {
 
 const fake = spyOn(globalThis, "fetch").mockImplementation(github);
 afterEach(() => fake.mockClear());
+afterAll(() => fake.mockRestore());
 
 const get = (handle: string) =>
   GET(new Request("http://x"), { params: Promise.resolve({ handle }) });
@@ -67,11 +76,18 @@ test("one repository out of order still leaves the rest, and no email", async ()
     "ana/fine",
     "ana/broken",
   ]);
+  expect(commits.peak).toEqual({
+    day: 2,
+    repo: "ana/fine",
+    commits: 2,
+    repos: 2,
+    hidden: 3, // a number, and never a name
+  });
   expect(commits.night?.time).toBe("02:00");
   expect(commits.feat).toMatchObject({ name: "Bia", commits: 2, of: 2 });
   expect(asked).toEqual(["fine", "broken"]); // never the private one
   expect(text).not.toContain("x.com");
-  expect(text).not.toContain("hidden");
+  expect(text).not.toContain("secret");
   // a year with holes isn't kept for a day
   expect(response.headers.get("Cache-Control")).toContain("s-maxage=60");
 });

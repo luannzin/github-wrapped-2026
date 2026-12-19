@@ -1,15 +1,17 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
 import { GET } from "./route";
 
 const year = { login: "a", total: 3, days: [3], levels: [4], languages: [] };
 const asked = spyOn(globalThis, "fetch");
-afterEach(() => asked.mockReset());
+afterEach(() => asked.mockClear());
+afterAll(() => asked.mockRestore());
 
 const kept = async (handle: string) => {
   const image = await GET(new Request(`http://x/api/card/${handle}`), {
     params: Promise.resolve({ handle }),
   });
   expect(image.status).toBe(200); // a pasted link always has an image
+  await image.arrayBuffer(); // the renderer fetches too: let it finish here
   return image.headers.get("Cache-Control")?.match(/s-maxage=(\d+)/)?.[1];
 };
 

@@ -29,6 +29,9 @@ const RAIN = ["#ffffff", "#c9f5d2", "#30a14e", "#216e39", "#0d4a22"];
 
 const FIELD_OF_VIEW = 30;
 const AREA = 269; // squares' worth of screen: how big one looks
+/** The most room the pile takes, about a quarter of the screen: the words stand
+ *  above it. */
+const HEAP = 175;
 const CHARGE_SECONDS = 3.4;
 const PATIENCE = 2; // seconds fully charged before it bursts on its own
 
@@ -141,6 +144,7 @@ export function createStage(
   let tasks: { at: number; run: () => void }[] = [];
   let levels: number[] = [];
   let counts: number[] = [];
+  let heft = 1; // a year of busy days is made of smaller squares
   let teams: number[][] = [];
   let waiting = false; // the empty graph ripples until the days arrive
   let finger: { x: number; y: number } | null = null;
@@ -337,7 +341,7 @@ export function createStage(
   /** The size a day falls with: the busier, the bigger. */
   function weight(i: number) {
     const most = Math.max(...counts, 1);
-    return 0.5 + 0.95 * Math.sqrt((counts[i] ?? 0) / most);
+    return heft * (0.5 + 0.95 * Math.sqrt((counts[i] ?? 0) / most));
   }
 
   function begin() {
@@ -732,6 +736,9 @@ export function createStage(
     fill(year: { days: number[]; levels: number[] }, onDone: () => void) {
       counts = year.days;
       levels = year.levels;
+      heft = 1;
+      const heap = counts.reduce((sum, _, i) => sum + weight(i) ** 3, 0);
+      heft = Math.min(1, Math.cbrt(HEAP / heap));
       const start = waiting || calm ? 0 : 0.9;
       const weeks = columnOf(count - 1);
       const shades = shadesOn(PAPER);
@@ -1258,11 +1265,12 @@ export function createStage(
       script = () => {
         if (!share) return;
         const p = day * 3;
+        // solid all the way up: whoever sat on it would cover the words
         physics.obstacle({
           x: position[p],
-          y: position[p + 1],
+          y: position[p + 1] + 50,
           w: size[day],
-          h: size[day],
+          h: size[day] + 100,
         });
         onGrow(size[day] / full);
       };
@@ -1338,7 +1346,7 @@ export function createStage(
           sound.boom(0.8);
           trauma = 0.6;
           for (const i of streak) {
-            sizeTo[i] = weight(i);
+            sizeTo[i] = weight(i) * 0.75;
             tumble(i, 14);
             release(i, heightOf(i) ** 2 * -15, 1);
           }
@@ -1551,13 +1559,14 @@ export function createStage(
       const edges = [Infinity, Infinity, -Infinity, -Infinity];
       const ground = -screen.height / 2;
       const grown = Math.max(1, width / screen.width);
+      /** How high the corner of a loose square will be seen. */
+      const topOf = (i: number) =>
+        ((position[i * 3 + 1] + size[i] * 0.7 - ground) * grown - height / 2) /
+        nearer(position[i * 3 + 2] * grown);
       const tops: number[] = [];
       for (let i = 0; i < count; i++) {
         const slot = places[i];
-        if (loose[i])
-          tops.push(
-            (position[i * 3 + 1] + size[i] / 2 - ground) * grown - height / 2,
-          );
+        if (loose[i]) tops.push(topOf(i));
         else if (slot) {
           const half = slot.s / 2;
           const near = nearer(slot.z);
@@ -1573,10 +1582,12 @@ export function createStage(
         box.height / unit / (top - bottom),
       );
       const { x, y } = boxOf(home);
-      // a few squares on their way down don't make the pile any higher
+      // The pile sinks until most of it is under the brim. The few still over it
+      // aren't drawn: they were in the air, or on a shape that is elsewhere now
+      const line = height / 2 - brim / unit;
       tops.sort((a, b) => a - b);
-      const highest = tops[Math.floor(tops.length * 0.985)] ?? -Infinity;
-      const sunk = Math.max(0, highest - (height / 2 - brim / unit));
+      const high = tops[Math.floor(tops.length * 0.75)] ?? -Infinity;
+      const sunk = Math.max(0, high - line);
       floor.position.y -= sunk;
 
       for (let i = 0; i < count; i++) {
@@ -1600,6 +1611,7 @@ export function createStage(
           size[i] = s;
           rotation.set(goalTurn.subarray(i * 4, i * 4 + 4), i * 4);
         } else {
+          if (topOf(i) - sunk > line) size[i] = 0;
           position[p] *= grown;
           position[p + 1] =
             (position[p + 1] - ground) * grown - height / 2 - sunk;

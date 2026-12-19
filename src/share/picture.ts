@@ -16,8 +16,9 @@ export type Card = {
   post: string;
   /** The words go below the squares: the squares are the number they explain. */
   under?: boolean;
-  /** Written on the squares in the ground's colour: a big line and a small one. */
-  face?: [string, string];
+  /** Written on the squares: a big line and a small one, in the ground's colour
+   *  unless it brings another. */
+  face?: [big: string, small: string, color?: string];
   /** Who each group of squares is, the best one lit: written under columns, or
    *  over bars that lie down. */
   lanes?: { names: string[]; best: number; down?: boolean };
@@ -236,9 +237,9 @@ function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
   if (shape) label(pen, card, room, shape);
 
   if (card.face && shape) {
-    pen.fillStyle = card.ground;
+    const [big, small, color = card.ground] = card.face;
+    pen.fillStyle = color;
     pen.textAlign = "center";
-    const [big, small] = card.face;
     const number = set(pen, big, LOUD, 320, 1, shape.width * 0.8);
     const about = set(pen, small, BOLD, 54, 3, shape.width * 0.75);
     const middle = shape.y + (shape.height - number.height - about.height) / 2;

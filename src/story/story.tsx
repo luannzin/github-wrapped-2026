@@ -428,14 +428,16 @@ export function Story({ locale }: { locale: Locale }) {
         };
       case "busy":
         return { title: words.busy.title, text: words.busy.text };
-      case "graph":
+      case "graph": {
+        const green = String(year?.days.filter(Boolean).length);
+        const days = String(year?.days.length);
         return {
           title: words.graph.title,
-          text: words.graph.text({
-            green: String(year?.days.filter(Boolean).length),
-            days: String(year?.days.length),
-          }),
+          text: year?.total
+            ? words.graph.text({ green, days })
+            : words.graph.none({ days }),
         };
+      }
       case "hold":
         if (counting) return null; // the tally speaks
         return {
@@ -537,7 +539,7 @@ export function Story({ locale }: { locale: Locale }) {
     scene === "number" || scene === "fact" || scene === "winner" || racing;
   const row = "justify-center gap-2 sm:gap-6"; // lanes and their buttons line up
   const button =
-    "key min-h-14 cursor-pointer select-none rounded-2xl px-5 font-bold sm:px-7 sm:text-lg";
+    "key min-h-14 cursor-pointer select-none whitespace-nowrap rounded-2xl px-5 font-bold max-[22rem]:px-4 max-[22rem]:text-sm sm:px-7 sm:text-lg";
   const filled = "bg-(--ink) text-(--ground)";
   // the pile of squares can stand behind it
   const outlined = "border-2 border-(--ink) bg-(--ground) text-(--ink)";
@@ -770,6 +772,8 @@ export function Story({ locale }: { locale: Locale }) {
                   <button
                     key={runner.name}
                     type="button"
+                    // biome-ignore lint/a11y/noAutofocus: same as the button below, which this scene doesn't have
+                    autoFocus={!i}
                     disabled={scene === "race"}
                     data-down={scene === "race"}
                     onClick={() => bet(i)}

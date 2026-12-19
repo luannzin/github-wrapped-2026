@@ -5,7 +5,6 @@ import {
   hoursOf,
   nightOf,
   pagesOf,
-  peakOf,
   raceOf,
   sayable,
   wordOf,
@@ -25,7 +24,7 @@ const says = (...subjects: string[]) =>
   subjects.map((subject) => commit({ subject }));
 
 test("without commits there are no facts", () => {
-  for (const fact of [hoursOf, peakOf, nightOf, wordOf, featOf])
+  for (const fact of [hoursOf, nightOf, wordOf, featOf])
     expect(fact([])).toBeNull();
   expect(raceOf([], [])).toBeNull();
   expect(pagesOf([])).toEqual([]);
@@ -68,16 +67,6 @@ test("the race is the five biggest, month by month", () => {
   ]);
   expect(race?.[0].months).toEqual([5, 2]);
   expect(raceOf(heads.slice(0, 1), months)).toBeNull();
-});
-
-test("the peak is one repository on one day, by the author's clock", () => {
-  const other = { repo: "ana/two" };
-  expect(
-    peakOf([
-      ...at("01-02T23:50", "01-02T09:00", "01-03T00:10"),
-      commit({ ...other, date: "2026-01-02T10:00:00-03:00" }),
-    ]),
-  ).toEqual({ day: 1, repo: "ana/one", commits: 2 });
 });
 
 test("the latest night is the deepest one, not the last hour of the day", () => {

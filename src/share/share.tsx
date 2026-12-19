@@ -107,7 +107,7 @@ export function Share({
       <button
         type="button"
         onClick={share}
-        className={`key group flex min-h-14 cursor-pointer select-none items-center gap-3 rounded-2xl ps-4 pe-5 font-bold sm:ps-5 sm:pe-6 sm:text-lg ${
+        className={`key group flex min-h-14 cursor-pointer select-none items-center gap-3 rounded-2xl ps-4 pe-5 font-bold max-[22rem]:gap-2 max-[22rem]:ps-3 max-[22rem]:pe-4 max-[22rem]:text-sm sm:ps-5 sm:pe-6 sm:text-lg ${
           main
             ? "bg-(--ink) text-(--ground)"
             : "border-2 border-(--ink) bg-(--ground) text-(--ink)"

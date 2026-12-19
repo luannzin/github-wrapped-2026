@@ -25,7 +25,12 @@ export function Words({
   ref,
 }: Voice & { ref?: Ref<HTMLDivElement> }) {
   const lines = title.split("\n");
-  const longest = Math.max(...lines.map((line) => line.length));
+  // an m or a w takes the room of a letter and a half
+  const longest = Math.max(
+    ...lines.map(
+      (line) => line.length + line.split(/[mw]/i).length * 0.6 - 0.6,
+    ),
+  );
   let said = 0;
   return (
     <motion.div ref={ref} className="@container w-full" exit={LEAVE}>
