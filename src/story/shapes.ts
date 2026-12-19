@@ -79,6 +79,18 @@ function spell(writing: Writing, count: number, box: Box): Slot[] {
 export const number = (digits: string, count: number, box: Box) =>
   spell(write(digits, DIGITS, 12), count, box);
 
+/** The same digits with a square to a cell, as tall as the box lets them be and
+ *  as there are squares for. */
+export function tallest(digits: string, count: number, box: Box) {
+  let last = write(digits, DIGITS, 12);
+  for (;;) {
+    const next = write(digits, DIGITS, last.h + 1);
+    if (next.cells.length > count || cellOf(next, box) < box.w / next.w)
+      return spell(last, Math.min(count, last.cells.length), box);
+    last = next;
+  }
+}
+
 /** A word said again and again until it fills its box, in lines, as many times as
  *  there are squares for. Each time takes as many of them, in reading order. */
 export function word(letters: string, count: number, box: Box) {

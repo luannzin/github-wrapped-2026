@@ -54,7 +54,7 @@ export default {
   streak: {
     title: { en: "{days}\ndays\nin a row", pt: "{days}\ndias\nseguidos" },
     text: {
-      en: "From {first} to {last}, without missing one.",
+      en: "From {first} to {last}, not one missed.",
       pt: "De {first} a {last}, sem falhar nenhum.",
     },
     post: {

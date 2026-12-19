@@ -199,6 +199,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       figure: write(count),
       row: [write(count), labels.biggest],
       card: {
+        id: "biggest",
         title: mine.biggest.title,
         text: mine.biggest.text(values),
         figure: { kind: "giant", day, times },
@@ -258,6 +259,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       row: [days, labels.streak],
       after: alive ? undefined : 1.2, // what fell is still rolling
       card: {
+        id: "streak",
         title: mine.streak.title(values),
         text: alive ? mine.streak.textAlive(values) : mine.streak.text(values),
         figure: { kind: "tower", first, length, stands: alive },
@@ -325,6 +327,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       row: [capital(title), labels.weekday],
       card: {
+        id: "weekday",
         title: mine.weekday.title({ day: capital(title) }),
         text: mine.weekday.text(values),
         figure: { kind: "columns", totals, best },
@@ -390,8 +393,10 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       row: [String(age), labels.age],
       card: {
+        id: "age",
         ground: LAWN, // the only white one would be lost among the others
         ink: INK,
+        quiet: true,
         title: mine.age.title({ age: String(age) }),
         text: `${joke} ${mine.age.text}`,
         figure: {
@@ -453,14 +458,10 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       row: [values.repo, labels.project],
       card: {
+        id: "projects",
         title: breakName(values.repo),
         text: (took ? mine.projects.took : mine.projects.text)(values),
-        figure: {
-          kind: "bars",
-          totals: racers.map(({ commits }) => commits),
-          best: racers.indexOf(winner),
-        },
-        names: racers.map(({ repo }) => nameOf(repo)),
+        figure: { kind: "flag" },
         post: (took ? mine.projects.postTook : mine.projects.post)(values),
       },
       page: (landed) => (
@@ -562,7 +563,13 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
         labels.night,
       ],
       card: {
+        id: "night",
         under: true,
+        figure: {
+          kind: "digits",
+          text: ticks[8],
+          moon: Math.min(day, year.days.length - 1),
+        },
         title,
         text: mine.night.text(values),
         post: mine.night.post({
@@ -603,7 +610,8 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       row: [said, labels.word],
       card: {
-        under: true,
+        id: "word",
+        figure: { kind: "blocks", word: said.toUpperCase() },
         title: mine.word.title,
         text: mine.word.text({ commits: ofMine(count) }),
         post: mine.word.post({ word: said, commits: ofMine(count) }),
@@ -630,6 +638,13 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       row: [first, labels.feat],
       card: {
+        id: "feat",
+        figure: {
+          kind: "duo",
+          size,
+          color: name === "Claude" ? "#d97757" : SPONSOR,
+        },
+        quiet: true,
         title: told.title(values),
         text: mine.feat.text({ commits: ofMine(signed) }),
         post: mine.feat.post({ name: first, commits: ofMine(signed) }),
@@ -705,6 +720,8 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       },
       row: [capital(name.slice(name.indexOf(" ") + 1)), labels.pet],
       card: {
+        id: "pet",
+        quiet: true,
         title: inTwo(mine.pet.title({ pet: name })),
         text: said,
         post: mine.pet.post({ pet: name, why: said }),
@@ -725,7 +742,7 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
     pet: pet(),
   };
 
-  /** Everything on one card, the eight best lines of it at most. */
+  /** Everything on one card, the six best lines of it at most. */
   function finale(): Fact | null {
     if (!told.pet) return null; // a year with nothing in it
     const { cells, name: pet } = told.pet;
@@ -744,9 +761,9 @@ export function factsOf(year: Year, commits: Commits | null, locale: Locale) {
       told.biggest?.row,
       told.age?.row,
     ];
-    const known = all.filter((row) => row !== undefined);
-    const rows = known.slice(0, Math.min(8, known.length & ~1)); // in pairs
+    const rows = all.filter((row) => row !== undefined).slice(0, 6);
     const card = {
+      id: "card" as const,
       title: mine.card.title,
       ground: NIGHT,
       ink: PAPER,

@@ -154,7 +154,9 @@ Every picture carries the address, and the address is the whole instruction: swa
 
 **The story speaks to the person, the picture speaks for them.** "Your 2026" on screen is "my 2026" on the poster and in the text that goes with it, always with the number in it.
 
-**A poster isn't a screenshot.** A scene ends where its motion left it, and a still picture has to say it all at once. So where a scene says less when it stops, the squares build something else on the poster: the biggest day looking down at a normal one, a tower caught as it falls, weekdays asleep around the one that is awake, a speech bubble, a birthday cake with the code's age on it. The last card is the exception: what is printed on it is the poster, so what they hold is what they post.
+**A poster isn't a screenshot.** A scene ends where its motion left it, and a still picture has to say it all at once. So the squares build something else on the poster, as big as it goes and out of the edges: the biggest day with a normal one on its head, a tower caught as it falls, weekdays asleep around the one that is awake, a speech bubble, a birthday cake with the code's age on it, the chequered flag of the project that won, the hour under a moon that stayed up too, a wall of the same word with one line of it lit, two faces side by side. The last card is the exception: what is printed on it is the poster, so what they hold is what they post.
+
+**They are one set, made to be collected.** Every poster has the same head (where it comes from, its number out of all of them, the address), one light from over the left shoulder, and the person's last weeks printed on its paper, so no two people have the same one. The link's image is the first of them, lying down.
 
 **The button carries the picture.** A poster of the screen is drawn when the squares settle and peeks out of the button, so the tap shares something already there: Safari refuses a share that starts after a wait. Instagram and TikTok write over the top 250 pixels, the bottom 340 and the right 120, so no word goes there.
 

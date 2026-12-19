@@ -438,7 +438,7 @@ export function Story({ locale }: { locale: Locale }) {
     const pace = year.total / year.days.length;
     if (!pace) return words.number.none;
     const often =
-      pace >= 1
+      pace > 2 / 3 // "one every 1 days" is one a day
         ? words.number.daily({ pace: write(Math.round(pace)) })
         : words.number.slowly({ pace: write(1 / pace) });
     return `${often} ${compared(year)}`.trim();
@@ -547,6 +547,8 @@ export function Story({ locale }: { locale: Locale }) {
     if (scene === "winner")
       return {
         card: {
+          id: "languages",
+          quiet: true,
           title: mine.language.title({ language: winner.name }),
           text: mine.language.text,
           figure: {
@@ -567,11 +569,13 @@ export function Story({ locale }: { locale: Locale }) {
     const pace = year.total / year.days.length;
     return {
       card: {
+        id: "number",
         under: true,
+        figure: { kind: "digits", text: total },
         title: mine.number.title,
         text: !pace
           ? mine.number.none
-          : pace >= 1
+          : pace > 2 / 3 // "one every 1 days" is one a day
             ? mine.number.daily({ pace: write(Math.round(pace)) })
             : mine.number.slowly({ pace: write(1 / pace) }),
         post: pace ? mine.number.post({ total }) : mine.number.postNone,

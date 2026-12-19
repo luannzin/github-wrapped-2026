@@ -115,7 +115,11 @@ export function createStage(
   sun.shadow.radius = 5;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
-  scene.add(sun, sun.target, new THREE.AmbientLight("#ffffff", 0.45));
+  // What the sun doesn't reach. On a poster the half of it behind the squares is
+  // the colour of the ground: a side that stands on orange isn't grey
+  const bounce = new THREE.HemisphereLight("#ffffff", "#ffffff", 0.45);
+  bounce.position.set(0, 0, 1);
+  scene.add(sun, sun.target, bounce);
 
   // The page itself catches the shadows, words included
   const paper = new THREE.ShadowMaterial({ opacity: 0.2 });
@@ -127,8 +131,11 @@ export function createStage(
   floor.receiveShadow = true;
   scene.add(wall, floor);
 
+  const square = new RoundedBoxGeometry(1, 1, 1, 3, 0.11);
+  // the same, for a picture: there one can be as wide as the poster
+  const round = new RoundedBoxGeometry(1, 1, 1, 7, 0.11);
   const squares = new THREE.InstancedMesh(
-    new RoundedBoxGeometry(1, 1, 1, 3, 0.11),
+    square,
     new THREE.MeshStandardMaterial({ roughness: 0.5 }),
     count,
   );
@@ -1933,9 +1940,11 @@ export function createStage(
     /** Draws the squares on a poster, with this camera and this light: the shape
      *  built again to fill `box`, or the `figure` that says where each one goes,
      *  and the loose ones at the foot, piled no higher than `brim`. All in the
-     *  poster's pixels, the figure's with y up. */
+     *  poster's pixels, the figure's with y up. The ground's colour gets into
+     *  their shadows. */
     picture(
       poster: CanvasRenderingContext2D,
+      ground: string,
       box: Spot,
       brim: number,
       figure?: (Pose | undefined)[],
@@ -2039,11 +2048,11 @@ export function createStage(
           ? slots.map((_, i) => card.seat(i))
           : fitted(shape());
 
-      const ground = -screen.height / 2;
+      const bottom = -screen.height / 2;
       const grown = Math.max(1, width / screen.width);
       /** How high the corner of a loose square will be seen. */
       const crest = (i: number) =>
-        ((position[i * 3 + 1] + size[i] * 0.7 - ground) * grown - height / 2) /
+        ((position[i * 3 + 1] + size[i] * 0.7 - bottom) * grown - height / 2) /
         nearer(position[i * 3 + 2] * grown);
       const tops: number[] = [];
       for (let i = 0; i < count; i++)
@@ -2075,7 +2084,7 @@ export function createStage(
           if (!loose[i] || crest(i) - sunk > line) size[i] = 0;
           position[p] *= grown;
           position[p + 1] =
-            (position[p + 1] - ground) * grown - height / 2 - sunk;
+            (position[p + 1] - bottom) * grown - height / 2 - sunk;
           position[p + 2] *= grown;
           size[i] *= grown;
         }
@@ -2086,6 +2095,8 @@ export function createStage(
       // a figure has its own, drawn over it
       faces.show(!figure);
       faces.step(9, 1, null);
+      bounce.groundColor.set(ground);
+      squares.geometry = round;
       renderer.render(scene, camera);
       poster.drawImage(canvas, 0, 0);
 
@@ -2094,6 +2105,8 @@ export function createStage(
         values.set(kept[i]);
       });
       unlie?.();
+      bounce.groundColor.set(PAPER);
+      squares.geometry = square;
       frame(screen, pixels);
       slots = shape(); // a shape may remember how big it came out
       faces.show(true);
@@ -2111,7 +2124,8 @@ export function createStage(
       listening.abort();
       sound.charge(null);
       physics.destroy();
-      squares.geometry.dispose();
+      square.dispose();
+      round.dispose();
       squares.material.dispose();
       scene.environment?.dispose();
       renderer.dispose();
