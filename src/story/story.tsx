@@ -30,7 +30,7 @@ import type { Card } from "@/share/picture";
 import type { Reel, Screen } from "@/share/reel";
 import { Share } from "@/share/share";
 import { ShareYear } from "@/share/year";
-import { GRASS, INK, inkOn, LAWN, NIGHT, PAPER } from "./colors";
+import { GRASS, INK, inkOn, LAWN, NIGHT, PAPER, shadesOn } from "./colors";
 import {
   breakName,
   type Fact,
@@ -651,8 +651,20 @@ export function Story({ locale }: { locale: Locale }) {
     const still = () => {};
     return [
       {
-        card: signed({ id: "start", post: "", ...mine.film.opening }, PAPER),
-        play: still, // the stage already has the year on it
+        card: signed(
+          {
+            id: "start",
+            post: "",
+            ...mine.film.opening,
+            figure: {
+              kind: "me",
+              // the ones of the number, which comes next
+              shades: year.levels.map((level) => shadesOn(GRASS)[level]),
+            },
+          },
+          LAWN,
+        ),
+        play: still,
       },
       {
         card: signed(numberCard(year), GRASS),

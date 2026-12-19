@@ -14,7 +14,7 @@ export default {
     },
     none: {
       en: "Nothing public. No further comment.",
-      pt: "Nada público. Sem mais comentários.",
+      pt: "Nada público. Sem comentários.",
     },
     more: {
       en: "{percent} more than this time last year.",
@@ -30,7 +30,7 @@ export default {
     },
     postNone: {
       en: "My public 2026 on GitHub: zero. No further comment.",
-      pt: "Meu 2026 público no GitHub: zero. Sem mais comentários.",
+      pt: "Meu 2026 público no GitHub: zero. Sem comentários.",
     },
   },
   weekday: {
@@ -131,7 +131,7 @@ export default {
   },
   night: {
     text: {
-      en: "And there I was, committing on {repo}.",
+      en: "And there I was, committing to {repo}.",
       pt: "E eu lá, commitando no {repo}.",
     },
     post: {
@@ -233,13 +233,9 @@ export default {
     },
   },
   film: {
-    // whoever scrolls past it asks what these squares are
+    // under the handle, for whoever scrolls past it: they know the person
     opening: {
-      title: { en: "My 2026\non GitHub", pt: "Meu 2026\nno GitHub" },
-      text: {
-        en: "Every little square is one of my days.",
-        pt: "Cada quadradinho é um dia meu.",
-      },
+      title: { en: "Look what\nI got up to", pt: "Olha o que\neu aprontei" },
     },
   },
   // the last screen: the whole year in one go
