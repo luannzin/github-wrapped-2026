@@ -1,0 +1,440 @@
+"use client";
+
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { DoneButton } from "@/beui/done-button";
+import { EASE_OUT, SPRING_LAYOUT, SPRING_PRESS } from "@/beui/ease";
+import { QrCode } from "@/beui/qr-code";
+import { type Locale, translations } from "@/i18n/generated";
+import type { Stage } from "@/story/stage";
+import { type Card, picture } from "./picture";
+
+/** How long the last squares take to land after the words do. */
+const SETTLE = 900;
+
+/** A phone whose own share sheet takes a picture. Elsewhere, the panel. */
+const hasSheet = () =>
+  matchMedia("(pointer: coarse)").matches &&
+  Boolean(
+    navigator.canShare?.({
+      files: [new File([], "2026.png", { type: "image/png" })],
+    }),
+  );
+const never = () => () => {};
+
+// Safari on iOS drops the files when a text comes with them
+// (https://bugs.webkit.org/show_bug.cgi?id=251500). The address is on the picture.
+const dropsFiles = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+type Shot = { file: File; url: string };
+
+/**
+ * The share button of a screen. The picture is drawn as soon as the squares
+ * settle, so it is ready before the tap: Safari refuses a share that starts
+ * after a wait. On a phone the tap opens its own sheet; anywhere else, a panel.
+ */
+export function Share({
+  card,
+  stage,
+  locale,
+}: {
+  card: Card;
+  stage: RefObject<Stage | null>;
+  locale: Locale;
+}) {
+  const words = translations[locale].share;
+  const [shot, setShot] = useState<Shot | null>(null);
+  const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const sheet = useSyncExternalStore(never, hasSheet, () => false);
+  const poster = useId();
+
+  const drawn = JSON.stringify(card); // a new object with the same words is the same picture
+  useEffect(() => {
+    let gone = false;
+    let url = "";
+    const asked: Card = JSON.parse(drawn);
+    const timer = setTimeout(async () => {
+      const file = await picture(asked, stage.current);
+      if (gone) return;
+      url = URL.createObjectURL(file);
+      setShot({ file, url });
+    }, SETTLE);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+      URL.revokeObjectURL(url);
+      setShot(null);
+    };
+  }, [drawn, stage]);
+
+  function unfold() {
+    // open before what goes inside exists, so nothing in there measures zero
+    if (!dialog.current?.open) dialog.current?.showModal();
+    setOpen(true);
+  }
+
+  function share() {
+    stage.current?.hop();
+    if (!sheet || !shot) return unfold();
+    const text = `${card.post}\n${addressOf(card)}`;
+    navigator
+      .share({ files: [shot.file], ...(dropsFiles() ? {} : { text }) })
+      .catch((error: DOMException) => {
+        // closing the sheet is an answer too; anything else gets the panel
+        if (error.name !== "AbortError") unfold();
+      });
+  }
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: nothing to press here, it keeps a tap on the buttons from reaching the scene behind them
+    // biome-ignore lint/a11y/useKeyWithClickEvents: same as above
+    <div className="flex gap-2" onClick={(event) => event.stopPropagation()}>
+      <button
+        type="button"
+        onClick={share}
+        className="key group flex min-h-14 cursor-pointer select-none items-center gap-3 rounded-2xl bg-(--ink) ps-5 pe-6 font-bold text-(--ground) text-lg"
+      >
+        <Print shot={shot} id={poster} />
+        {words.button.share}
+      </button>
+      {sheet && (
+        <button
+          type="button"
+          aria-label={words.button.more}
+          onClick={unfold}
+          className="key grid min-h-14 w-14 cursor-pointer place-items-center rounded-2xl bg-(--ink) text-(--ground)"
+        >
+          <Icon d="M5 12h.01M12 12h.01M19 12h.01" heavy />
+        </button>
+      )}
+      <Panel
+        dialog={dialog}
+        open={open}
+        close={() => setOpen(false)}
+        card={card}
+        shot={shot}
+        id={poster}
+        words={words.panel}
+      />
+    </div>
+  );
+}
+
+const addressOf = ({ handle }: Card) => `${window.location.origin}/${handle}`;
+
+/** A button of the panel: an outline, because a tint behind the words would
+ *  take some languages' colours under 4.5:1. */
+const CHOICE =
+  "min-h-12 rounded-xl ring-2 ring-(--ground)/25 ring-inset transition-[scale,--tw-ring-color] duration-150 active:scale-[0.97] hover:ring-(--ground)";
+
+/** The poster itself, coming out of the top of the button when it is ready. */
+function Print({ shot, id }: { shot: Shot | null; id: string }) {
+  const reduce = Boolean(useReducedMotion());
+  return (
+    <span
+      aria-hidden
+      className="relative -my-3 grid h-14 w-8 place-items-center"
+    >
+      <AnimatePresence initial={false}>
+        {shot ? (
+          <motion.span
+            key={shot.url}
+            className="absolute inset-0"
+            initial={{
+              opacity: 0,
+              y: reduce ? 0 : 30,
+              rotate: reduce ? -6 : 16,
+            }}
+            animate={{ opacity: 1, y: -5, rotate: -6 }}
+            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+            transition={SPRING_LAYOUT}
+          >
+            {/* the ring cuts it out of the ground it has in common with the scene */}
+            {/* biome-ignore lint/performance/noImgElement: drawn here a moment ago, there is nothing to optimize */}
+            <motion.img
+              layoutId={id}
+              layoutCrossfade={false}
+              src={shot.url}
+              alt=""
+              draggable={false}
+              transition={SPRING_LAYOUT}
+              className="size-full rounded-[5px] ring-2 ring-(--ink) transition-[translate] duration-200 group-hover:-translate-y-1 motion-reduce:transform-none"
+            />
+          </motion.span>
+        ) : (
+          <motion.span
+            key="icon"
+            exit={{ opacity: 0, scale: 0.5 }}
+            transition={SPRING_PRESS}
+          >
+            <Icon d="M12 15V3.5m0 0L7.5 8M12 3.5 16.5 8M4.5 14v5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-5" />
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </span>
+  );
+}
+
+function Panel({
+  dialog,
+  open,
+  close,
+  card,
+  shot,
+  id,
+  words,
+}: {
+  dialog: RefObject<HTMLDialogElement | null>;
+  open: boolean;
+  close: () => void;
+  card: Card;
+  shot: Shot | null;
+  id: string;
+  words: (typeof translations)[Locale]["share"]["panel"];
+}) {
+  const reduce = Boolean(useReducedMotion());
+  const [note, setNote] = useState<"paste" | "failed" | null>(null);
+
+  const leave = () => {
+    setNote(null);
+    close();
+  };
+  const copy = (make: () => Promise<void>) =>
+    make().catch((error) => {
+      setNote("failed");
+      throw error;
+    });
+
+  const link = open ? addressOf(card) : "";
+  const text = encodeURIComponent(card.post);
+  const url = encodeURIComponent(link);
+  const both = encodeURIComponent(`${card.post}\n${link}`);
+  const act = `${CHOICE} flex cursor-pointer select-none items-center gap-3 px-4 font-bold`;
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-label={words.name}
+      // Escape plays the way out too, and then closes
+      onCancel={(event) => {
+        event.preventDefault();
+        leave();
+      }}
+      // a second Escape closes it at once, whatever we say
+      onClose={leave}
+      className="m-0 size-full max-h-none max-w-none overflow-y-auto overscroll-contain bg-transparent outline-none backdrop:bg-transparent"
+    >
+      <AnimatePresence onExitComplete={() => dialog.current?.close()}>
+        {open && (
+          <div
+            key="panel"
+            className="grid min-h-full place-items-center p-4 text-(--ground)"
+          >
+            <motion.button
+              type="button"
+              tabIndex={-1}
+              aria-hidden
+              onClick={leave}
+              className="fixed inset-0 bg-(--ground)/80"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2, ease: EASE_OUT }}
+            />
+            <motion.div
+              className="relative flex w-full max-w-sm flex-col items-center gap-5 rounded-3xl bg-(--ink) p-5 sm:w-auto sm:max-w-none sm:flex-row sm:items-stretch sm:gap-6 sm:p-6"
+              initial={{
+                opacity: 0,
+                y: reduce ? 0 : 24,
+                scale: reduce ? 1 : 0.96,
+              }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{
+                opacity: 0,
+                y: reduce ? 0 : 12,
+                scale: reduce ? 1 : 0.98,
+              }}
+              transition={SPRING_LAYOUT}
+            >
+              {/* above the buttons, because it flies in over them */}
+              <div className="relative z-10 aspect-9/16 h-[min(36dvh,20rem)] sm:h-[min(80dvh,35rem)]">
+                {shot && (
+                  // biome-ignore lint/performance/noImgElement: drawn here a moment ago, there is nothing to optimize
+                  <motion.img
+                    layoutId={reduce ? undefined : id}
+                    layoutCrossfade={false}
+                    src={shot.url}
+                    alt={words.picture({
+                      title: card.title.replace("\n", " "),
+                    })}
+                    className="size-full rounded-2xl"
+                    transition={SPRING_LAYOUT}
+                  />
+                )}
+              </div>
+              <div className="flex w-full flex-col gap-2 sm:w-80 sm:pt-12">
+                <DoneButton
+                  className={`${act} bg-(--ground) text-(--ink)`}
+                  label={words.save}
+                  done={words.saved}
+                  icon={
+                    <Icon d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M4.5 19.5h15" />
+                  }
+                  run={
+                    shot &&
+                    (async () => {
+                      const anchor = document.createElement("a");
+                      anchor.href = shot.url;
+                      anchor.download = shot.file.name;
+                      anchor.click();
+                    })
+                  }
+                />
+                {typeof ClipboardItem === "function" && (
+                  <DoneButton
+                    className={act}
+                    label={words.copy}
+                    done={words.copied}
+                    icon={
+                      <Icon d="M9 9V5.5A1.5 1.5 0 0 1 10.5 4h8A1.5 1.5 0 0 1 20 5.5v8a1.5 1.5 0 0 1-1.5 1.5H15M5.5 9h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 18.5v-8A1.5 1.5 0 0 1 5.5 9Z" />
+                    }
+                    run={
+                      shot &&
+                      (() =>
+                        copy(() =>
+                          navigator.clipboard.write([
+                            new ClipboardItem({ "image/png": shot.file }),
+                          ]),
+                        ))
+                    }
+                  />
+                )}
+                <DoneButton
+                  className={act}
+                  label={words.link}
+                  done={words.linked}
+                  icon={
+                    <Icon d="M10 14a4 4 0 0 0 5.7 0l3.5-3.5a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.5 3.5a4 4 0 0 0 5.7 5.7L12 17.7" />
+                  }
+                  run={() => copy(() => navigator.clipboard.writeText(link))}
+                />
+                <div className="grid grid-cols-3 gap-2">
+                  <Post
+                    href={`https://wa.me/?text=${both}`}
+                    label={words.send}
+                    logo={WHATSAPP}
+                  />
+                  <Post
+                    href={`https://x.com/intent/post?text=${text}&url=${url}`}
+                    label={words.on({ app: "X" })}
+                    logo={X}
+                  />
+                  <Post
+                    href={`https://www.linkedin.com/sharing/share-offsite/?url=${url}`}
+                    label={words.on({ app: "LinkedIn" })}
+                    logo={LINKEDIN}
+                    onClick={() => {
+                      navigator.clipboard.writeText(card.post).then(
+                        () => setNote("paste"),
+                        () => {}, // the link still goes
+                      );
+                    }}
+                  />
+                </div>
+                {/* two lines kept free, so nothing jumps when it speaks */}
+                <p
+                  aria-live="polite"
+                  className="min-h-10 text-pretty text-sm leading-snug"
+                >
+                  {note && words[note]}
+                </p>
+                <div className="mt-auto hidden items-center gap-4 sm:pointer-fine:flex">
+                  <QrCode
+                    value={link}
+                    size={144}
+                    delay={250}
+                    className="shrink-0 rounded-xl"
+                  />
+                  <p className="text-pretty font-medium text-sm leading-snug">
+                    {words.phone}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={leave}
+                aria-label={words.close}
+                className="absolute end-2 top-2 grid size-12 cursor-pointer place-items-center rounded-xl transition-[scale] duration-150 hover:scale-110 active:scale-[0.97]"
+              >
+                <Icon d="m6.5 6.5 11 11m0-11-11 11" />
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </dialog>
+  );
+}
+
+function Post({
+  href,
+  label,
+  logo,
+  onClick,
+}: {
+  href: string;
+  label: string;
+  logo: string;
+  onClick?: () => void;
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      onClick={onClick}
+      className={`${CHOICE} grid place-items-center`}
+    >
+      <span className="sr-only">{label}</span>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        className="size-5 fill-current"
+      >
+        <path d={logo} />
+      </svg>
+    </a>
+  );
+}
+
+function Icon({ d, heavy }: { d: string; heavy?: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className={`size-5 fill-none stroke-current ${heavy ? "stroke-[3.5]" : "stroke-[2.25]"}`}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+// From Simple Icons (CC0)
+const X =
+  "M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z";
+const LINKEDIN =
+  "M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452z";
+const WHATSAPP =
+  "M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z";
