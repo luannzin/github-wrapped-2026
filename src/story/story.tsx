@@ -254,18 +254,19 @@ export function Story({
       .catch(() => 0);
     clearTimeout(slow);
     if (signal.aborted) return;
-    if (typeof answer === "number") {
-      stage.current?.collapse(window.innerWidth / 2, window.innerHeight / 2);
-      return setScene(answer === 404 ? "missing" : "busy");
-    }
     if (own.current) {
-      // read once: the token is gone in minutes, and the address is a link again
+      // read once: the token is gone in minutes, so another try reads the
+      // public year, and the address is a link again
       own.current = "";
       window.history.replaceState(
         null,
         "",
         window.location.pathname + window.location.hash,
       );
+    }
+    if (typeof answer === "number") {
+      stage.current?.collapse(window.innerWidth / 2, window.innerHeight / 2);
+      return setScene(answer === 404 ? "missing" : "busy");
     }
     // a day that began after the page opened has no square to tell it
     const days = answer.days.slice(0, count);
