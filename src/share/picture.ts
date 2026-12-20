@@ -748,11 +748,15 @@ export async function typeset(card: Card) {
   // give out, and one face that fails would fail the poster with it.
   const [face] = getComputedStyle(document.body).fontFamily.split(",");
   const said = JSON.stringify([card, window.location.host, "GitHub/"]);
-  await Promise.allSettled(
-    [900, 700, 500].map((weight) =>
-      document.fonts.load(`${weight} 40px ${face}`, said),
+  await Promise.race([
+    Promise.allSettled(
+      [900, 700, 500].map((weight) =>
+        document.fonts.load(`${weight} 40px ${face}`, said),
+      ),
     ),
-  );
+    // a typeface that never comes leaves the poster to its fallback
+    new Promise((done) => setTimeout(done, 3000)),
+  ]);
 }
 
 /**

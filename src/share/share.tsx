@@ -205,7 +205,11 @@ export function Share({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: nothing to press here, it keeps a tap on the buttons from reaching the scene behind them
     // biome-ignore lint/a11y/useKeyWithClickEvents: same as above
-    <div className="land" onClick={(event) => event.stopPropagation()}>
+    <div
+      // on the last screen, as wide as the button under it, like the gallery's
+      className={`land ${main ? "w-full max-w-96 sm:w-auto short:w-full" : ""}`}
+      onClick={(event) => event.stopPropagation()}
+    >
       <button
         type="button"
         // biome-ignore lint/a11y/noAutofocus: the last button is gone, and a keyboard would start over from the top
@@ -213,7 +217,7 @@ export function Share({
         onClick={share}
         className={`key group flex min-h-14 cursor-pointer select-none items-center gap-3 rounded-2xl ps-4 pe-5 font-bold sm:ps-5 sm:pe-6 sm:text-lg tight:gap-2 tight:ps-3 tight:pe-4 tight:text-sm ${
           main
-            ? "bg-(--ink) text-(--ground)"
+            ? "w-full justify-center bg-(--ink) text-(--ground)"
             : "border-2 border-(--ink) bg-(--ground) text-(--ink)"
         }`}
       >
