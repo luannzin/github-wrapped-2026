@@ -23,7 +23,7 @@ import { confetti } from "@/beui/confetti";
 import { drain, HoldButton } from "@/beui/hold-button";
 import { MuteToggle } from "@/beui/mute-toggle";
 import { NumberTicker } from "@/beui/number-ticker";
-import { type Locale, translations } from "@/i18n/generated";
+import { type Locale, translations, updateLocale } from "@/i18n/generated";
 import type { Commits } from "@/lib/commits";
 import {
   dateOf,
@@ -39,6 +39,7 @@ import type { Card } from "@/share/picture";
 import type { Reel, Screen } from "@/share/reel";
 import { Share } from "@/share/share";
 import { ShareYear } from "@/share/year";
+import { Language } from "@/story/language";
 import { GRASS, INK, inkOn, LAWN, NIGHT, PAPER, shadesOn } from "./colors";
 import {
   breakName,
@@ -83,13 +84,18 @@ const onButton = (event: { target: EventTarget | null }) =>
   (event.target as Element).closest("button:enabled") !== null;
 
 export function Story({
-  locale,
+  locale: given,
   signed: back = false, // `signed` is already a function in here
 }: {
   locale: Locale;
   /** Back from signing in with GitHub: the year is theirs, private too. */
   signed?: boolean;
 }) {
+  // The one the browser asked for, until they pick the other. The cookie keeps
+  // it for the next page, and for the picture of the link.
+  const [locale, setLocale] = useState(given);
+  const spoken = useRef(locale);
+  const spot = useRef({ x: 0, y: 0 });
   const { story: words, share: mine } = translations[locale];
   const asked = usePathname().slice(1); // the address is the handle
   const [scene, setScene] = useState<Scene>(asked ? "counting" : "door");
@@ -793,6 +799,28 @@ export function Story({
   }, [over]);
   useEffect(() => () => reeling.current?.abort(), []);
 
+  // In the other language the squares write the screen again, from the button,
+  // and the pictures are all made again
+  const relocate = useEffectEvent(async () => {
+    await null; // out of the effect: the squares need the new page's boxes now
+    setReel(null);
+    reeling.current?.abort();
+    reeling.current = null;
+    if (telling) visit(told, spot.current);
+  });
+  useEffect(() => {
+    if (spoken.current === locale) return;
+    spoken.current = locale;
+    relocate();
+  }, [locale]);
+  function speak(event: MouseEvent) {
+    const to = locale === "en" ? "pt" : "en";
+    void updateLocale(to); // a cookie, written at once
+    document.documentElement.lang = to;
+    spot.current = spotOf(event);
+    setLocale(to);
+  }
+
   function again() {
     if (linked) setHandle(""); // a friend's: the door waits for their own
     setLinked(false);
@@ -890,14 +918,15 @@ export function Story({
 
         <div className="mx-auto flex h-full max-w-5xl flex-col ps-[max(1.25rem,env(safe-area-inset-left))] pe-[max(1.25rem,env(safe-area-inset-right))] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           {/* in front of the words: the names of the screens come down over them */}
-          <header className="relative z-30 flex h-11 items-center justify-between gap-4 max-[22rem]:gap-1">
+          <header className="relative z-30 flex h-11 items-center justify-between gap-4 max-[30rem]:gap-1">
             {telling && (
               <button
                 type="button"
                 aria-label={words.bar.back}
                 onClick={(event) => visit(told - 1, spotOf(event))}
-                // its place is kept on a phone, or the squares beside it would move
-                className={`-ms-3 -me-4 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-[scale] duration-150 motion-safe:active:scale-88 ${told < 0 ? "invisible min-[30rem]:hidden" : ""}`}
+                // its place is kept on a phone, or the squares beside it would move;
+                // where the gap is small it pulls in less, so no two buttons share a spot
+                className={`-ms-3 -me-4 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-[scale] duration-150 max-[30rem]:-me-1 motion-safe:active:scale-88 ${told < 0 ? "invisible min-[30rem]:hidden" : ""}`}
               >
                 <svg
                   aria-hidden="true"
@@ -922,7 +951,8 @@ export function Story({
                   type="button"
                   aria-label={words.bar.again}
                   onClick={(event) => visit(told, spotOf(event))}
-                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-[rotate,scale] duration-150 motion-safe:active:-rotate-45 motion-safe:active:scale-88 max-[18rem]:hidden"
+                  // on the narrowest phones its place is the language's: the step it is on plays it again too
+                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-[rotate,scale] duration-150 motion-safe:active:-rotate-45 motion-safe:active:scale-88 max-[22.5rem]:hidden"
                 >
                   <svg
                     aria-hidden="true"
@@ -947,14 +977,21 @@ export function Story({
                 />
               </div>
             )}
-            <MuteToggle
-              muted={muted}
-              label={muted ? words.bar.unmute : words.bar.mute}
-              onToggle={() => {
-                sound.current?.mute(!muted);
-                setMuted(!muted);
-              }}
-            />
+            <div className="flex shrink-0 items-center">
+              <Language
+                to={locale === "en" ? "pt" : "en"}
+                label={words.bar.language}
+                onSwitch={speak}
+              />
+              <MuteToggle
+                muted={muted}
+                label={muted ? words.bar.unmute : words.bar.mute}
+                onToggle={() => {
+                  sound.current?.mute(!muted);
+                  setMuted(!muted);
+                }}
+              />
+            </div>
           </header>
 
           {/* biome-ignore lint/a11y/noStaticElementInteractions: the button inside is the accessible way to do the same */}

@@ -517,6 +517,8 @@ export default {
   bar: {
     back: { en: "Back one screen", pt: "Voltar uma tela" },
     again: { en: "Play this screen again", pt: "Rodar essa tela de novo" },
+    // the other language, said in it: whoever needs it reads that one
+    language: { en: "PT, ver em português", pt: "EN, see it in English" },
     steps: { en: "Go to a screen", pt: "Ir pra uma tela" },
     step: { en: "{name}, {at} of {of}", pt: "{name}, {at} de {of}" },
     // under the finger, while it goes over the little squares
