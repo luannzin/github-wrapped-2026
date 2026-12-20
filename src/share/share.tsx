@@ -394,7 +394,7 @@ export function Frame({
       type="button"
       onClick={leave}
       aria-label={close}
-      className="absolute end-2 top-2 grid size-12 cursor-pointer place-items-center rounded-xl transition-[scale] duration-150 motion-safe:active:scale-96 motion-safe:hover:scale-110"
+      className="absolute end-2 top-2 z-20 grid size-12 cursor-pointer place-items-center rounded-xl transition-[scale] duration-150 motion-safe:active:scale-96 motion-safe:hover:scale-110"
     >
       <Icon d="m6.5 6.5 11 11m0-11-11 11" />
     </button>
@@ -410,8 +410,11 @@ export function Frame({
         style={turned}
       >
         <div className="relative flex flex-col items-center gap-4 px-5 pt-3 pb-5">
-          {/* its drags are its own, not the sheet's */}
-          <div data-base-ui-swipe-ignore className={`relative z-10 ${holder}`}>
+          {/* its drags sideways are its own, up and down move the sheet */}
+          <div
+            data-base-ui-swipe-ignore="x"
+            className={`relative z-10 ${holder}`}
+          >
             {media}
           </div>
           <div className="flex w-full flex-col gap-2 text-start">

@@ -744,11 +744,13 @@ export function free(pages: unknown[]) {
 /** The fonts, for everything a poster says: a canvas doesn't wait for one, it
  *  writes with whatever is there. */
 export async function typeset(card: Card) {
-  const { fontFamily } = getComputedStyle(document.body);
+  // The typeface alone: its fallback is local("Arial"), which Brave doesn't
+  // give out, and one face that fails would fail the poster with it.
+  const [face] = getComputedStyle(document.body).fontFamily.split(",");
   const said = JSON.stringify([card, window.location.host, "GitHub/"]);
-  await Promise.all(
+  await Promise.allSettled(
     [900, 700, 500].map((weight) =>
-      document.fonts.load(`${weight} 40px ${fontFamily}`, said),
+      document.fonts.load(`${weight} 40px ${face}`, said),
     ),
   );
 }
