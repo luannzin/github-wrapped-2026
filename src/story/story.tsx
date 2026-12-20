@@ -1161,6 +1161,7 @@ export function Story({
                       reel={reel}
                       screens={screensOf(year).slice(1)}
                       replay={replay}
+                      silent={muted}
                     />
                   ) : (
                     <Share key={`share${told}`} {...sharing} main={posting} />

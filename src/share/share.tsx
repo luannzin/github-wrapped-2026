@@ -44,11 +44,25 @@ export const dropsFiles = () =>
 
 export type Shot = { file: File; url: string; finish: Finish };
 
-export function save(file: File) {
+/** Into the downloads. An iPhone's go to Files, so there it opens its own sheet
+ *  with the file alone, whose "Save Image" puts it with the photos. */
+export async function save(file: File) {
+  if (dropsFiles() && navigator.canShare?.({ files: [file] }))
+    return navigator.share({ files: [file] }).catch((error) => {
+      if (declined(error)) throw error;
+      download(file); // a sheet refused after a wait
+    });
+  download(file);
+}
+
+function download(file: File) {
   const anchor = document.createElement("a");
   anchor.href = URL.createObjectURL(file);
   anchor.download = file.name;
+  // some phones' browsers only follow a link that is on the page
+  document.body.append(anchor);
   anchor.click();
+  anchor.remove();
   setTimeout(() => URL.revokeObjectURL(anchor.href), 60_000);
 }
 
@@ -118,8 +132,9 @@ export function usePanel() {
   };
 }
 
-/** The share button of a screen. On a phone the tap opens its own sheet;
- *  anywhere else, a panel. */
+/** The share button of a screen, and its panel. On a phone the panel's first
+ *  button opens the phone's own sheet, and the next one saves: Android's sheet
+ *  has nowhere to save a picture. */
 export function Share({
   card,
   stage,
@@ -149,10 +164,7 @@ export function Share({
 
   function share() {
     stage.current?.hop();
-    if (!sheet || !shot) return panel.unfold();
-    send(card, [shot.file]).catch((error) => {
-      if (!declined(error)) panel.unfold();
-    });
+    panel.unfold();
   }
 
   return (
@@ -208,12 +220,21 @@ export function Share({
         {onFinish && (
           <Finishes finish={finish} onFinish={onFinish} words={words.finish} />
         )}
+        {sheet && (
+          <DoneButton
+            className={`${ACT} bg-(--ink) text-(--ground)`}
+            label={words.panel.share}
+            done={words.panel.shared}
+            icon={<Icon d={UP} />}
+            run={ready && (() => send(card, [ready.file]))}
+          />
+        )}
         <DoneButton
-          className={`${ACT} bg-(--ink) text-(--ground)`}
+          className={sheet ? ACT : `${ACT} bg-(--ink) text-(--ground)`}
           label={words.panel.save}
           done={words.panel.saved}
           icon={<Icon d={DOWN} />}
-          run={ready && (async () => save(ready.file))}
+          run={ready && (() => save(ready.file))}
         />
         <Links card={card} shot={ready} words={words.panel} />
       </Frame>

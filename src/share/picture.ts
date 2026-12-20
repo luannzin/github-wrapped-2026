@@ -752,5 +752,9 @@ export async function picture(card: Card, stage: Stage | null): Promise<File> {
     page.toBlob(done, "image/png"),
   );
   if (!blob) throw new Error("The browser could not draw the picture");
-  return new File([blob], `${card.handle}-2026.png`, { type: "image/png" });
+  return named(blob, card);
 }
+
+/** One name per poster, so that saving another doesn't land on the first. */
+export const named = (blob: Blob, { handle, id }: Card) =>
+  new File([blob], `${handle}-2026-${id}.png`, { type: "image/png" });

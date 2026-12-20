@@ -64,9 +64,12 @@ export function ShareYear({
   reel,
   screens,
   replay,
+  silent,
 }: Omit<ComponentProps<typeof Share>, "main"> & {
   /** Null until it begins to be made. */
   reel: Reel | null;
+  /** The story's sound is off, so the film's music starts off too. */
+  silent: boolean;
   /** All the screens that have a poster, the last one being this. */
   screens: Screen[];
   /** Goes to a screen and plays it. */
@@ -142,7 +145,9 @@ export function ShareYear({
       } catch (error) {
         if (declined(error as DOMException)) throw error;
       }
-    save(files[1] ? await zip(files, `${card.handle}-2026.zip`) : files[0]);
+    return save(
+      files[1] ? await zip(files, `${card.handle}-2026.zip`) : files[0],
+    );
   }
   const does = sheet ? words.share : words.save;
   const icon = <Icon d={sheet ? UP : DOWN} />;
@@ -209,6 +214,7 @@ export function ShareYear({
                     key={film.url}
                     src={film.url}
                     on={filming}
+                    silent={silent}
                     words={words}
                     bar={story.bar}
                   />
@@ -282,6 +288,16 @@ export function ShareYear({
             done={does.done}
             icon={icon}
             run={file ? () => give([file], shown) : null}
+          />
+        )}
+        {/* Android's sheet has nowhere to save it */}
+        {sheet && file && (
+          <DoneButton
+            className={ACT}
+            label={filming ? words.save.video : words.save.picture}
+            done={words.save.done}
+            icon={<Icon d={DOWN} />}
+            run={() => save(file)}
           />
         )}
         <div className="grid grid-cols-[2fr_3fr] gap-2 *:justify-center *:px-3 *:text-sm">
@@ -467,26 +483,37 @@ function Pile({
 }
 
 const GONE = { opacity: 0, scale: 0.25, filter: "blur(4px)" };
-/** The film, on and silent until asked, while it is in front. With less motion
- *  it waits for a tap. */
+/** The film, on while it is in front, with its music if the story has sound.
+ *  With less motion it waits for a tap. */
 function Player({
   src,
   on,
+  silent,
   words,
   bar,
 }: {
   src: string;
   on: boolean;
+  silent: boolean;
   words: { play: string; pause: string };
   bar: { mute: string; unmute: string };
 }) {
   const calm = useReducedMotion();
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(silent);
   useEffect(() => {
-    if (!on) video.current?.pause();
-    else if (!calm) video.current?.play().catch(() => {}); // it waits for a tap
+    const film = video.current;
+    if (!film) return;
+    if (!on) film.pause();
+    else if (!calm)
+      film.play().catch(() => {
+        // a browser that wants a tap for music: silent, and once more
+        if (film.muted) return; // it waits for a tap
+        setMuted(true);
+        film.muted = true;
+        film.play().catch(() => {});
+      });
   }, [on, calm]);
   return (
     <motion.div

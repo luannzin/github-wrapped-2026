@@ -17,6 +17,7 @@ import {
   type Card,
   HEIGHT,
   layers,
+  named,
   stick,
   typeset,
   WIDTH,
@@ -147,5 +148,5 @@ export async function pressed(
     canvas.toBlob(done, "image/png"),
   );
   if (!blob) throw new Error("The browser could not draw the picture");
-  return new File([blob], `${card.handle}-2026.png`, { type: "image/png" });
+  return named(blob, card);
 }

@@ -306,6 +306,9 @@ export default {
     name: { en: "Share this picture", pt: "Compartilhar essa imagem" },
     picture: { en: "The picture: {title}", pt: "A imagem: {title}" },
     close: { en: "Close", pt: "Fechar" },
+    // on a phone, to its own sheet
+    share: { en: "Share image", pt: "Compartilhar imagem" },
+    shared: { en: "Shared", pt: "Foi" },
     save: { en: "Save image", pt: "Salvar imagem" },
     saved: { en: "Saved", pt: "Salva" },
     copy: { en: "Copy image", pt: "Copiar imagem" },
