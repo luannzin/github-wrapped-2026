@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import type { Year } from "@/lib/year";
 import { perform, type Sound } from "@/story/sound";
 import { createStage, type Stage } from "@/story/stage";
@@ -31,6 +31,8 @@ export type Reel = {
   film: Made | null;
   /** How much of the film there is, from 0 to 1. Null where there won't be one. */
   progress: number | null;
+  /** The film was on its way and didn't come. */
+  lost?: boolean;
   /** Makes it all again in this finish, with the poster they see first. */
   wear?: (finish: Finish, front: string) => void;
   /** A poster apart, for the light to fall on it here. Only of one in `pictures`. */
@@ -86,44 +88,49 @@ export function makeReel(
         return best ?? [];
       }),
       film: films.get(finish) ?? null,
-      progress:
-        reel.progress === null
+      // a film that came after all is there, whatever was said before
+      progress: films.has(finish)
+        ? 1
+        : reel.progress === null
           ? null
-          : films.has(finish)
-            ? 1
-            : (inFinish().length / (screens.length - 1)) * PLATES,
+          : (inFinish().length / (screens.length - 1)) * PLATES,
+      lost: reel.lost && !films.has(finish),
     });
-
-  // the page of a screen has boxes for the squares, and they need a size
-  const room = document.createElement("div");
-  room.className = "invisible fixed top-0 left-0 h-160 w-90";
-  room.inert = true;
-  const canvas = room.appendChild(document.createElement("canvas"));
-  canvas.className = "absolute inset-0 size-full";
-  const slot = room.appendChild(document.createElement("div"));
-  slot.className = "[container-type:size] absolute inset-0 flex";
-  document.body.append(room);
-  const root = createRoot(slot);
 
   const worker = new Worker(new URL("./film.worker.ts", import.meta.url), {
     type: "module",
   });
-  const order = (some: Order, with_: Transferable[] = []) =>
+  // A worker that goes quiet tells nobody why. A phone put away says nothing
+  // either, so the clock starts again when the page is back in sight.
+  let news = performance.now();
+  const awake = () => {
+    news = performance.now();
+  };
+  document.addEventListener("visibilitychange", awake);
+  const order = (some: Order, with_: Transferable[] = []) => {
+    awake();
     worker.postMessage(some, with_);
+  };
 
   let gone = false;
   let stage: Stage | undefined;
+  let room: { box: HTMLElement; root: Root } | undefined;
+  let playing: Promise<void> = Promise.resolve(); // one stage at a time
   const clear = () => {
     stage?.destroy();
     stage = undefined;
+    const was = room;
+    room = undefined;
     // not while React is drawing, if that is who is stopping this
     queueMicrotask(() => {
-      root.unmount();
-      room.remove();
+      was?.root.unmount();
+      was?.box.remove();
     });
   };
   const stop = () => {
     gone = true;
+    clearInterval(watch);
+    document.removeEventListener("visibilitychange", awake);
     worker.terminate();
     clear();
     for (const { url } of [...pictures, ...films.values()])
@@ -132,6 +139,17 @@ export function makeReel(
 
   /** Plays the screens one by one, with a breath for the page between them. */
   async function play(blind: boolean, take: (at: number) => Promise<void>) {
+    // the page of a screen has boxes for the squares, and they need a size
+    const box = document.createElement("div");
+    box.className = "invisible fixed top-0 left-0 h-160 w-90";
+    box.inert = true;
+    const canvas = box.appendChild(document.createElement("canvas"));
+    canvas.className = "absolute inset-0 size-full";
+    const slot = box.appendChild(document.createElement("div"));
+    slot.className = "[container-type:size] absolute inset-0 flex";
+    document.body.append(box);
+    const root = createRoot(slot);
+    room = { box, root };
     const hidden = createStage(canvas, {
       count: days.length,
       calm: true,
@@ -187,7 +205,9 @@ export function makeReel(
     const stickers = screens[length - 1].card.sheet?.badges.length ?? 0;
     const tune = tuneOf(days, length, stickers);
     const music = films && perform(tune, framesOf(length) / FPS);
-    await play(true, (at) => sendPlate(screens[at], stage as Stage));
+    playing = play(true, (at) => sendPlate(screens[at], stage as Stage));
+    await playing;
+    awake(); // the music has its own time from here, if it isn't there yet
     const heard = await music;
     if (gone || !heard) return;
     // a little under the most there is, which an AAC encoder goes over
@@ -200,26 +220,48 @@ export function makeReel(
     );
   }
 
-  /** Where a worker can't draw there are only pictures, made on this side. */
+  const made = (at: number) =>
+    pictures.some(({ id }) => id === screens[at].card.id);
+  /** Where a worker can't draw there are only pictures, made on this side:
+   *  the ones it didn't get to. */
   const draw = () =>
-    play(false, async (at) => {
-      if (!at) return;
-      hang(at, await picture(screens[at].card, stage as Stage), "matte");
-    });
+    playing.then(() =>
+      play(false, async (at) => {
+        if (!at || made(at)) return;
+        hang(at, await picture(screens[at].card, stage as Stage), "matte");
+      }),
+    );
 
   let begun = false;
   const alone = (error: unknown) => {
     if (gone) return;
     oops("film", error);
-    change({ progress: null });
-    if (begun) return; // only the film is lost
+    change({ progress: null, lost: true });
+    // only the film is lost, if the pictures are all there
+    if (begun && screens.every((_, at) => !at || made(at))) return;
     begun = true;
     worker.terminate();
+    change({ wear: undefined }); // nobody is left to make the finishes
     draw().catch((error) => oops("pictures", error));
   };
   const asked: ((parts: ImageBitmap[]) => void)[] = [];
   worker.onerror = alone;
+  // Quiet for this long, it isn't coming: where it stopped goes in the logs, and
+  // they get the pictures without the film rather than a bar that never moves.
+  const watch = setInterval(() => {
+    const quiet = performance.now() - news;
+    if (gone || document.hidden || reel.progress === null) return;
+    // before it begins it is still coming down the network, on a cold phone
+    if (films.has(finish) || quiet < (begun ? 45_000 : 60_000)) return;
+    const at = Math.round(reel.progress * 100);
+    alone(
+      new Error(
+        `the film's worker was quiet for ${Math.round(quiet / 1000)} s at ${at}%${begun ? "" : ", before it began"}`,
+      ),
+    );
+  }, 5000);
   worker.onmessage = ({ data }: MessageEvent<News>) => {
+    awake();
     if ("films" in data) {
       begun = true;
       change({

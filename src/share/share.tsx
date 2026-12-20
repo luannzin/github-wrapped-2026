@@ -194,6 +194,11 @@ export function Share({
   const shot = usePicture(card, stage, finish, after);
   const ready = shot?.finish === finish ? shot : null;
   const panel = usePanel();
+  // a poster that arrives while they look comes in where it is waited for, not
+  // from the button
+  const [waited, setWaited] = useState(false);
+  if (panel.open && !shot && !waited) setWaited(true);
+  if (!panel.open && waited) setWaited(false);
   const sheet = useSheet();
   const poster = useId();
 
@@ -230,30 +235,44 @@ export function Share({
         name={words.panel.name}
         close={words.panel.close}
         media={
-          shot && (
-            <TiltCard>
-              {(x, y) => (
-                <>
-                  <Poster
-                    shot={shot}
-                    id={poster}
-                    alt={words.panel.picture({ title: inOne(card) })}
-                  />
-                  {finish !== "matte" && !shot.plain && (
-                    <Lit
-                      finish={finish}
-                      card={card}
-                      peel={async () =>
-                        (await import("./press")).peel(card, stage.current)
-                      }
-                      x={x}
-                      y={y}
-                    />
-                  )}
-                </>
+          <>
+            <AnimatePresence initial={false}>
+              {!shot && (
+                // under the poster, until it has come in over it
+                <motion.div
+                  key="making"
+                  exit={{ opacity: 0, transition: { delay: 0.5, duration: 0 } }}
+                  className="absolute inset-0 -z-10"
+                >
+                  <Making card={card} said={words.panel.making} live />
+                </motion.div>
               )}
-            </TiltCard>
-          )
+            </AnimatePresence>
+            {shot && (
+              <TiltCard>
+                {(x, y) => (
+                  <>
+                    <Poster
+                      shot={shot}
+                      id={waited ? undefined : poster}
+                      alt={words.panel.picture({ title: inOne(card) })}
+                    />
+                    {finish !== "matte" && !shot.plain && (
+                      <Lit
+                        finish={finish}
+                        card={card}
+                        peel={async () =>
+                          (await import("./press")).peel(card, stage.current)
+                        }
+                        x={x}
+                        y={y}
+                      />
+                    )}
+                  </>
+                )}
+              </TiltCard>
+            )}
+          </>
         }
       >
         {onFinish && (
@@ -293,8 +312,9 @@ const CHOICE =
   "min-h-12 rounded-xl ring-2 ring-(--ink)/25 ring-inset transition-[scale,opacity,--tw-ring-color] duration-150 disabled:delay-400 hover:ring-(--ink) contrast-more:ring-(--ink) motion-safe:active:scale-96";
 export const ACT = `${CHOICE} flex cursor-pointer select-none items-center gap-3 px-4 font-bold tight:gap-2 tight:px-3 tight:text-sm`;
 
-/** The poster in the panel, flying in from the button. */
-function Poster({ shot, id, alt }: { shot: Shot; id: string; alt: string }) {
+/** The poster in the panel, flying in from the button, or, without an `id`,
+ *  coming in over its squares. */
+function Poster({ shot, id, alt }: { shot: Shot; id?: string; alt: string }) {
   const reduce = useReducedMotion();
   return (
     // biome-ignore lint/performance/noImgElement: drawn here a moment ago, there is nothing to optimize
@@ -304,8 +324,52 @@ function Poster({ shot, id, alt }: { shot: Shot; id: string; alt: string }) {
       src={shot.url}
       alt={alt}
       className="size-full rounded-xl"
+      initial={id ? false : { opacity: 0, scale: reduce ? 1 : 0.96 }}
+      animate={{ opacity: 1, scale: 1 }}
       transition={SPRING_LAYOUT}
     />
+  );
+}
+
+const ROW = 6;
+const SQUARES = Array.from({ length: ROW * 8 }, (_, i) => i); // and room under them for the words
+/** A poster on its way: its paper, and the squares it is made of lighting up in
+ *  a wave. Only the one they look at says so out loud. */
+export function Making({
+  card,
+  said,
+  live = false,
+}: {
+  card: Card;
+  said: string;
+  live?: boolean;
+}) {
+  return (
+    <div
+      style={{ background: card.ground, color: card.ink }}
+      className="flex size-full flex-col items-center justify-center gap-3 rounded-xl p-[9%]"
+    >
+      <div aria-hidden className="grid w-full shrink-0 grid-cols-6 gap-1.5">
+        {SQUARES.map((i) => (
+          <span
+            key={i}
+            // the wave goes down and across at once
+            style={
+              {
+                "--late": `${((i % ROW) + Math.floor(i / ROW)) * 70}ms`,
+              } as CSSProperties
+            }
+            className="making aspect-square rounded-[22%] bg-current"
+          />
+        ))}
+      </div>
+      <p
+        role={live ? "status" : undefined}
+        className="text-balance text-center font-bold text-sm leading-tight"
+      >
+        {said}
+      </p>
+    </div>
   );
 }
 

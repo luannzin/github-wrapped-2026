@@ -253,7 +253,17 @@ export default {
   year: {
     button: { en: "Share my year", pt: "Compartilhar meu ano" },
     making: { en: "Making your video", pt: "Fazendo seu vídeo" },
+    // "do I have to wait here?": no
+    meanwhile: {
+      en: "Making your video. Look through the pictures while you wait.",
+      pt: "Fazendo seu vídeo. Pode ir olhando as imagens enquanto isso.",
+    },
     ready: { en: "Your video is ready", pt: "Seu vídeo tá pronto" },
+    // "where did the video go?": it failed, and what they have is still there
+    lost: {
+      en: "The video didn't make it on this device, but all the pictures are here.",
+      pt: "O vídeo não saiu nesse aparelho, mas as imagens tão todas aqui.",
+    },
     // what is in front of them goes out, or all of it
     share: {
       video: { en: "Share the video", pt: "Mandar o vídeo" },
@@ -320,6 +330,8 @@ export default {
   panel: {
     name: { en: "Share this picture", pt: "Compartilhar essa imagem" },
     picture: { en: "The picture: {title}", pt: "A imagem: {title}" },
+    // "is it broken?": it is coming
+    making: { en: "Making the picture…", pt: "Montando a imagem…" },
     close: { en: "Close", pt: "Fechar" },
     // on a phone, to its own sheet
     share: { en: "Share image", pt: "Compartilhar imagem" },

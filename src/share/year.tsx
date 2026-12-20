@@ -37,6 +37,7 @@ import {
   Icon,
   inOne,
   Links,
+  Making,
   Note,
   Print,
   type Share,
@@ -77,7 +78,7 @@ export function ShareYear({
 }) {
   const { share, story } = translations[locale];
   const words = share.year;
-  const { film, pictures, progress, wear, peel }: Reel = reel ?? {
+  const { film, pictures, progress, lost, wear, peel }: Reel = reel ?? {
     film: null,
     pictures: [],
     progress: 0,
@@ -92,6 +93,7 @@ export function ShareYear({
   const sheet = useSheet();
   const poster = useId();
 
+  const percent = Math.round((progress ?? 0) * 100);
   const level = useMotionValue(0);
   useEffect(() => {
     const run = animate(level, progress ?? 0, {
@@ -113,6 +115,8 @@ export function ShareYear({
   const [front, setFront] = useState<string>(sum.id);
   const drift = useRef(0);
   const at = Math.max(0, all.indexOf(front));
+  // a film that won't come leaves the front to the card of the year
+  if (progress === null && front === FILM) setFront(sum.id);
   const filming = front === FILM;
   const shown = cards.find(({ id }) => id === front) ?? sum;
   /** The poster of a screen, in the last finish there is of it. */
@@ -236,12 +240,21 @@ export function ShareYear({
                       style={{ background: card.ground }}
                       className="size-full rounded-xl shadow-black/25 shadow-lg"
                     >
-                      {made && (
+                      {made ? (
                         <Picture
                           url={made.url}
                           alt={share.panel.picture({ title: inOne(card) })}
                           near={Math.abs(i - at) < 3}
                         />
+                      ) : (
+                        // the ones far away are only their paper
+                        Math.abs(i - at) < 3 && (
+                          <Making
+                            card={card}
+                            said={share.panel.making}
+                            live={i === at}
+                          />
+                        )
                       )}
                       {id === front &&
                         finish !== "matte" &&
@@ -271,7 +284,7 @@ export function ShareYear({
           <div
             role="progressbar"
             aria-label={words.making}
-            aria-valuenow={Math.round((progress ?? 0) * 100)}
+            aria-valuenow={percent}
             className="relative rounded-xl bg-(--ink) font-bold text-(--ground)"
             style={{ "--round": "0.75rem" } as CSSProperties}
           >
@@ -279,6 +292,8 @@ export function ShareYear({
               <span className="flex h-12 items-center gap-3 px-4 tight:gap-2 tight:px-3 tight:text-sm">
                 {icon}
                 {words.making}
+                {/* a number that moves says it is on its way */}
+                <span className="ms-auto tabular-nums">{percent}%</span>
               </span>
             </Liquid>
           </div>
@@ -338,7 +353,11 @@ export function ShareYear({
           <Note>
             {filming
               ? words.fits
-              : progress !== null && (film ? words.ready : words.making)}
+              : progress === null
+                ? lost && words.lost
+                : film
+                  ? words.ready
+                  : words.meanwhile}
           </Note>
         ) : (
           <Links
@@ -391,7 +410,8 @@ function Picture({
       draggable={false}
       loading="lazy"
       decoding="sync"
-      className={`${EDGE} size-full rounded-xl`}
+      // it comes in over the squares that waited for it
+      className={`${EDGE} size-full rounded-xl transition-opacity duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] starting:opacity-0`}
     />
   );
 }

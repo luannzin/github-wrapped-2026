@@ -221,6 +221,23 @@
     }
   }
 
+  /* A poster on its way (src/share/share.tsx): its squares light up in a wave
+     from the top corner, the way the story builds a screen, and it starts over. */
+  .making {
+    opacity: 0.25;
+    animation: making 1.4s var(--late) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  @keyframes making {
+    25% {
+      opacity: 1;
+      scale: var(--swell, 1.15);
+    }
+    60% {
+      opacity: 0.25;
+      scale: 1;
+    }
+  }
+
   .tremble {
     animation: tremble 90ms linear infinite;
   }
@@ -238,6 +255,9 @@
     .land,
     .letter {
       animation-name: appear;
+    }
+    .making {
+      --swell: 1; /* it lights up where it is */
     }
     .tremble,
     .liquid,
