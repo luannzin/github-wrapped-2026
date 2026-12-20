@@ -52,12 +52,16 @@ type Repository = {
 };
 
 // A repository's commits are split between its languages by their size in it.
-export function languagesOf(repositories: Repository[]): Language[] {
+// A private one counts only when the person reads their own year.
+export function languagesOf(
+  repositories: Repository[],
+  mine = false,
+): Language[] {
   const commits = new Map<string, { color: string; commits: number }>();
   let all = 0;
   for (const { contributions, repository } of repositories) {
     const { totalSize, edges } = repository.languages;
-    if (repository.isPrivate || totalSize === 0) continue;
+    if ((repository.isPrivate && !mine) || totalSize === 0) continue;
     all += contributions.totalCount;
     for (const { size, node } of edges) {
       const entry = commits.get(node.name) ?? {

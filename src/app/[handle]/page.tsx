@@ -27,8 +27,14 @@ export async function generateMetadata({
   };
 }
 
-/** The same story as `/`, already with somebody's handle in the address. */
-export default async function Year({ params }: PageProps<"/[handle]">) {
+/** The same story as `/`, already with somebody's handle in the address. Back
+ *  from signing in, it is their own, told with everything. */
+export default async function Year({
+  params,
+  searchParams,
+}: PageProps<"/[handle]">) {
   if (!HANDLE.test((await params).handle)) notFound();
-  return <Story locale={await setLocale()} />;
+  return (
+    <Story locale={await setLocale()} signed={"mine" in (await searchParams)} />
+  );
 }

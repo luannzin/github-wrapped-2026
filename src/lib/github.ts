@@ -12,18 +12,18 @@ let refill = 0;
 export const spare = () => left > 1000 || Date.now() > refill;
 
 /** One GraphQL question, one point of the 5,000 an hour. `data` is null when
- *  GitHub didn't answer. */
-export async function github(query: string, variables: object) {
+ *  GitHub didn't answer. With the person's own token, the points are theirs. */
+export async function github(query: string, variables: object, token?: string) {
   const answer = await fetch("https://api.github.com/graphql", {
     method: "POST",
-    headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` },
+    headers: { Authorization: `Bearer ${token ?? process.env.GITHUB_TOKEN}` },
     body: JSON.stringify({ query, variables }),
     // GitHub gives up at 10 seconds
     signal: AbortSignal.timeout(12_000),
   })
     .then((response) => {
       const remaining = response.headers.get("x-ratelimit-remaining");
-      if (remaining) {
+      if (remaining && !token) {
         left = Number(remaining);
         refill = Number(response.headers.get("x-ratelimit-reset")) * 1000;
       }
@@ -60,3 +60,6 @@ export const failure = (error: "missing" | "busy") =>
 export const KEEP = {
   "Cache-Control": "public, s-maxage=86400, max-age=300",
 };
+
+/** What somebody read with their own token is theirs, and no CDN keeps it. */
+export const MINE = { "Cache-Control": "private, no-store" };

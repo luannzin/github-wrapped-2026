@@ -44,7 +44,7 @@ export default {
     },
     post: {
       en: "{day} is when I get things done: {count} contributions in 2026. Which day is yours?",
-      pt: "Meu dia é {day}: {count} contribuições em 2026. Qual é o teu?",
+      pt: "Meu dia é {day}: {count} contribuições em 2026. Qual é o seu?",
     },
   },
   biggest: {
@@ -56,7 +56,7 @@ export default {
     },
     post: {
       en: "On {date} I went too far: {count} contributions, worth {times} of my normal days. When was yours?",
-      pt: "Em {date} eu exagerei: {count} contribuições num dia só, o mesmo que {times} dias normais. E o teu, quando foi?",
+      pt: "Em {date} eu exagerei: {count} contribuições num dia só, o mesmo que {times} dias normais. E o seu, quando foi?",
     },
   },
   streak: {
@@ -87,7 +87,7 @@ export default {
     face: { en: "of my public commits", pt: "dos meus commits públicos" },
     post: {
       en: "{language} got {share} of my public commits in 2026. What’s your number 1?",
-      pt: "{language} levou {share} dos meus commits públicos em 2026. Qual é a tua número 1?",
+      pt: "{language} levou {share} dos meus commits públicos em 2026. Qual é a sua número 1?",
     },
   },
   age: {
@@ -102,7 +102,7 @@ export default {
     },
     post: {
       en: "The languages I write are {age} years old on average. How old is your code?",
-      pt: "As linguagens que eu escrevo têm, em média, {age} anos. Quantos anos tem o teu código?",
+      pt: "As linguagens que eu escrevo têm, em média, {age} anos. Quantos anos tem o seu código?",
     },
   },
   projects: {
@@ -117,7 +117,7 @@ export default {
     },
     post: {
       en: "{repo} was my project of the year: {commits} commits. What was yours?",
-      pt: "{repo} foi meu projeto do ano: {commits} commits. Qual foi o teu?",
+      pt: "{repo} foi meu projeto do ano: {commits} commits. Qual foi o seu?",
     },
     // only for one with more than half of all the commits
     took: {
@@ -126,7 +126,7 @@ export default {
     },
     postTook: {
       en: "{repo} took my 2026: {commits} commits. Where did your year go?",
-      pt: "{repo} levou meu 2026: {commits} commits. E o teu ano, foi pra onde?",
+      pt: "{repo} levou meu 2026: {commits} commits. E o seu ano, foi pra onde?",
     },
   },
   night: {
@@ -144,14 +144,14 @@ export default {
     text: { en: "It’s in {commits}.", pt: "Tá em {commits}." },
     post: {
       en: "My word of 2026 is “{word}”. It’s in {commits}. What’s yours?",
-      pt: "Minha palavra de 2026 é “{word}”. Tá em {commits}. Qual é a tua?",
+      pt: "Minha palavra de 2026 é “{word}”. Tá em {commits}. Qual é a sua?",
     },
   },
   feat: {
     text: { en: "Signed {commits}.", pt: "Assinou {commits}." },
     post: {
       en: "My 2026 on GitHub, feat. {name}, who signed {commits}. Who’s on yours?",
-      pt: "Meu 2026 no GitHub, feat. {name}, que assinou {commits}. E o teu ano, feat. quem?",
+      pt: "Meu 2026 no GitHub, feat. {name}, que assinou {commits}. E o seu ano, feat. quem?",
     },
   },
   // the {commits} above: all of them counted, or how often in the ones read
@@ -181,7 +181,7 @@ export default {
     // {line} is what the card says: "Gone for 3 months. Came back like nothing happened."
     post: {
       en: "My {repo} is {pet}. {line} What animals are yours?",
-      pt: "Meu {repo} é {pet}. {line} E os teus projetos, que bicho são?",
+      pt: "Meu {repo} é {pet}. {line} E os seus projetos, que bicho são?",
     },
   },
   pet: {
@@ -229,7 +229,7 @@ export default {
     title: { en: "My 2026", pt: "Meu 2026" },
     post: {
       en: "My 2026 on GitHub: {total} contributions, and it turns out I’m {pet}. Show me yours:",
-      pt: "Meu 2026 no GitHub: {total} contribuições, e descobri que eu sou {pet}. Me mostra o teu:",
+      pt: "Meu 2026 no GitHub: {total} contribuições, e descobri que eu sou {pet}. Me mostra o seu:",
     },
   },
   film: {
@@ -241,8 +241,8 @@ export default {
   // the last screen: the whole year in one go
   year: {
     button: { en: "Share my year", pt: "Compartilhar meu ano" },
-    making: { en: "Making your video", pt: "Fazendo teu vídeo" },
-    ready: { en: "Your video is ready", pt: "Teu vídeo tá pronto" },
+    making: { en: "Making your video", pt: "Fazendo seu vídeo" },
+    ready: { en: "Your video is ready", pt: "Seu vídeo tá pronto" },
     // what is in front of them goes out, or all of it
     share: {
       video: { en: "Share the video", pt: "Mandar o vídeo" },
@@ -261,8 +261,8 @@ export default {
     },
     // goes back to the screen in front and runs it
     replay: { en: "Replay", pt: "Rever" },
-    gallery: { en: "The pictures of your year", pt: "As imagens do teu ano" },
-    film: { en: "The video of your year", pt: "O vídeo do teu ano" },
+    gallery: { en: "The pictures of your year", pt: "As imagens do seu ano" },
+    film: { en: "The video of your year", pt: "O vídeo do seu ano" },
     before: { en: "Previous", pt: "Anterior" },
     after: { en: "Next", pt: "Próxima" },
     // "and where can I post it?"
@@ -288,17 +288,17 @@ export default {
     },
     description: {
       en: "The whole year in little squares, one per day. Press play, then do yours.",
-      pt: "O ano inteiro em quadradinhos, um por dia. Dá o play e depois faz o teu.",
+      pt: "O ano inteiro em quadradinhos, um por dia. Dá o play e depois faz o seu.",
     },
     contributions: {
       en: "contributions on GitHub in 2026",
       pt: "contribuições no GitHub em 2026",
     },
     quiet: { en: "one little square per day", pt: "um quadradinho por dia" },
-    dare: { en: "What’s yours?", pt: "E o teu?" },
+    dare: { en: "What’s yours?", pt: "E o seu?" },
     yours: {
       en: "Type your GitHub handle, see your year",
-      pt: "Digita teu @ do GitHub e vê teu ano",
+      pt: "Digita seu @ do GitHub e vê seu ano",
     },
   },
   button: { en: "Share", pt: "Compartilhar" },
@@ -316,7 +316,7 @@ export default {
     send: { en: "Send on WhatsApp", pt: "Mandar no WhatsApp" },
     paste: {
       en: "LinkedIn only takes the link, so your text is copied. Paste it in the post.",
-      pt: "O LinkedIn só aceita o link, então teu texto já tá copiado. É só colar no post.",
+      pt: "O LinkedIn só aceita o link, então seu texto já tá copiado. É só colar no post.",
     },
     phone: {
       en: "Want it in your Stories? Point your phone’s camera here and post from there.",
@@ -324,7 +324,7 @@ export default {
     },
     failed: {
       en: "Your browser didn’t let me copy. Save the image: your link is on it.",
-      pt: "Teu navegador não deixou copiar. Salva a imagem: teu link tá nela.",
+      pt: "Seu navegador não deixou copiar. Salva a imagem: seu link tá nela.",
     },
   },
 };

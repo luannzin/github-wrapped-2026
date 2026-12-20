@@ -56,6 +56,7 @@ Open http://localhost:3000, or go straight to `http://localhost:3000/<handle>`.
 ## How it's made
 
 - [Next.js](https://nextjs.org) 16 and React 19. One route reads the year from GitHub's GraphQL API for a single point. Another reads the commits while the first screens play. The CDN keeps both for a day.
+- Signing in with GitHub, through [Better Auth](https://better-auth.com) and no database, puts your private repositories in your own story. The token lives five minutes in an encrypted cookie, and what it reads is never cached.
 - [three.js](https://threejs.org) draws every square in a single instanced mesh. [Rapier](https://rapier.rs) moves the loose ones, springs pull the others into place.
 - The same stage draws the pictures people post. A worker turns them into the video, frame by frame with WebCodecs and [Mediabunny](https://mediabunny.dev), so nothing is uploaded and no server renders anything. The finishes are one shader, for the poster in your hand, the picture and the video.
 - A pasted link gets its own image, with that person's year and their animal on it.

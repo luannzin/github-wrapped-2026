@@ -42,18 +42,24 @@ test("handles follow GitHub's rule", () => {
     expect(HANDLE.test(bad)).toBe(false);
 });
 
-test("languages weigh by commits, and private repositories never count", () => {
-  const languages = languagesOf([
+test("languages weigh by commits, and private repositories count only for their person", () => {
+  const repositories = [
     repository(30, { TypeScript: 50, CSS: 50 }),
     repository(10, { Rust: 100 }),
-    repository(999, { Secret: 100 }, true),
+    repository(40, { Secret: 100 }, true),
     repository(5, {}),
-  ]);
-  expect(languages.map(({ name, share }) => [name, share])).toEqual([
+  ];
+  expect(
+    languagesOf(repositories).map(({ name, share }) => [name, share]),
+  ).toEqual([
     ["TypeScript", 0.375],
     ["CSS", 0.375],
     ["Rust", 0.25],
   ]);
+  expect(languagesOf(repositories, true)[0]).toMatchObject({
+    name: "Secret",
+    share: 0.5,
+  });
 });
 
 const EMPTY = Array<number>(365).fill(0);

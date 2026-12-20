@@ -33,8 +33,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 - `src/lib/year.ts`: the `Year` and the facts read from it, pure, shared by server and client. `HANDLE` is the one check of a handle
 - `src/lib/commits.ts`: the facts read from the commits themselves, pure. `sayable` decides what somebody else wrote can go on a screen
-- `src/lib/github.ts`: the only code that talks to GitHub and the only reader of `GITHUB_TOKEN`
-- `src/app/api/year/[handle]/route.ts`: the `Year`, in one query. `src/app/api/commits/[handle]/route.ts`: the `Commits`, asked for while the first screens play, and where the biggest day went, which is a question of its own because a sample of commits gets it wrong. No email and no private name leaves either
+- `src/lib/github.ts`: the only code that asks GitHub for data and the only reader of `GITHUB_TOKEN`
+- `src/app/api/year/read.ts`: the `Year`, in one query. `src/app/api/commits/read.ts`: the `Commits`, asked for while the first screens play, and where the biggest day went, which is a question of its own because a sample of commits gets it wrong. No email leaves either, and no private name unless the person reads their own. Their `[handle]/route.ts` serve anybody's, with the server's token
+- `src/lib/auth.ts`: signing in with GitHub (Better Auth, no database: an encrypted cookie holds the token for five minutes), and `signedIn`, who it is and their token. `src/app/api/mine/`: where GitHub sends them back, and their own `Year` and `Commits`, read with that token
 - `src/app/page.tsx`, `src/app/[handle]/page.tsx`: both render `Story`; the address is the handle
 - `src/lib/pet.ts`: which animal a year is and the number that decided it, pure
 - `src/lib/pack.ts`: which animal each project was, dealt so that none repeats while another is true, pure
@@ -66,7 +67,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Text on any ground reads at 4.5:1: take the ink from `inkOn`. Written on the squares it is large and bold, so 3:1 is enough there, measured on the render and not on the palette
 - `/{handle}#{chapter}` opens the story on that screen: the panel's code sends the phone there. A chapter's `id` is its address
 - Everything on screen is true. A joke carries a real number; a screen with nothing true to say is skipped. When only part of the commits was read, say how often (`onceIn`), not how many
-- Nothing private leaves the server: languages count public repositories only
+- Nothing private leaves the server, but to its own person: signed in, their token reads their private repositories, names and languages too, and that answer is `private, no-store`, never in the CDN. Everybody else's comes from the public routes, where languages count public repositories only
+- The server's token belongs to an account that can read no private repository. GitHub drops a private contribution in any repository the token's account can see and the token itself can't read, so a token of somebody who works with others undercounts them
 - The link's image asks `/api/year/{handle}` and `/api/commits/{handle}`, never GitHub, so a link to a story somebody played costs no points. It waits 2.5 seconds for the commits. The animal on it is never another than the story's: without all of the commits it is the white square, kept for a minute
 - What is slow the first time happens before the tap that needs it: a chapter's `prepare` runs while the one before it is being read (the last card is made there), and the button to hold moves once while it waits, so that the browser has drawn it at another size
 - The total is the sum of the days on the screen. The one GitHub gives has tomorrow in it, where tomorrow already began
@@ -85,7 +87,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## Work Guidance
 
 - Before Next.js API work, read the matching guide in `node_modules/next/dist/docs/`
-- Words follow Luan's voice: plain, spoken, "tu" in Portuguese, English written as English. Before writing a line, name the question the person has in their head on that screen (`docs/PLAN.md`, section 2) and answer it
+- Words follow Luan's voice: plain, spoken, Portuguese as Brazil speaks it ("tu exagerou", but "seu" and "você", never "teu" or "ti"), English written as English. Before writing a line, name the question the person has in their head on that screen (`docs/PLAN.md`, section 2) and answer it
 - Commits are Conventional Commits with no co-author line, and nothing private goes in them: this repository is public
 - Every checkpoint is committed and ends with the `better-*` skills, `emil-design-eng`, `apple-design` and `ponytail-review`, every finding applied, then a subagent that didn't build it judges it; what isn't great is redone
 
@@ -93,4 +95,5 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 - `bun test`, `bun run lint`, `bun run build` (types, and a missing `pt` string fails)
 - `GITHUB_TOKEN` comes from `gh auth token` when the dev server starts; it is never written to a file
+- Signing in needs `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` (a GitHub OAuth App, called back at `/api/auth/callback/github`) and `BETTER_AUTH_SECRET`, set in Vercel only. Without them a local build logs Better Auth's missing secret from those routes, and everything else works
 - Play the story at 320x568, 390x844, 844x390 and 1440x900, by touch, by mouse and by keyboard alone, with less motion, in both languages, with a busy handle, a quiet one and one that doesn't exist

@@ -73,13 +73,23 @@ function spotOf(event: MouseEvent) {
 const onButton = (event: { target: EventTarget | null }) =>
   (event.target as Element).closest("button:enabled") !== null;
 
-export function Story({ locale }: { locale: Locale }) {
+export function Story({
+  locale,
+  signed: back = false, // `signed` is already a function in here
+}: {
+  locale: Locale;
+  /** Back from signing in with GitHub: the year is theirs, private too. */
+  signed?: boolean;
+}) {
   const { story: words, share: mine } = translations[locale];
   const asked = usePathname().slice(1); // the address is the handle
   const [scene, setScene] = useState<Scene>(asked ? "counting" : "door");
   // The link had a handle in it, so the year on screen can be a friend's
-  const [linked, setLinked] = useState(asked !== "");
+  const [linked, setLinked] = useState(asked !== "" && !back);
+  // whose year their own token reads, until it has
+  const own = useRef(back ? asked.toLowerCase() : "");
   const [handle, setHandle] = useState(asked);
+  const [leaving, setLeaving] = useState(false); // off to GitHub to sign in
   const [count] = useState(() => daysSoFar()); // squares, even past midnight
   const [attempt, setAttempt] = useState(0);
   const [year, setYear] = useState<Year | null>(null);
@@ -227,15 +237,17 @@ export function Story({ locale }: { locale: Locale }) {
     const slow = setTimeout(() => setLate(true), 3500);
     // For the CDN, /Ana and /ana are two answers
     const same = wanted.toLowerCase();
+    const from = (what: "year" | "commits") =>
+      own.current === same ? `/api/mine/${what}` : `/api/${what}/${same}`;
     // Nobody waits for the commits. Without them the story is only shorter.
-    const reading = fetch(`/api/commits/${same}`, { signal })
+    const reading = fetch(from("commits"), { signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((read: Commits | null) => {
         arrived.current = read;
         if (!closing.current) setCommits(read);
       })
       .catch(() => {});
-    const answer = await fetch(`/api/year/${same}`, { signal })
+    const answer = await fetch(from("year"), { signal })
       .then(async (response) =>
         response.ok ? ((await response.json()) as Year) : response.status,
       )
@@ -245,6 +257,15 @@ export function Story({ locale }: { locale: Locale }) {
     if (typeof answer === "number") {
       stage.current?.collapse(window.innerWidth / 2, window.innerHeight / 2);
       return setScene(answer === 404 ? "missing" : "busy");
+    }
+    if (own.current) {
+      // read once: the token is gone in minutes, and the address is a link again
+      own.current = "";
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.hash,
+      );
     }
     // a day that began after the page opened has no square to tell it
     const days = answer.days.slice(0, count);
@@ -272,6 +293,14 @@ export function Story({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (sent) void arrive();
   }, [sent]);
+
+  // Back from GitHub with the browser's own button: the door as it was, open
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) =>
+      event.persisted && setLeaving(false);
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
 
   // A tap makes the scene hurry, and so does a key that has no button to press
   const running = scene === "race" || (scene === "fact" && !landed);
@@ -302,6 +331,23 @@ export function Story({ locale }: { locale: Locale }) {
     const wanted = handle.trim().replace(/^@/, "");
     if (HANDLE.test(wanted)) go(wanted);
     else setScene("missing");
+  }
+
+  /** To GitHub and back to their own year, private repositories in it too. */
+  async function signIn() {
+    sound.current?.type();
+    setLeaving(true); // the lock stays open until GitHub's page comes
+    const sent = await import("better-auth/client")
+      .then(({ createAuthClient }) =>
+        createAuthClient().signIn.social({
+          provider: "github",
+          callbackURL: "/api/mine",
+          errorCallbackURL: "/",
+        }),
+      )
+      .catch(() => null);
+    // no way to GitHub (offline, or the server can't sign in): try again
+    if (!sent?.data) setLeaving(false);
   }
 
   function knock(event: MouseEvent) {
@@ -949,41 +995,79 @@ export function Story({ locale }: { locale: Locale }) {
             </section>
 
             {scene === "door" ? (
-              <form
-                onSubmit={enter}
-                className="land relative z-20 mt-6 flex w-full max-w-lg flex-col gap-4 sm:flex-row"
-                style={{ "--late": "340ms" } as CSSProperties}
-              >
-                <label className="flex min-h-14 flex-1 items-center rounded-2xl bg-white px-5 text-lg outline-(--ink) focus-within:outline-3">
-                  <span className="sr-only">{words.door.label}</span>
-                  <span aria-hidden className="font-bold">
-                    @
-                  </span>
-                  <input
-                    name="handle"
-                    value={handle}
-                    onChange={(event) => {
-                      sound.current?.type();
-                      stage.current?.hop();
-                      setHandle(event.target.value);
-                    }}
-                    // back for another one: the old handle waits to be typed over
-                    // biome-ignore lint/a11y/noAutofocus: they just asked to type
-                    autoFocus={handle !== "" || grounds.length > 1}
-                    onFocus={(event) => event.target.select()}
-                    required
-                    autoCapitalize="none"
-                    autoComplete="username"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    enterKeyHint="go"
-                    className="w-full bg-transparent font-bold outline-none"
-                  />
-                </label>
-                <button type="submit" className={`${button} ${filled}`}>
-                  {words.door.go}
-                </button>
-              </form>
+              <>
+                <form
+                  onSubmit={enter}
+                  className="land relative z-20 mt-6 flex w-full max-w-lg flex-col gap-4 sm:flex-row"
+                  style={{ "--late": "340ms" } as CSSProperties}
+                >
+                  <label className="flex min-h-14 flex-1 items-center rounded-2xl bg-white px-5 text-lg outline-(--ink) focus-within:outline-3">
+                    <span className="sr-only">{words.door.label}</span>
+                    <span aria-hidden className="font-bold">
+                      @
+                    </span>
+                    <input
+                      name="handle"
+                      value={handle}
+                      onChange={(event) => {
+                        sound.current?.type();
+                        stage.current?.hop();
+                        setHandle(event.target.value);
+                      }}
+                      // back for another one: the old handle waits to be typed over
+                      // biome-ignore lint/a11y/noAutofocus: they just asked to type
+                      autoFocus={handle !== "" || grounds.length > 1}
+                      onFocus={(event) => event.target.select()}
+                      required
+                      autoCapitalize="none"
+                      autoComplete="username"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="go"
+                      className="w-full bg-transparent font-bold outline-none"
+                    />
+                  </label>
+                  <button type="submit" className={`${button} ${filled}`}>
+                    {words.door.go}
+                  </button>
+                </form>
+                {/* on the ground's own colour: the pile of the rain can stand behind */}
+                <div
+                  className="land relative z-20 mt-4 flex w-full max-w-lg flex-col items-center gap-2"
+                  style={{ "--late": "420ms" } as CSSProperties}
+                >
+                  <button
+                    type="button"
+                    onClick={signIn}
+                    disabled={leaving}
+                    aria-busy={leaving}
+                    aria-describedby="door-private"
+                    className={`group flex w-full items-center justify-center gap-2 disabled:cursor-progress ${button} ${outlined}`}
+                  >
+                    {/* a lock of squares, whose shackle lifts under the finger,
+                        and stays up while GitHub's page comes */}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 7 8"
+                      shapeRendering="crispEdges"
+                      className="size-[1.1em] shrink-0 overflow-visible fill-current"
+                    >
+                      <path
+                        d="M2 0h3v1H2zM1 1h1v3H1zM5 1h1v3H5z"
+                        className="transition-transform duration-140 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-translate-y-px motion-safe:group-active:-translate-y-px group-aria-busy:-translate-y-px"
+                      />
+                      <path fillRule="evenodd" d="M0 4h7v4H0zM3 5v2h1V5z" />
+                    </svg>
+                    {words.door.signIn}
+                  </button>
+                  <p
+                    id="door-private"
+                    className="rounded-xl bg-(--ground) px-3 py-1 text-center text-sm text-balance"
+                  >
+                    {words.door.private}
+                  </p>
+                </div>
+              </>
             ) : (
               // Where the squares stand. One element for every scene: the stage
               // watches it and keeps the shape inside.

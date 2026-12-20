@@ -101,10 +101,10 @@ Eight hundred commits are read at most, spread over the year, with the biggest r
 
 1. **A year is read once** and served from cache after that, for a day. A handle that doesn't exist is remembered for an hour.
 2. **Under load, the story ships with the calendar query alone**: 1 point, about 5,000 an hour. The last 1,000 points of the hour are kept for that, and the screens that need commits are skipped.
-3. **Optional GitHub sign-in**: your own quota, and it counts what your sign-in exposes. The handle alone always works.
+3. **Optional GitHub sign-in**: your own quota, and everything your token reads, private repositories and their names too. The handle alone always works.
 4. **Stock**: the most followed accounts are read before launch.
 
-Honest limits: private work appears only as a count, and only if the person shows it on their profile. An AI that didn't sign a commit can't be credited. Languages, words and hours come from public repositories, and the screen says so.
+Honest limits: without signing in, private work appears only as a count, and only if the person shows it on their profile. An AI that didn't sign a commit can't be credited. Without signing in, languages, words and hours come from public repositories, and the screen says so.
 
 ## 5. How it runs
 
@@ -208,5 +208,4 @@ Gates, not dates. Each checkpoint is committed and ends the same way: the `bette
 ## 9. Decisions waiting on Luan
 
 1. The name and the address. A subdomain of luannzin.com costs nothing, since its DNS is already on Vercel.
-2. The optional GitHub sign-in: in or out?
-3. Cloudflare for static files and images: without it, the Vercel request limit is the ceiling.
+2. Cloudflare for static files and images: without it, the Vercel request limit is the ceiling.

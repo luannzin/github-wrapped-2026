@@ -1,5 +1,6 @@
 import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
 import type { Commits } from "@/lib/commits";
+import { commitsOf } from "../read";
 import { GET } from "./route";
 
 const byRepository = (nameWithOwner: string, isPrivate = false) => ({
@@ -103,6 +104,16 @@ test("one repository out of order still leaves the rest, and no email", async ()
   expect(text).not.toContain("secret");
   // a year with holes isn't kept for a day
   expect(response.headers.get("Cache-Control")).toContain("s-maxage=60");
+});
+
+test("with their own token the private ones are read too, and no CDN keeps them", async () => {
+  const response = await commitsOf("ana", "theirs");
+  const commits: Commits = await response.json();
+  expect(asked).toContain("secret");
+  expect(commits.peak).toMatchObject({ repos: 3, hidden: 1 });
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  const [, init] = fake.mock.calls[0] as [string, RequestInit];
+  expect(init.headers).toEqual({ Authorization: "Bearer theirs" });
 });
 
 test("a handle that isn't one never reaches GitHub", async () => {

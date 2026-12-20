@@ -1,26 +1,32 @@
 export default {
   meta: {
-    title: { en: "Your 2026 on GitHub", pt: "Teu 2026 no GitHub" },
+    title: { en: "Your 2026 on GitHub", pt: "Seu 2026 no GitHub" },
     description: {
-      en: "Type your GitHub handle and play your 2026: the total, the biggest day, the latest night and which animal you are. No sign-in.",
-      pt: "Digita teu @ do GitHub e vê teu 2026: o total, o maior dia, a hora mais tarde que tu commitou e que bicho tu é. Sem login.",
+      en: "Type your GitHub handle and play your 2026: the total, the biggest day, the latest night and which animal you are. No sign-in needed.",
+      pt: "Digita seu @ do GitHub e vê seu 2026: o total, o maior dia, a hora mais tarde que tu commitou e que bicho tu é. Sem precisar de login.",
     },
   },
   door: {
-    title: { en: "Your 2026\non GitHub", pt: "Teu 2026\nno GitHub" },
+    title: { en: "Your 2026\non GitHub", pt: "Seu 2026\nno GitHub" },
     text: {
-      en: "One square a day, {days} so far. Type your handle to see yours, no sign-in.",
-      pt: "Um quadradinho por dia, {days} até hoje. Digita teu @ pra ver os teus, sem login.",
+      en: "One square a day, {days} so far. Type your handle to see yours.",
+      pt: "Um quadradinho por dia, {days} até hoje. Digita seu @ pra ver os seus.",
     },
-    label: { en: "Your GitHub handle", pt: "Teu @ do GitHub" },
+    label: { en: "Your GitHub handle", pt: "Seu @ do GitHub" },
     go: { en: "See my 2026", pt: "Ver meu 2026" },
+    signIn: { en: "Sign in with GitHub", pt: "Fazer login com o GitHub" },
+    // under the button: signing in is the only way a private repository gets in
+    private: {
+      en: "To count your private repos too. It only reads, and keeps nothing.",
+      pt: "Pra contar os repositórios privados também. Só lê, não guarda nada.",
+    },
     note: {
-      en: "Public data only. Not affiliated with GitHub.",
-      pt: "Só dados públicos. Sem vínculo com o GitHub.",
+      en: "Not affiliated with GitHub.",
+      pt: "Sem vínculo com o GitHub.",
     },
   },
   counting: {
-    title: { en: "Gathering\nyour year", pt: "Juntando\nteu ano" },
+    title: { en: "Gathering\nyour year", pt: "Juntando\nseu ano" },
     // the link was opened with a handle in it: this can be a friend's year
     theirs: {
       en: "Gathering the year\nof @{handle}",
@@ -52,7 +58,7 @@ export default {
     go: { en: "Try again", pt: "Tentar de novo" },
   },
   graph: {
-    title: { en: "This is\nyour 2026", pt: "Esse é\no teu 2026" },
+    title: { en: "This is\nyour 2026", pt: "Esse é\no seu 2026" },
     // the handle has a line of its own: the longest line sets the size of them all
     theirs: { en: "2026, by\n@{handle}", pt: "O 2026 de\n@{handle}" },
     text: {
@@ -118,14 +124,14 @@ export default {
     },
     none: {
       en: "If your work is private, turn on private contributions in your GitHub profile.",
-      pt: "Se o teu trabalho é privado, liga as contribuições privadas no teu perfil do GitHub.",
+      pt: "Se o seu trabalho é privado, liga as contribuições privadas no seu perfil do GitHub.",
     },
   },
   go: { en: "Continue", pt: "Continuar" },
   weekday: {
     one: { en: "a {name}", pt: "uma {name}" },
     oneOfWeekend: { en: "a {name}", pt: "um {name}" },
-    ask: { en: "Which day\nis yours?", pt: "Qual é\no teu dia?" },
+    ask: { en: "Which day\nis yours?", pt: "Qual é\no seu dia?" },
     // and the day that got least
     some: {
       en: "{count} contributions. {worst} got by on {low}.",
@@ -171,7 +177,7 @@ export default {
     },
     spread: {
       en: "You committed to {repos} projects.",
-      pt: "Teve commit teu em {repos} projetos.",
+      pt: "Teve commit seu em {repos} projetos.",
     },
   },
   streak: {
@@ -190,7 +196,7 @@ export default {
   age: {
     ask: {
       en: "How old is\nyour code?",
-      pt: "Quantos anos\ntem teu código?",
+      pt: "Quantos anos\ntem seu código?",
     },
     title: {
       en: "years old and\nstill running",
@@ -206,7 +212,7 @@ export default {
     old: { en: "Older than the web.", pt: "Mais velho que a web." },
     many: {
       en: "It’s the average of your languages: {oldest} is from {born}, {newest} from {last}.",
-      pt: "É a média das tuas linguagens: {oldest} é de {born}, {newest} é de {last}.",
+      pt: "É a média das suas linguagens: {oldest} é de {born}, {newest} é de {last}.",
     },
     one: {
       en: "{oldest} came out in {born}.",
@@ -277,7 +283,7 @@ export default {
       fix: { en: "At least you fix it.", pt: "Pelo menos tu conserta." },
       better: {
         en: "Never good enough for you, is it?",
-        pt: "Pra ti nunca tá bom, né?",
+        pt: "Pra você nunca tá bom, né?",
       },
       refactor: { en: "It worked before, too.", pt: "Antes já funcionava." },
       test: {
@@ -305,11 +311,11 @@ export default {
     title: { en: "feat.\n{name}", pt: "feat.\n{name}" },
     signed: {
       en: "Signed {count} commits with you.",
-      pt: "Assinou {count} commits contigo.",
+      pt: "Assinou {count} commits com você.",
     },
     often: {
       en: "Signed about 1 in {of} of your commits.",
-      pt: "Assinou mais ou menos 1 de cada {of} commits teus.",
+      pt: "Assinou mais ou menos 1 de cada {of} commits seus.",
     },
     ai: {
       en: "Made sure you’d know.",
@@ -319,14 +325,14 @@ export default {
   },
   // a trading card for each project, with the animal it was
   pack: {
-    ask: { en: "This pack\nis yours", pt: "Esse pacotinho\né teu" },
+    ask: { en: "This pack\nis yours", pt: "Esse pacotinho\né seu" },
     title: {
       en: "{count} projects,\n{count} animals",
       pt: "{count} projetos,\n{count} bichos",
     },
     text: {
       en: "The gold one is your favorite. The commits say so.",
-      pt: "A dourada é do teu xodó. Os commits te entregam.",
+      pt: "A dourada é do seu xodó. Os commits te entregam.",
     },
     next: { en: "Next card", pt: "Próxima figurinha" },
     previous: { en: "Previous card", pt: "Figurinha anterior" },
@@ -414,19 +420,19 @@ export default {
     text: {
       owl: {
         en: "Who needs sleep? {share} of your public commits came after midnight.",
-        pt: "Dormir pra quê? {share} dos teus commits públicos saíram depois da meia-noite.",
+        pt: "Dormir pra quê? {share} dos seus commits públicos saíram depois da meia-noite.",
       },
       rooster: {
         en: "Commit first, coffee later. {share} of your public commits came between 5 and 9 in the morning.",
-        pt: "Commit primeiro, café depois. {share} dos teus commits públicos saíram entre 5 e 9 da manhã.",
+        pt: "Commit primeiro, café depois. {share} dos seus commits públicos saíram entre 5 e 9 da manhã.",
       },
       dog: {
         en: "You picked one and stayed: {share} of your commits went to {repo}.",
-        pt: "Escolheu um e não largou: {share} dos teus commits foram pro {repo}.",
+        pt: "Escolheu um e não largou: {share} dos seus commits foram pro {repo}.",
       },
       octopus: {
         en: "One arm on every project. None got more than {share} of your commits.",
-        pt: "Um braço em cada projeto. Nenhum passou de {share} dos teus commits.",
+        pt: "Um braço em cada projeto. Nenhum passou de {share} dos seus commits.",
       },
       bee: {
         en: "You showed up to work on {seen} of {of} days.",
@@ -434,7 +440,7 @@ export default {
       },
       rabbit: {
         en: "You move in leaps: half of your year fit in {seen} days.",
-        pt: "Vai de salto em salto: metade do teu ano coube em {seen} dias.",
+        pt: "Vai de salto em salto: metade do seu ano coube em {seen} dias.",
       },
       cat: {
         en: "You only show up when you feel like it: {seen} of {of} days.",
@@ -469,7 +475,7 @@ export default {
     age: { en: "age of the code", pt: "idade do código" },
   },
   guess: {
-    title: { en: "Guess your\nnumber 1", pt: "Chuta tua\nnúmero 1" },
+    title: { en: "Guess your\nnumber 1", pt: "Chuta sua\nnúmero 1" },
     text: {
       en: "Which language got the most commits?",
       pt: "Em qual linguagem tu mais commitou?",
@@ -479,7 +485,7 @@ export default {
   winner: {
     share: {
       en: "of your public commits",
-      pt: "dos teus commits públicos",
+      pt: "dos seus commits públicos",
     },
     right: {
       en: "You called it. {second} came second, with {share}.",
@@ -524,7 +530,7 @@ export default {
       word: { en: "Word of the year", pt: "Palavra do ano" },
       feat: { en: "Feat. of the year", pt: "Feat. do ano" },
       pack: { en: "Trading cards", pt: "Figurinhas" },
-      pet: { en: "Your animal", pt: "Teu bicho" },
+      pet: { en: "Your animal", pt: "Seu bicho" },
       card: { en: "The whole year", pt: "O ano todo" },
     },
     mute: { en: "Turn the sound off", pt: "Desligar o som" },
