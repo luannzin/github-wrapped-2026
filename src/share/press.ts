@@ -15,6 +15,7 @@ import { BEST, type Finish } from "./finish";
 import {
   blank,
   type Card,
+  free,
   HEIGHT,
   layers,
   named,
@@ -78,7 +79,11 @@ function createPress() {
           }),
         ),
       );
-      if (mine !== turn) return false;
+      free(parts);
+      if (mine !== turn) {
+        for (const one of turned) one.close();
+        return false;
+      }
       pages.forEach((page, i) => {
         page.value?.dispose();
         laid[i]?.close();
@@ -117,13 +122,13 @@ export const inHand = () => {
 /** The parts of a screen's poster, out of the stage. */
 export async function peel(card: Card, stage: Stage | null): Promise<Parts> {
   await typeset(card);
-  const { ground, poses, over, stickers } = layers(card, stage);
+  const { ground, poses, over, stickers = [] } = layers(card, stage);
   const page = (draw: (pen: CanvasRenderingContext2D) => void) => {
     const [canvas, pen] = blank();
     draw(pen);
     return canvas;
   };
-  return [
+  const parts = [
     ground,
     page((pen) => stage?.picture(pen, card.ground, poses)),
     page((pen) => {
@@ -131,7 +136,11 @@ export async function peel(card: Card, stage: Stage | null): Promise<Parts> {
     }),
     page((pen) => stick(pen, stickers)),
   ];
+  free([...over, ...stickers.map(({ page }) => page)]);
+  return parts;
 }
+
+let line: Promise<unknown> = Promise.resolve(); // the posters waiting for the printer
 
 /** `picture`, in a material. */
 export async function pressed(
@@ -139,14 +148,20 @@ export async function pressed(
   stage: Stage | null,
   finish: Finish,
 ): Promise<File> {
-  const parts = await peel(card, stage);
-  printer ??= createPress();
-  await printer.lay(parts, card);
-  printer.draw(finish);
-  const { canvas } = printer;
-  const blob = await new Promise<Blob | null>((done) =>
-    canvas.toBlob(done, "image/png"),
-  );
-  if (!blob) throw new Error("The browser could not draw the picture");
-  return named(blob, card);
+  const parts = await peel(card, stage); // now, before the squares move on
+  const print = async () => {
+    printer ??= createPress();
+    await printer.lay(parts, card);
+    printer.draw(finish);
+    const { canvas } = printer;
+    const blob = await new Promise<Blob | null>((done) =>
+      canvas.toBlob(done, "image/png"),
+    );
+    if (!blob) throw new Error("The browser could not draw the picture");
+    return named(blob, card);
+  };
+  // one at a time: another poster laid halfway would be printed in its place
+  const made = line.then(print, print);
+  line = made.catch(() => {});
+  return made;
 }

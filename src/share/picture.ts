@@ -640,7 +640,7 @@ export function layers(card: Card, stage: Stage | null): Layers {
     stage || card.figure?.kind === "hand" ? card : { figure: undefined };
   const start = head(pen, card) + 44;
   const raise = (made: Figure, from: number, said?: number) => {
-    const box = boxOf(made, from);
+    const box = boxOf(made, from, said);
     const { x, y, w, h } = box;
     const middle = { x: x + w / 2, y: -y - h / 2, w, h };
     return { box, ...build(made, stage?.count ?? 0, middle, card, said) };
@@ -684,8 +684,9 @@ export function spelled({ title, face, figure }: Card) {
   return built ? `${title}\n${built}` : title;
 }
 
-/** The room of a figure, from where what is over it ends. */
-function boxOf(figure: Figure, from: number): Spot {
+/** The room of a figure, from where what is over it ends. `said` is the words
+ *  that go under it. */
+function boxOf(figure: Figure, from: number, said = 0): Spot {
   const left = HEIGHT - from;
   switch (figure.kind) {
     case "me":
@@ -713,20 +714,31 @@ function boxOf(figure: Figure, from: number): Spot {
       return { x: (WIDTH - w) / 2, y: from + 56, w, h: (w * CARD.h) / CARD.w };
     }
     case "digits": {
-      // one or two would be lost at the size that four of them take
-      const h = figure.text.length < 3 ? 560 : 440;
+      // one or two would be lost at the size that four of them take: they get
+      // all the room the words leave
+      const room = FOOT - from - 10 - said;
+      const h = figure.text.length < 3 ? Math.max(440, room) : 440;
       return { x: LEFT, y: from + 10, w: WIDE, h };
     }
   }
 }
 
 function poster(card: Card, stage: Stage | null): HTMLCanvasElement {
-  const { ground, poses, over, stickers } = layers(card, stage);
+  const { ground, poses, over, stickers = [] } = layers(card, stage);
   const pen = ground.getContext("2d") as Pen;
   stage?.picture(pen, card.ground, poses);
   for (const layer of over) pen.drawImage(layer, 0, 0);
   stick(pen, stickers);
+  free([...over, ...stickers.map(({ page }) => page)]);
   return ground;
+}
+
+/** Safari keeps the pixels of a canvas until it gets collected, and past a few
+ *  hundred MB of them it gives no more, to any poster: each page is let go of as
+ *  soon as it is drawn on another. */
+export function free(pages: unknown[]) {
+  for (const page of pages)
+    if (page instanceof HTMLCanvasElement) page.width = page.height = 0;
 }
 
 /** The fonts, for everything a poster says: a canvas doesn't wait for one, it
@@ -751,6 +763,7 @@ export async function picture(card: Card, stage: Stage | null): Promise<File> {
   const blob = await new Promise<Blob | null>((done) =>
     page.toBlob(done, "image/png"),
   );
+  free([page]);
   if (!blob) throw new Error("The browser could not draw the picture");
   return named(blob, card);
 }

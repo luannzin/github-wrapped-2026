@@ -119,7 +119,8 @@ export function ShareYear({
   const pictureOf = (id: string) => {
     const made = pictures.find((one) => one.id === id) ?? null;
     const own = id === sum.id ? shot : null;
-    return own && (!made || own.finish === finish) ? own : made;
+    // a poster of its words alone only while there is no other
+    return own && (!made || (own.finish === finish && !own.plain)) ? own : made;
   };
   const picture = pictureOf(front);
   const file = filming
@@ -306,11 +307,7 @@ export function ShareYear({
             className={ACT}
             onClick={() => {
               // the panel goes away first, so the scene is seen from its start
-              panel.dialog.current?.addEventListener(
-                "close",
-                () => replay(filming ? cards[0].id : front),
-                { once: true },
-              );
+              panel.after(() => replay(filming ? cards[0].id : front));
               panel.leave();
             }}
           >

@@ -7,7 +7,8 @@ import { createStage, type Stage } from "@/story/stage";
 import type { Plate } from "./film";
 import type { News, Order } from "./film.worker";
 import type { Finish } from "./finish";
-import { type Card, layers, picture, typeset } from "./picture";
+import { oops } from "./oops";
+import { type Card, free, layers, picture, typeset } from "./picture";
 import { FPS, framesOf, tuneOf } from "./tune";
 
 // Every picture of the story and the film of all of them, made while the person
@@ -168,6 +169,7 @@ export function makeReel(
     const drawn = await Promise.all(
       pages.map((page) => createImageBitmap(page)),
     );
+    free(pages);
     const [paper, words, ...more] = drawn;
     const { ground: on, ink } = card;
     const marks = over[1] && more.shift();
@@ -208,12 +210,12 @@ export function makeReel(
   let begun = false;
   const alone = (error: unknown) => {
     if (gone) return;
-    console.error(error);
+    oops("film", error);
     change({ progress: null });
     if (begun) return; // only the film is lost
     begun = true;
     worker.terminate();
-    draw().catch(console.error);
+    draw().catch((error) => oops("pictures", error));
   };
   const asked: ((parts: ImageBitmap[]) => void)[] = [];
   worker.onerror = alone;

@@ -49,12 +49,13 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/story/worlds.ts`: the place where each animal lives, in squares, for the window of the last card. Pure: `stirred` says where each one is at a moment
 - `src/story/colors.ts`: the grounds and what the squares wear on each. `glyphs.ts`: the letters they spell, in two sizes. `pets.ts`: the animals they build
 - `src/story/t.ts`: every string of the story, `en` and `pt`. `src/share/t.ts`: what the person says when they post it, so all of it is "me"
-- `src/share/share.tsx`: the share button and its panel. `picture.ts`: the 9:16 poster of a `Card`, put together from `layers`: the paper, the squares drawn by the stage's own `picture`, and the words over them. `figures.ts` (pure): what they build there, and where each one goes
+- `src/share/share.tsx`: the share button and its panel, a sheet from the bottom on a narrow screen. `picture.ts`: the 9:16 poster of a `Card`, put together from `layers`: the paper, the squares drawn by the stage's own `picture`, and the words over them. `figures.ts` (pure): what they build there, and where each one goes
 - `src/share/year.tsx`: the share button of the last screen and its gallery, `fan.tsx`: the row of posters to flick through, `lit.tsx`: the poster in the hand with the light on it, and the finishes to pick from
 - `src/share/coat.ts`: the finishes as materials, one shader for everything that wears one; `press.ts` prints a poster in one on the page. `finish.ts` is what the rest of the page knows about them, and stays free of three.js
 - `src/share/reel.ts`: makes every picture and the film out of sight and tells how it goes. `film.worker.ts` draws and encodes, `film.ts` moves the squares from poster to poster, `tune.ts` (pure) is the music and the beat everything is cut to, `pack.ts` (pure) which pictures go in one share, and the zip
 - `src/share/link-card.tsx`: the 1200x630 image of a pasted link, served by `src/app/api/card/[handle]/route.ts` and, for the front door, `src/app/opengraph-image.tsx`. `src/share/fonts/` has the typeface in fixed weights, because that renderer can't read the variable one
-- `src/beui/`: components that started in beUI, adapted. Its `LICENSE` stays with them
+- `src/share/oops.ts`: what broke on somebody's screen, sent to `src/app/api/oops/route.ts`, which writes it in the server's logs. A phone has no console to read
+- `src/beui/`, `src/coss/`: components that started in beUI and in coss ui, adapted. Each `LICENSE` stays with them
 
 ## Local Contracts
 
@@ -82,6 +83,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - A screen is in the film and in the gallery because it is in `screensOf` of `story.tsx`, which plays it on a stage nobody sees: a scene only touches its lanes and the `Stage` it is given, and with `calm` it makes no noise, no vibration and no confetti
 - What they see is what they post: the poster in the hand, the picture and the film all go through `coat.ts`. Text reads at 4.5:1 in every finish, measured on the render
 - A share starts from a file that is already there. Nothing is awaited between the tap and `navigator.share`
+- A picture that fails is still made of its words alone (`picture(card, null)`), and the error goes through `oops`: a button that never wakes up tells nobody why
+- A canvas is let go (`free`) as soon as what was drawn on it is somewhere else: Safari keeps them until it collects, and past its limit every new one is blank
 - The last card and its poster are both printed by `pages` in `picture.ts`: what they see is what they post. `badge.ts` cuts its stickers, one per `row` of a fact, and deals them in the lines that make their words biggest; the sheet sticks each on a plane of its own. The animal has none: it stands in its world
 
 ## Work Guidance

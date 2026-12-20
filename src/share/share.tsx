@@ -15,10 +15,12 @@ import { DoneButton } from "@/beui/done-button";
 import { EASE_OUT, SPRING_LAYOUT, SPRING_PRESS } from "@/beui/ease";
 import { QrCode } from "@/beui/qr-code";
 import { TiltCard } from "@/beui/tilt-card";
+import { Sheet } from "@/coss/drawer";
 import { type Locale, translations } from "@/i18n/generated";
 import type { Stage } from "@/story/stage";
 import type { Finish } from "./finish";
 import { Finishes, Lit } from "./lit";
+import { oops } from "./oops";
 import { type Card, picture, spelled } from "./picture";
 
 const never = () => () => {};
@@ -36,13 +38,31 @@ export const useSheet = () =>
     () => false,
   );
 
+const NARROW = "(max-width: 39.99rem)"; // under Tailwind's sm
+const useNarrow = () =>
+  useSyncExternalStore(
+    (change) => {
+      const query = matchMedia(NARROW);
+      query.addEventListener("change", change);
+      return () => query.removeEventListener("change", change);
+    },
+    () => matchMedia(NARROW).matches,
+    () => false,
+  );
+
 // Safari on iOS drops the files when a text comes with them
 // (https://bugs.webkit.org/show_bug.cgi?id=251500). The address is on the picture.
 export const dropsFiles = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-export type Shot = { file: File; url: string; finish: Finish };
+export type Shot = {
+  file: File;
+  url: string;
+  finish: Finish;
+  /** Its words alone: the squares or the finish failed, and nothing lights it. */
+  plain?: boolean;
+};
 
 /** Into the downloads. An iPhone's go to Files, so there it opens its own sheet
  *  with the file alone, whose "Save Image" puts it with the photos. */
@@ -98,17 +118,23 @@ export function usePicture(
     let gone = false;
     (async () => {
       const asked: Card = JSON.parse(settled);
-      const file =
-        finish === "matte"
-          ? await picture(asked, stage.current)
-          : await (await import("./press")).pressed(
-              asked,
-              stage.current,
-              finish,
-            );
+      let plain = false;
+      const file = await (finish === "matte"
+        ? picture(asked, stage.current)
+        : import("./press").then(({ pressed }) =>
+            pressed(asked, stage.current, finish),
+          )
+      ).catch((error) => {
+        if (gone) throw error; // nobody waits for it
+        oops("picture", error);
+        // its words still say it, and can still be posted
+        plain = true;
+        return picture(asked, null);
+      });
       if (gone) return;
-      setShot({ file, url: URL.createObjectURL(file), finish, of: settled });
-    })().catch(console.error);
+      const url = URL.createObjectURL(file);
+      setShot({ file, url, finish, plain, of: settled });
+    })().catch((error) => gone || oops("words", error));
     return () => {
       gone = true;
     };
@@ -120,6 +146,7 @@ export function usePicture(
 export function usePanel() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const next = useRef<(() => void) | null>(null);
   return {
     dialog,
     open,
@@ -129,6 +156,14 @@ export function usePanel() {
       setOpen(true);
     },
     leave: () => setOpen(false),
+    /** What runs once the panel is all gone, and the scene in sight again. */
+    after: (run: () => void) => {
+      next.current = run;
+    },
+    gone() {
+      next.current?.();
+      next.current = null;
+    },
   };
 }
 
@@ -200,7 +235,7 @@ export function Share({
                     id={poster}
                     alt={words.panel.picture({ title: inOne(card) })}
                   />
-                  {finish !== "matte" && (
+                  {finish !== "matte" && !shot.plain && (
                     <Lit
                       finish={finish}
                       card={card}
@@ -323,6 +358,7 @@ export function Frame({
   dialog,
   open,
   leave,
+  gone,
   card,
   name,
   close,
@@ -333,6 +369,7 @@ export function Frame({
   dialog: RefObject<HTMLDialogElement | null>;
   open: boolean;
   leave: () => void;
+  gone: () => void;
   card: Card;
   name: string;
   close: string;
@@ -342,6 +379,48 @@ export function Frame({
   children: ReactNode;
 }) {
   const reduce = Boolean(useReducedMotion());
+  const narrow = useNarrow();
+  // a phone turned sideways with the sheet up gets the panel, open as well
+  useEffect(() => {
+    if (open && !narrow && !dialog.current?.open) dialog.current?.showModal();
+  }, [open, narrow, dialog]);
+  // the scene's colours the other way round, focus rings included
+  const turned = {
+    "--ground": card.ink,
+    "--ink": card.ground,
+  } as CSSProperties;
+  const shut = (
+    <button
+      type="button"
+      onClick={leave}
+      aria-label={close}
+      className="absolute end-2 top-2 grid size-12 cursor-pointer place-items-center rounded-xl transition-[scale] duration-150 motion-safe:active:scale-96 motion-safe:hover:scale-110"
+    >
+      <Icon d="m6.5 6.5 11 11m0-11-11 11" />
+    </button>
+  );
+  // a phone holds it from the bottom, where the thumb is
+  if (narrow)
+    return (
+      <Sheet
+        open={open}
+        onClose={leave}
+        onGone={gone}
+        label={name}
+        style={turned}
+      >
+        <div className="relative flex flex-col items-center gap-4 px-5 pt-3 pb-5">
+          {/* its drags are its own, not the sheet's */}
+          <div data-base-ui-swipe-ignore className={`relative z-10 ${holder}`}>
+            {media}
+          </div>
+          <div className="flex w-full flex-col gap-2 text-start">
+            {children}
+          </div>
+          {shut}
+        </div>
+      </Sheet>
+    );
   return (
     <dialog
       ref={dialog}
@@ -352,7 +431,10 @@ export function Frame({
         leave();
       }}
       // a second Escape closes it at once, whatever we say
-      onClose={leave}
+      onClose={() => {
+        leave();
+        gone();
+      }}
       className="m-0 size-full max-h-none max-w-none overflow-y-auto overscroll-contain bg-transparent outline-none backdrop:bg-transparent"
     >
       <AnimatePresence>
@@ -371,13 +453,7 @@ export function Frame({
               transition={{ duration: 0.16, ease: EASE_OUT }}
             />
             <motion.div
-              // the scene's colours the other way round, focus rings included
-              style={
-                {
-                  "--ground": card.ink,
-                  "--ink": card.ground,
-                } as CSSProperties
-              }
+              style={turned}
               className="relative flex w-full max-w-sm flex-col items-center gap-5 rounded-4xl bg-(--ground) p-5 text-(--ink) sm:w-auto sm:max-w-none sm:flex-row sm:items-stretch"
               initial={{
                 opacity: 0,
@@ -403,14 +479,7 @@ export function Frame({
               <div className="flex w-full flex-col gap-2 text-start sm:w-80 sm:pt-12">
                 {children}
               </div>
-              <button
-                type="button"
-                onClick={leave}
-                aria-label={close}
-                className="absolute end-2 top-2 grid size-12 cursor-pointer place-items-center rounded-xl transition-[scale] duration-150 motion-safe:active:scale-96 motion-safe:hover:scale-110"
-              >
-                <Icon d="m6.5 6.5 11 11m0-11-11 11" />
-              </button>
+              {shut}
             </motion.div>
           </div>
         )}

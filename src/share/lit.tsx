@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { BEST, FINISHES, type Finish } from "./finish";
+import { oops } from "./oops";
 import type { Card } from "./picture";
 import type { Parts, Press } from "./press";
 
@@ -46,7 +47,10 @@ export function Lit({
   useEffect(() => {
     let gone = false;
     // whoever flicks past it doesn't need it
-    const timer = setTimeout(() => lay(() => gone).catch(console.error), 120);
+    const timer = setTimeout(
+      () => lay(() => gone).catch((error) => oops("light", error)),
+      120,
+    );
     return () => {
       gone = true;
       clearTimeout(timer);
