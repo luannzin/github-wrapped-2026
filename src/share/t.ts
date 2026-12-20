@@ -4,6 +4,7 @@
 export default {
   number: {
     title: { en: "contributions\nin 2026", pt: "contribuições\nem 2026" },
+    one: { en: "contribution\nin 2026", pt: "contribuição\nem 2026" },
     daily: {
       en: "That’s {pace} a day, Sundays included.",
       pt: "Dá {pace} por dia, contando domingo.",
@@ -23,6 +24,10 @@ export default {
     post: {
       en: "{total} contributions on GitHub in 2026. How many did you get?",
       pt: "{total} contribuições no GitHub em 2026. E tu, quantas fez?",
+    },
+    postOne: {
+      en: "1 contribution on GitHub in 2026. How many did you get?",
+      pt: "1 contribuição no GitHub em 2026. E tu, quantas fez?",
     },
     postMore: {
       en: "{total} contributions on GitHub in 2026, {percent} more than this time last year. How many did you get?",
@@ -106,9 +111,11 @@ export default {
     },
   },
   projects: {
+    // over the name, small
+    title: { en: "My favorite child", pt: "Meu xodó" },
     text: {
-      en: "My project of the year: {commits} commits.",
-      pt: "Meu projeto do ano: {commits} commits.",
+      en: "{commits} commits, more than any other.",
+      pt: "{commits} commits, mais que qualquer outro.",
     },
     // when all of them came in the month it took the lead
     sudden: {
@@ -231,6 +238,10 @@ export default {
       en: "My 2026 on GitHub: {total} contributions, and it turns out I’m {pet}. Show me yours:",
       pt: "Meu 2026 no GitHub: {total} contribuições, e descobri que eu sou {pet}. Me mostra o seu:",
     },
+    postOne: {
+      en: "My 2026 on GitHub: {total} contribution, and it turns out I’m {pet}. Show me yours:",
+      pt: "Meu 2026 no GitHub: {total} contribuição, e descobri que eu sou {pet}. Me mostra o seu:",
+    },
   },
   film: {
     // under the handle, for whoever scrolls past it: they know the person
@@ -293,6 +304,10 @@ export default {
     contributions: {
       en: "contributions on GitHub in 2026",
       pt: "contribuições no GitHub em 2026",
+    },
+    contribution: {
+      en: "contribution on GitHub in 2026",
+      pt: "contribuição no GitHub em 2026",
     },
     quiet: { en: "one little square per day", pt: "um quadradinho por dia" },
     dare: { en: "What’s yours?", pt: "E o seu?" },

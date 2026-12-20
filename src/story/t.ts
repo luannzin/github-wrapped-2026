@@ -98,6 +98,7 @@ export default {
       en: "contributions\nin 2026",
       pt: "contribuições\nem 2026",
     },
+    one: { en: "contribution\nin 2026", pt: "contribuição\nem 2026" },
     times: {
       en: "{times} times what you had this time last year.",
       pt: "{times} vezes o que tu tinha nessa época do ano passado.",
@@ -463,6 +464,7 @@ export default {
     title: { en: "And that’s\na wrap", pt: "E assim foi\n2026" },
     // what each number on the card is
     total: { en: "contributions on GitHub", pt: "contribuições no GitHub" },
+    one: { en: "contribution on GitHub", pt: "contribuição no GitHub" },
     pet: { en: "animal of the year", pt: "bicho do ano" },
     language: { en: "top language", pt: "linguagem nº 1" },
     project: { en: "project of the year", pt: "projeto do ano" },
@@ -475,7 +477,7 @@ export default {
     age: { en: "age of the code", pt: "idade do código" },
   },
   guess: {
-    title: { en: "Guess your\nnumber 1", pt: "Chuta sua\nnúmero 1" },
+    title: { en: "Guess your\nnumber 1", pt: "Chuta seu\nnúmero 1" },
     text: {
       en: "Which language got the most commits?",
       pt: "Em qual linguagem tu mais commitou?",

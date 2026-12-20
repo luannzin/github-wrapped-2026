@@ -6,6 +6,7 @@ import {
   daysSoFar,
   HANDLE,
   languagesOf,
+  localDate,
   streakOf,
   weekdayOf,
 } from "./year";
@@ -33,6 +34,8 @@ test("the year stops at its last day", () => {
   expect(daysSoFar(new Date("2026-12-19T12:00:00Z"))).toBe(353);
   expect(daysSoFar(new Date("2027-03-01T12:00:00Z"))).toBe(365);
   expect(dateOf(344).toISOString().slice(0, 10)).toBe("2026-12-11");
+  // 10 pm of the 19th where the visitor is, whatever day it is in UTC
+  expect(daysSoFar(localDate(new Date(2026, 11, 19, 22)))).toBe(353);
 });
 
 test("handles follow GitHub's rule", () => {

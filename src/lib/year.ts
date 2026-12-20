@@ -34,6 +34,11 @@ export function daysSoFar(now = new Date()): number {
   return Math.min(length, Math.max(1, passed));
 }
 
+/** The visitor's own date, at midnight UTC: GitHub's, in UTC, starts while it
+ *  is still 9 pm in Brazil. */
+export const localDate = (now = new Date()) =>
+  new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+
 export const totalOf = (days: number[]) => days.reduce((a, b) => a + b, 0);
 
 export function dateOf(day: number): Date {
@@ -132,8 +137,7 @@ export type Streak = {
 };
 
 /** The longest run of green days, the latest one in a tie. Null under 3 days.
- *  Today is the visitor's own: GitHub's, in UTC, starts while it is still 9 pm in
- *  Brazil. And it is never later than the day GitHub was read. */
+ *  Today is the visitor's own, and never later than the day GitHub was read. */
 export function streakOf(days: number[], now = new Date()): Streak | null {
   let length = 0;
   let last = 0;
@@ -145,9 +149,9 @@ export function streakOf(days: number[], now = new Date()): Streak | null {
     last = day;
   });
   if (length < 3) return null;
-  const date = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const today = Math.min(days.length, daysSoFar(new Date(date))) - 1;
-  const over = date >= Date.UTC(YEAR + 1, 0, 1);
+  const date = localDate(now);
+  const today = Math.min(days.length, daysSoFar(date)) - 1;
+  const over = date.getTime() >= Date.UTC(YEAR + 1, 0, 1);
   const alive = last >= today - (over ? 0 : 1);
   return { first: last - length + 1, last, length, alive };
 }

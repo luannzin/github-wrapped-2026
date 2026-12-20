@@ -2,7 +2,16 @@
 // they have one still to say it all. Pure geometry in the poster's pixels, with y
 // up, so it goes negative.
 
-import { FLAME, INK, LAWN, PAPER, SPONSOR, STAR, sink } from "@/story/colors";
+import {
+  DELETED,
+  FLAME,
+  INK,
+  LAWN,
+  PAPER,
+  SPONSOR,
+  STAR,
+  sink,
+} from "@/story/colors";
 import type { Cell } from "@/story/pets";
 import {
   around,
@@ -63,6 +72,7 @@ type Built = {
 };
 
 const MOON = "#fff3b8";
+const JAM = sink(DELETED, SPONSOR, 0.2);
 const WALL = 350; // from the front of the tray to the wall behind
 /** How far back a square stands with its back on the wall: there its shadow is
  *  as long as it is thick, and no longer. */
@@ -452,7 +462,7 @@ function cake(
   count: number,
   box: Box,
 ): Built {
-  const CAKE = 3; // rows of it in sight
+  const CAKE = 6; // rows of it in sight
   const digits = age.length * 7 - 1;
   const cell = Math.min(box.w / digits, box.h / (CAKE + 12 + 3.6));
   const foot = box.y - box.h / 2;
@@ -460,14 +470,14 @@ function cake(
   const wide = Math.ceil(1080 / cell) + 1;
   for (let i = 0; i < CAKE * wide; i++) {
     const [x, down] = [i % wide, Math.floor(i / wide)];
-    // the cream on top runs down here and there
+    // the cream on top runs down here and there, and there is jam in the middle
     const cream = !down || (down === 1 && (x * 7) % 5 < 2);
     poses.push({
       x: box.x + (x - (wide - 1) / 2) * cell,
       y: foot + (CAKE - down - 0.5) * cell,
       z: 0,
       s: cell * 0.97,
-      shade: cream ? PAPER : SPONSOR,
+      shade: cream ? PAPER : down === 3 ? JAM : SPONSOR,
     });
   }
 

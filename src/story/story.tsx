@@ -12,6 +12,7 @@ import {
   Fragment,
   type MouseEvent,
   type SubmitEvent,
+  startTransition,
   useEffect,
   useEffectEvent,
   useRef,
@@ -24,8 +25,16 @@ import { MuteToggle } from "@/beui/mute-toggle";
 import { NumberTicker } from "@/beui/number-ticker";
 import { type Locale, translations } from "@/i18n/generated";
 import type { Commits } from "@/lib/commits";
-import { dateOf, daysSoFar, HANDLE, totalOf, type Year } from "@/lib/year";
+import {
+  dateOf,
+  daysSoFar,
+  HANDLE,
+  localDate,
+  totalOf,
+  type Year,
+} from "@/lib/year";
 import type { Finish } from "@/share/finish";
+import { oops } from "@/share/oops";
 import type { Card } from "@/share/picture";
 import type { Reel, Screen } from "@/share/reel";
 import { Share } from "@/share/share";
@@ -90,7 +99,8 @@ export function Story({
   const own = useRef(back ? asked.toLowerCase() : "");
   const [handle, setHandle] = useState(asked);
   const [leaving, setLeaving] = useState(false); // off to GitHub to sign in
-  const [count] = useState(() => daysSoFar()); // squares, even past midnight
+  // the visitor's days, even past their midnight
+  const [count] = useState(() => daysSoFar(localDate()));
   const [attempt, setAttempt] = useState(0);
   const [year, setYear] = useState<Year | null>(null);
   const [commits, setCommits] = useState<Commits | null>(null);
@@ -201,7 +211,7 @@ export function Story({
         setSquares("here");
       })
       .catch((error) => {
-        console.error(error);
+        oops("stage", error);
         if (!gone) setSquares("none");
       });
     return () => {
@@ -356,8 +366,11 @@ export function Story({
     const { x, y } = spotOf(event);
     stage.current?.collapse(x, y);
     level.jump(0);
-    setCharging("no");
-    setScene("hold");
+    // the words change after the frame of the knock, which the squares own
+    startTransition(() => {
+      setCharging("no");
+      setScene("hold");
+    });
   }
 
   function press() {
@@ -593,7 +606,7 @@ export function Story({
         if (!landed || !year) return null;
         return {
           small: true,
-          title: words.number.title,
+          title: year.total === 1 ? words.number.one : words.number.title,
           text: measured(year),
         };
       case "fact":
@@ -656,15 +669,22 @@ export function Story({
     // only a year that grew is something to post
     const up = year.lastYear ? year.total / year.lastYear - 1 : 0;
     const grew = up >= 0.05 ? { total, percent: percent(up) } : null;
-    const { more, post, postMore, postNone, none } = mine.number;
+    const { more, post, postMore, postNone, postOne, none } = mine.number;
+    const one = year.total === 1;
     return {
       id: "number",
       figure: { kind: "digits", text: total },
-      title: mine.number.title,
+      title: one ? mine.number.one : mine.number.title,
       text: year.total
         ? `${often(year, mine.number)} ${grew ? more(grew) : ""}`.trim()
         : none,
-      post: grew ? postMore(grew) : year.total ? post({ total }) : postNone,
+      post: grew
+        ? postMore(grew)
+        : one
+          ? postOne
+          : year.total
+            ? post({ total })
+            : postNone,
     };
   }
   const signed = (card: Fact["card"], on: string): Card => ({

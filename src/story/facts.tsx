@@ -502,7 +502,8 @@ export function factsOf(
       row: [values.repo, labels.project],
       card: {
         id: "projects",
-        title: breakName(values.repo),
+        quiet: true,
+        title: `${mine.projects.title}\n${breakName(values.repo)}`,
         // in January it won the year in the month the year began
         text: (sudden && since
           ? mine.projects.sudden
@@ -935,8 +936,14 @@ export function factsOf(
             },
           ]
         : [];
+    const one = year.total === 1;
     const badges: Badge[] = [
-      { id: "number", value: total, label: labels.total, color: LAWN },
+      {
+        id: "number",
+        value: total,
+        label: one ? labels.one : labels.total,
+        color: LAWN,
+      },
       ...sticker(told.streak),
       ...sticker(told.projects),
     ];
@@ -964,7 +971,7 @@ export function factsOf(
         shades: [...shadesOn(NIGHT).filter((_, i) => i !== 1), "#a5f0b4"],
         levels: year.levels,
       },
-      post: mine.card.post({ total, pet }),
+      post: (one ? mine.card.postOne : mine.card.post)({ total, pet }),
     };
     const printed = () => print({ ...card, handle: year.login });
     return {

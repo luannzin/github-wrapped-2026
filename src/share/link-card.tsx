@@ -279,7 +279,11 @@ export async function linkCard(
             {digits}
           </span>
           <span style={{ fontSize: 46, lineHeight: 1.1 }}>
-            {total ? words.contributions : words.quiet}
+            {year?.total === 1
+              ? words.contribution
+              : total
+                ? words.contributions
+                : words.quiet}
           </span>
         </div>
       )}

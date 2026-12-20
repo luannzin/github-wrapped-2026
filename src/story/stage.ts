@@ -452,11 +452,18 @@ export function createStage(
       return { x: x * nearer, y: y * nearer, z, s: s * nearer };
     });
 
-  /** The size a day falls with: the busier, the bigger. */
-  function weight(i: number) {
+  /** A short screen gets a lower pile, or it buries the words and the buttons. */
+  const short = () =>
+    Math.cbrt(Math.min(1, (canvas.clientHeight || 700) / 700)); // 0: not laid out yet
+
+  /** The busier the day, the bigger. */
+  function bulk(i: number) {
     const most = Math.max(...counts, 1);
-    return heft * (0.5 + 0.95 * Math.sqrt((counts[i] ?? 0) / most));
+    return 0.5 + 0.95 * Math.sqrt((counts[i] ?? 0) / most);
   }
+
+  /** The size a day falls with. */
+  const weight = (i: number) => heft * short() * bulk(i);
 
   let made: ReturnType<typeof make> | null = null; // the last card, before its scene
 
@@ -860,8 +867,7 @@ export function createStage(
     /** The door: squares rain in behind the question. */
     rain() {
       begin();
-      // a short screen gets a lower pile, or it would bury the question
-      const scale = Math.cbrt(Math.min(1, canvas.clientHeight / 700));
+      const scale = short();
       for (let i = 0; i < count; i++) {
         place(i, above((0.5 + Math.random() * 0.5) * scale));
         paint(i, RAIN[Math.floor(Math.random() * RAIN.length)], true);
@@ -910,8 +916,7 @@ export function createStage(
         Array.from({ length: count }, (_, i) => values[i] ?? 0);
       counts = fit(year.days);
       levels = fit(year.levels);
-      heft = 1;
-      const heap = counts.reduce((sum, _, i) => sum + weight(i) ** 3, 0);
+      const heap = counts.reduce((sum, _, i) => sum + bulk(i) ** 3, 0);
       heft = Math.min(1, Math.cbrt(HEAP / heap));
       const start = waiting || calm ? 0 : 0.9;
       const weeks = columnOf(count - 1);
@@ -964,7 +969,9 @@ export function createStage(
         const dx = position[i * 3] - from.x;
         const dy = position[i * 3 + 1] - from.y;
         const far = Math.hypot(dx, dy) || 0.1;
-        later(far * 0.035, () => {
+        // everyone feels the knock in the frame it lands, the near ones most
+        tumble(i, 12 / (1 + far * 0.3));
+        later(far * 0.012, () => {
           const force = 18 / (1 + far * 0.4);
           tumble(i, 30);
           // Each one heads for its own spot of the floor, or a whole week comes
@@ -978,7 +985,7 @@ export function createStage(
           );
         });
         // each day takes its weight in the air, once there is room around it
-        later(far * 0.035 + 0.35 + Math.random() * 0.25, () => {
+        later(far * 0.012 + 0.35 + Math.random() * 0.25, () => {
           sizeTo[i] = weight(i) * scale;
         });
       }
