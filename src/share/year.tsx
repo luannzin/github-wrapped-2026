@@ -351,13 +351,8 @@ export function ShareYear({
         </div>
         {sheet ? (
           <Note>
-            {filming
-              ? words.fits
-              : progress === null
-                ? lost && words.lost
-                : film
-                  ? words.ready
-                  : words.meanwhile}
+            {!filming &&
+              (progress === null ? lost && words.lost : film && words.ready)}
           </Note>
         ) : (
           <Links
@@ -365,7 +360,6 @@ export function ShareYear({
             shot={
               filming ? undefined : picture?.finish === finish ? picture : null
             }
-            hint={words.fits}
             words={share.panel}
           />
         )}

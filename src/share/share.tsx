@@ -563,13 +563,11 @@ export function Frame({
 export function Links({
   card,
   shot,
-  hint,
   words,
 }: {
   card: Card;
-  /** To copy. A video can't be, and has something to say in its place. */
+  /** To copy. A video can't be. */
   shot?: Shot | null;
-  hint?: string;
   words: (typeof translations)[Locale]["share"]["panel"];
 }) {
   const [note, setNote] = useState<"paste" | "failed" | null>(null);
@@ -582,33 +580,27 @@ export function Links({
   const text = encodeURIComponent(card.post);
   const url = encodeURIComponent(link);
   const both = encodeURIComponent(`${card.post}\n${link}`);
+  const copies = typeof ClipboardItem === "function";
   return (
     <>
-      {shot === undefined ? (
-        // as tall as the button, or the panel jumps as a video goes by
-        <p className="flex min-h-12 items-center text-pretty text-sm leading-snug">
-          {hint}
-        </p>
-      ) : (
-        typeof ClipboardItem === "function" && (
-          <DoneButton
-            className={ACT}
-            label={words.copy}
-            done={words.copied}
-            icon={
-              <Icon d="M9 9V5.5A1.5 1.5 0 0 1 10.5 4h8A1.5 1.5 0 0 1 20 5.5v8a1.5 1.5 0 0 1-1.5 1.5H15M5.5 9h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 18.5v-8A1.5 1.5 0 0 1 5.5 9Z" />
-            }
-            run={
-              shot &&
-              (() =>
-                copy(() =>
-                  navigator.clipboard.write([
-                    new ClipboardItem({ "image/png": shot.file }),
-                  ]),
-                ))
-            }
-          />
-        )
+      {copies && shot !== undefined && (
+        <DoneButton
+          className={ACT}
+          label={words.copy}
+          done={words.copied}
+          icon={
+            <Icon d="M9 9V5.5A1.5 1.5 0 0 1 10.5 4h8A1.5 1.5 0 0 1 20 5.5v8a1.5 1.5 0 0 1-1.5 1.5H15M5.5 9h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 18.5v-8A1.5 1.5 0 0 1 5.5 9Z" />
+          }
+          run={
+            shot &&
+            (() =>
+              copy(() =>
+                navigator.clipboard.write([
+                  new ClipboardItem({ "image/png": shot.file }),
+                ]),
+              ))
+          }
+        />
       )}
       <DoneButton
         className={ACT}
@@ -643,6 +635,9 @@ export function Links({
         />
       </div>
       <Note>{note && words[note]}</Note>
+      {/* the room of the copy button, down here: the panel keeps its size as
+          a video goes by, and nothing gapes between the buttons */}
+      {copies && shot === undefined && <div className="min-h-12" />}
       <div className="mt-auto hidden items-center gap-4 sm:pointer-fine:flex">
         <QrCode
           // the phone opens on this very screen

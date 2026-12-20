@@ -253,11 +253,6 @@ export default {
   year: {
     button: { en: "Share my year", pt: "Compartilhar meu ano" },
     making: { en: "Making your video", pt: "Fazendo seu vídeo" },
-    // "do I have to wait here?": no
-    meanwhile: {
-      en: "Making your video. Look through the pictures while you wait.",
-      pt: "Fazendo seu vídeo. Pode ir olhando as imagens enquanto isso.",
-    },
     ready: { en: "Your video is ready", pt: "Seu vídeo tá pronto" },
     // "where did the video go?": it failed, and what they have is still there
     lost: {
@@ -286,11 +281,6 @@ export default {
     film: { en: "The video of your year", pt: "O vídeo do seu ano" },
     before: { en: "Previous", pt: "Anterior" },
     after: { en: "Next", pt: "Próxima" },
-    // "and where can I post it?"
-    fits: {
-      en: "The video works on Stories, Reels, TikTok, Status, X and LinkedIn.",
-      pt: "O vídeo serve pra Stories, Reels, TikTok, Status, X e LinkedIn.",
-    },
     play: { en: "Play the video", pt: "Dar play no vídeo" },
     pause: { en: "Pause the video", pt: "Pausar o vídeo" },
   },
