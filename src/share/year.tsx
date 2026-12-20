@@ -165,7 +165,7 @@ export function ShareYear({
     // biome-ignore lint/a11y/noStaticElementInteractions: nothing to press here, it keeps a tap on the buttons from reaching the scene behind them
     // biome-ignore lint/a11y/useKeyWithClickEvents: same as above
     <div
-      className="land w-full max-w-96 sm:w-auto"
+      className="land w-full max-w-96 sm:w-auto short:w-full"
       onClick={(event) => event.stopPropagation()}
     >
       <motion.button

@@ -1172,7 +1172,7 @@ export function Story({
               <footer
                 // two buttons, one over the other, have their room before they come:
                 // the card in front of them never shrinks
-                className={`relative z-20 order-2 flex min-h-16 items-start justify-center gap-2 sm:gap-3 short:col-start-1 short:row-start-2 ${posting ? "max-sm:min-h-32 max-sm:flex-col max-sm:items-center max-sm:justify-start short:min-h-32 short:flex-col short:items-center short:justify-start" : ""}`}
+                className={`relative z-20 order-2 flex min-h-16 items-start justify-center gap-2 sm:gap-3 short:col-start-1 short:row-start-2 ${posting ? "max-sm:min-h-32 max-sm:flex-col max-sm:items-center max-sm:justify-start short:min-h-32 short:w-fit short:flex-col short:items-center short:justify-start short:justify-self-center" : ""}`}
               >
                 {sharing &&
                   (year && posting && squares === "here" ? (
@@ -1192,7 +1192,8 @@ export function Story({
                     type="button"
                     // biome-ignore lint/a11y/noAutofocus: the last button is gone, and a keyboard would start over from the top
                     autoFocus={!posting} // there, the one to share takes it
-                    className={`${button} land ${posting ? outlined : filled}`}
+                    // as wide as the one to share over it, wherever they stack
+                    className={`${button} land ${posting ? `${outlined} max-sm:w-full max-sm:max-w-96 short:w-full` : filled}`}
                     onClick={step.run}
                   >
                     {step.label}
