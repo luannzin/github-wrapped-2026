@@ -56,6 +56,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `src/share/link-card.tsx`: the 1200x630 image of a pasted link, served by `src/app/api/card/[handle]/route.ts` and, for the front door, `src/app/opengraph-image.tsx`. `src/share/fonts/` has the typeface in fixed weights, because that renderer can't read the variable one
 - `src/share/oops.ts`: what broke on somebody's screen, sent to `src/app/api/oops/route.ts`, which writes it in the server's logs. A phone has no console to read
 - `src/beui/`, `src/coss/`: components that started in beUI and in coss ui, adapted. Each `LICENSE` stays with them
+- `tools/banner.py`: the README's banner in `assets/`, Luan's real year in the dusk of his lines, read from the live site
 
 ## Local Contracts
 

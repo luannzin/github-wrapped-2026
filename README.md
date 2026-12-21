@@ -1,10 +1,20 @@
-# GitHub Wrapped 2026
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/banner.png">
+    <img src="assets/banner.webp" alt="GitHub Wrapped 2026: your year on GitHub, told by its own little squares. luannzin's 2026 contribution graph, gold on the busiest days" width="100%">
+  </picture>
+</p>
 
-Your year on GitHub, told by its own little green squares.
+<p align="center">
+  <a href="https://gh-wrapped-2026.vercel.app"><b>Play your 2026</b></a> ·
+  <a href="#how-it-plays">How it plays</a> ·
+  <a href="#how-its-shared">How it's shared</a> ·
+  <a href="#run-it">Run it</a>
+</p>
 
 Type a handle. The squares from that person's contribution graph, one per day, fill in, get knocked down, get counted into a ball, burst into the total, race, stack up, strike a clock, spell a word and grow into an animal. They are the same squares from start to end, with real physics, and the sound is made in the browser.
 
-No account, no install. Public data only.
+No account, no install: a handle is enough. Signing in with GitHub adds your private work to your own story.
 
 ## How it plays
 
@@ -53,6 +63,8 @@ Open http://localhost:3000, or go straight to `http://localhost:3000/<handle>`.
 
 `bun test`, `bun run lint` and `bun run build` are the checks.
 
+`python tools/banner.py` draws the banner above from my own year, read from the live site. It needs Pillow.
+
 ## How it's made
 
 - [Next.js](https://nextjs.org) 16 and React 19. One route reads the year from GitHub's GraphQL API for a single point. Another reads the commits while the first screens play. The CDN keeps both for a day.
@@ -61,7 +73,7 @@ Open http://localhost:3000, or go straight to `http://localhost:3000/<handle>`.
 - The same stage draws the pictures people post. A worker turns them into the video, frame by frame with WebCodecs and [Mediabunny](https://mediabunny.dev), so nothing is uploaded and no server renders anything. The finishes are one shader, for the poster in your hand, the picture and the video.
 - A pasted link gets its own image, with that person's year and their animal on it.
 - Web Audio makes every sound, the video's music too. There is nothing to download and no file to license.
-- The button that fills, the letters that cascade, the digits that roll and the code to scan started in [beUI](https://beui.dev), and live in [src/beui](src/beui) with its license.
+- The button that fills, the letters that cascade, the digits that roll and the code to scan started in [beUI](https://beui.dev), and live in [src/beui](src/beui) with its license. The share panel's sheet on a phone started in [coss ui](https://coss.com/ui), in [src/coss](src/coss).
 - [better-intl](https://github.com/luannzin/better-intl) for English and Portuguese.
 - It plays by touch, mouse or keyboard, respects reduced motion, and tells the story in words alone when there is no WebGL.
 
@@ -69,6 +81,6 @@ Open http://localhost:3000, or go straight to `http://localhost:3000/<handle>`.
 
 ## What it can and can't see
 
-Languages, words and hours come from public repositories. Private work is only a count, and only if you show it on your profile. Nobody's email leaves the server, and neither does the name of a private repository.
+Without signing in, languages, words and hours come from public repositories. Private work is only a count there, and only if you show it on your profile. Signed in, your own token reads your private repositories, and only you see their names. That answer is never cached. Nobody's email leaves the server.
 
 Not affiliated with GitHub.
